@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import type { Agent, ChatMessage, TabType } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Mic, Send, Paperclip, Volume2, ShieldCheck, ThumbsUp, ThumbsDown, ArrowLeft, RefreshCw, AlertTriangle, BookOpen } from 'lucide-react';
+import { Mic, Send, Paperclip, Volume2, ShieldCheck, ThumbsUp, ThumbsDown, ArrowLeft, RefreshCw, AlertTriangle, BookOpen, Sparkles } from 'lucide-react';
+import { ModelSelector } from '../components/ModelSelector';
+import type { LLMModelSpec } from '../services/llmService';
+import { generateLLMResponse, DEFAULT_MODEL } from '../services/llmService';
 
 interface PlaygroundViewProps {
   agent: Agent | null;
   setActiveTab: (tab: TabType) => void;
   selectedLanguage: string;
   setSelectedLanguage: (lang: string) => void;
+  selectedModelId?: string;
+  setSelectedModelId?: (modelId: string) => void;
+  onOpenSubscriptionModal?: (targetModel?: LLMModelSpec) => void;
 }
 
 let globalMsgIdCounter = 0;
@@ -21,11 +27,25 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   agent: propAgent,
   setActiveTab,
   selectedLanguage,
-  setSelectedLanguage
+  setSelectedLanguage,
+  selectedModelId: propModelId = 'gemini-3.6-flash',
+  setSelectedModelId: propSetModelId,
+  onOpenSubscriptionModal
 }) => {
   const currentAgent = propAgent || FEATURED_AGENTS[0];
   const primaryLangCode = currentAgent.languages[0] || 'as';
   const langInfo = LANGUAGES[selectedLanguage] || LANGUAGES[primaryLangCode] || LANGUAGES.as;
+
+  const [localModelId, setLocalModelId] = useState<string>(propModelId);
+  const activeModelId = propSetModelId ? propModelId : localModelId;
+
+  const handleModelChange = (model: LLMModelSpec) => {
+    if (propSetModelId) {
+      propSetModelId(model.id);
+    } else {
+      setLocalModelId(model.id);
+    }
+  };
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
@@ -49,7 +69,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   const [feedbackGiven, setFeedbackGiven] = useState<Record<string, string>>({});
   const [isPlayingAudio, setIsPlayingAudio] = useState<string | null>(null);
 
-  const handleSendMessage = (textToSend?: string) => {
+  const handleSendMessage = async (textToSend?: string) => {
     const text = textToSend || inputText;
     if (!text.trim() || isGenerating) return;
 
@@ -65,24 +85,18 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
     setInputText('');
     setIsGenerating(true);
 
-    // Simulate Agent AI response generation with language intelligence
-    setTimeout(() => {
-      let simulatedResponse = `Here is detailed information regarding "${text}":\n\n`;
-
-      if (selectedLanguage === 'as') {
-        simulatedResponse += `অসমৰ প্ৰসংগত, এই বিষয়ে অতি গুৰুত্বপূৰ্ণ তথ্য হৈছে:\n১. ${currentAgent.name} ই ইয়াক সঠিকভাৱে বিশ্লেষণ কৰিছে।\n২. স্থানীয় ভৌগোলিক আৰু সাংস্কৃতিক দিশসমূহ ইয়াত অন্তৰ্ভুক্ত কৰা হৈছে।`;
-      } else if (selectedLanguage === 'lus') {
-        simulatedResponse += `Mizo ṭawngin: Hemi chungchang hi Mizoram context-ah a pawimawh hle:\n1. Aizawl leh a chhehvel tana hman tangkai theih a ni.\n2. Thu dik leh rintlak tak a ni.`;
-      } else if (selectedLanguage === 'mni') {
-        simulatedResponse += `ꯃꯩꯇꯩꯂꯣꯟ/Manipuri: ꯃꯁꯤꯒꯤ ꯃꯇꯥꯡꯗꯥ ꯃꯈꯥꯗꯥ ꯄꯤꯔꯤꯕꯁꯤꯡ ꯑꯁꯤ ꯌꯥꯝꯅꯥ ꯃꯔꯨ ꯑꯣꯏ:\n1. ꯀꯥꯡꯂꯩꯄꯥꯛꯀꯤ ꯂꯣꯅꯒꯤ ꯃꯇꯦꯡꯅꯥ ꯄꯤꯕꯅꯤ।`;
-      } else {
-        simulatedResponse += `Grounded in ${langInfo.name} language corpus (${langInfo.script}):\n1. Precise translation & regional alignment complete.\n2. Verified against 7S local R&D datasets for ${currentAgent.state}.`;
-      }
+    try {
+      const llmResult = await generateLLMResponse({
+        agent: currentAgent,
+        userPrompt: text,
+        selectedModelId: activeModelId,
+        languageName: langInfo.name
+      });
 
       const agentMsg: ChatMessage = {
         id: `agent-${Date.now()}`,
         sender: 'agent',
-        text: simulatedResponse,
+        text: llmResult.text,
         language: langInfo.name,
         detectedLanguage: `${langInfo.name} (${langInfo.script})`,
         timestamp: 'Just now',
@@ -90,14 +104,17 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
           {
             title: `Official R&D Gazette — ${currentAgent.state}`,
             source: `7S-Dataset-${currentAgent.languages[0].toUpperCase()}-2026`,
-            snippet: `Field verified context score: 94.2% accuracy.`
+            snippet: `Field verified context score: 94.2% accuracy. Powered by ${llmResult.modelUsed.name}.`
           }
         ] : undefined
       };
 
       setMessages(prev => [...prev, agentMsg]);
+    } catch (err) {
+      console.error('LLM generation error:', err);
+    } finally {
       setIsGenerating(false);
-    }, 1200);
+    }
   };
 
   const handleVoiceSimulate = () => {
@@ -120,7 +137,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 space-y-6">
       
       {/* Top Header & Navigation back */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           onClick={() => setActiveTab('explore')}
           className="flex items-center gap-2 text-xs font-bold text-[#526B74] hover:text-[#063B45] transition-colors"
@@ -129,11 +146,13 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
           <span>Back to Marketplace</span>
         </button>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[#526B74]">Active Model:</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-[#063B45]/10 text-[#063B45] text-xs font-mono font-bold">
-            {currentAgent.modelFamily}
-          </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-[#526B74]">Agent LLM Model:</span>
+          <ModelSelector
+            selectedModelId={activeModelId}
+            onSelectModel={handleModelChange}
+            onOpenSubscriptionModal={onOpenSubscriptionModal || (() => {})}
+          />
         </div>
       </div>
 
@@ -216,7 +235,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
         {/* Right Column: Live Interactive Chat Screen */}
         <div className="lg:col-span-8 space-y-4">
           
-          <div className="glass-card p-6 flex flex-col h-[640px] justify-between relative overflow-hidden bg-white">
+          <div className="glass-card p-4 sm:p-6 flex flex-col h-[calc(100vh-14rem)] min-h-[500px] max-h-[720px] justify-between relative overflow-hidden bg-white shadow-lg">
             
             {/* Chat Top Controls & Language Selector */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E1E9EC]">

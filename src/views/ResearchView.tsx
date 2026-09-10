@@ -1,8 +1,13 @@
 import React from 'react';
 import { RESEARCH_PAPERS, BENCHMARKS } from '../data/mockData';
 import { BookOpen, Award, Download, Cpu } from 'lucide-react';
+import { translate } from '../utils/translations';
 
-export const ResearchView: React.FC = () => {
+interface ResearchViewProps {
+  selectedLanguage?: string;
+}
+
+export const ResearchView: React.FC<ResearchViewProps> = ({ selectedLanguage = 'as' }) => {
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-10">
       
@@ -10,11 +15,13 @@ export const ResearchView: React.FC = () => {
       <div className="bg-gradient-to-r from-[#063B45] via-[#087E8B] to-[#2E7D4F] text-white p-8 lg:p-10 rounded-3xl shadow-xl relative overflow-hidden">
         <div className="max-w-2xl space-y-3 relative z-10">
           <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/40">
-            7S Academic & Research Portal
+            {translate('research.badge', selectedLanguage)}
           </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Measure What Matters</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-white">
+            {translate('research.title', selectedLanguage)}
+          </h1>
           <p className="text-sm text-gray-200 leading-relaxed">
-            Peer-reviewed papers, open evaluation benchmarks, field datasets, and technical lab notes for multilingual Northeast AI systems.
+            {translate('research.subtitle', selectedLanguage)}
           </p>
         </div>
       </div>

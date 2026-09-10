@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import type { TabType, Agent } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
 import { Search, Filter, Sparkles, CheckCircle2, Star, ArrowUpRight, RotateCcw } from 'lucide-react';
+import { translate } from '../utils/translations';
 
 interface ExploreViewProps {
   setActiveTab: (tab: TabType) => void;
@@ -11,7 +12,8 @@ interface ExploreViewProps {
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
   setActiveTab,
-  onSelectAgent
+  onSelectAgent,
+  selectedLanguage
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -78,17 +80,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-8">
       
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#063B45] via-[#087E8B] to-[#2E7D4F] text-white p-8 rounded-3xl shadow-lg relative overflow-hidden">
-        <div className="max-w-2xl space-y-3 relative z-10">
+      {/* Header Band */}
+      <div className="bg-gradient-to-r from-[#063B45] to-[#04262E] text-white p-8 rounded-3xl shadow-lg relative overflow-hidden">
+        <div className="max-w-2xl space-y-2 relative z-10">
           <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/40">
-            7S Agent Marketplace
+            {translate('explore.title', selectedLanguage)}
           </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            AI Agents Built for Northeast Languages
+          <h1 className="text-3xl font-extrabold text-white">
+            {translate('explore.title', selectedLanguage)}
           </h1>
           <p className="text-sm text-gray-200 leading-relaxed">
-            Discover verified ready-to-use AI agents for education, farming, legal queries, language translation, and healthcare grounded in local domain knowledge.
+            {translate('explore.subtitle', selectedLanguage)}
           </p>
         </div>
       </div>

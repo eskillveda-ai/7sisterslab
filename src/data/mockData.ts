@@ -1,6 +1,28 @@
 import type { Agent, LanguageInfo, ResearchPaper, BenchmarkItem, ApiKey } from '../types';
 
 export const LANGUAGES: Record<string, LanguageInfo> = {
+  en: {
+    code: 'en',
+    name: 'English',
+    nativeName: 'English (Default)',
+    script: 'Latin Script',
+    state: 'Global / Default',
+    speakers: 'Global',
+    modelSupport: 'Production',
+    datasetSize: 'Standard UI Dataset',
+    description: 'Default platform interface language for 7SistersLab.',
+    translationSupported: true,
+    samplePhrase: {
+      original: 'Hello! How can I assist you today?',
+      english: 'Hello! How can I assist you today?'
+    },
+    benchmarks: {
+      translation: 98.0,
+      asr: 99.0,
+      qa: 95.0,
+      hallucination: 1.0
+    }
+  },
   as: {
     code: 'as',
     name: 'Assamese',
@@ -11,6 +33,7 @@ export const LANGUAGES: Record<string, LanguageInfo> = {
     modelSupport: 'Production',
     datasetSize: '1.2M Sentences / 850 hrs Audio',
     description: 'Official language of Assam, widely spoken across the Brahmaputra Valley with rich literary heritage.',
+    translationSupported: true,
     samplePhrase: {
       original: 'নমস্কাৰ! মই আপোনাক কেনেদৰে সহায় কৰিব পাৰোঁ?',
       english: 'Hello! How can I assist you today?'
@@ -25,13 +48,14 @@ export const LANGUAGES: Record<string, LanguageInfo> = {
   brx: {
     code: 'brx',
     name: 'Bodo',
-    nativeName: 'बर\'',
+    nativeName: 'বর\'',
     script: 'Devanagari Script',
     state: 'Assam (BTR)',
     speakers: '1.5 Million',
     modelSupport: 'Production',
     datasetSize: '450K Sentences / 320 hrs Audio',
     description: 'Sino-Tibetan language spoken mainly in the Bodoland Territorial Region of Assam.',
+    translationSupported: false,
     samplePhrase: {
       original: 'खुमुलै! आं नोंखौ माबायदि मदद खालामनो हागोन?',
       english: 'Greetings! How may I be of help to you?'

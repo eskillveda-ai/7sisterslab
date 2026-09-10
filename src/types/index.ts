@@ -1,6 +1,6 @@
 export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers';
 
-export type LanguageCode = 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
+export type LanguageCode = 'en' | 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
 
 export interface LanguageInfo {
   code: LanguageCode;
@@ -12,6 +12,7 @@ export interface LanguageInfo {
   modelSupport: 'Production' | 'Beta' | 'Research';
   datasetSize: string;
   description: string;
+  translationSupported?: boolean;
   samplePhrase: {
     original: string;
     english: string;
