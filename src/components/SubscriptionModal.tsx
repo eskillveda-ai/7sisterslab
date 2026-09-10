@@ -1,6 +1,7 @@
-import { Sparkles, Check, Lock, Zap, Shield, X, Cpu } from 'lucide-react';
+import React, { useState } from 'react';
+import { Sparkles, Check, Lock, Zap, Shield, X, Cpu, Key } from 'lucide-react';
 import type { LLMModelSpec } from '../services/llmService';
-import { AVAILABLE_MODELS } from '../services/llmService';
+import { AVAILABLE_MODELS, getGeminiApiKey, setGeminiApiKey } from '../services/llmService';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
@@ -15,10 +16,22 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   targetModel,
   onSelectPlan
 }) => {
+  const [apiKeyInput, setApiKeyInput] = useState<string>(() => getGeminiApiKey());
+  const [keySavedMessage, setKeySavedMessage] = useState<boolean>(false);
+
   if (!isOpen) return null;
+
+  const currentKey = getGeminiApiKey();
+  const hasKey = currentKey.length > 10;
 
   const freeModels = AVAILABLE_MODELS.filter(m => m.isFree);
   const proModels = AVAILABLE_MODELS.filter(m => m.requiresSubscription);
+
+  const handleSaveApiKey = () => {
+    setGeminiApiKey(apiKeyInput);
+    setKeySavedMessage(true);
+    setTimeout(() => setKeySavedMessage(false), 3000);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#063B45]/70 backdrop-blur-sm animate-in fade-in duration-200">
@@ -68,6 +81,42 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <div className="flex items-center gap-2 text-xs text-[#526B74]">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>All 7S Agents configured & ready</span>
+            </div>
+          </div>
+
+          {/* Vercel & Browser Live API Key Manager */}
+          <div className="bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-amber-500/10 border border-amber-500/30 p-5 rounded-2xl space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-extrabold text-[#063B45]">
+                <Key size={16} className="text-amber-600" />
+                <span>Live Gemini API Key Configuration (Vercel & Browser)</span>
+              </div>
+              <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold ${
+                hasKey ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'
+              }`}>
+                {hasKey ? '✓ Live Key Active' : 'Key Required for Vercel'}
+              </span>
+            </div>
+
+            <p className="text-[#526B74] leading-relaxed">
+              On Vercel, static <code>.env</code> files are excluded from Git for security. To enable live Google Gemini 3.6 Flash responses on your Vercel URL, either add <code>VITE_GEMINI_API_KEY</code> under <strong>Vercel Dashboard ➔ Settings ➔ Environment Variables</strong>, or paste your key below (saved to browser storage).
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Paste Google Gemini API Key (AIzaSy...)"
+                className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-xs text-[#063B45] font-mono outline-none focus:border-[#087E8B] shadow-sm"
+              />
+              <button
+                onClick={handleSaveApiKey}
+                className="px-4 py-2 rounded-xl bg-[#063B45] text-white font-bold hover:bg-[#087E8B] transition-all text-xs flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Check size={14} />
+                <span>{keySavedMessage ? 'Saved!' : 'Save Key'}</span>
+              </button>
             </div>
           </div>
 

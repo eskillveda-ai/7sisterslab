@@ -93,6 +93,22 @@ export interface GenerationResult {
   provider: LLMProviderId;
 }
 
+export function getGeminiApiKey(): string {
+  const envKey = import.meta.env.VITE_GEMINI_API_KEY;
+  if (envKey && !envKey.includes('YOUR_GEMINI_API_KEY_HERE') && envKey.trim().length > 10) {
+    return envKey.trim();
+  }
+  return localStorage.getItem('7s_gemini_api_key') || '';
+}
+
+export function setGeminiApiKey(key: string): void {
+  if (key.trim()) {
+    localStorage.setItem('7s_gemini_api_key', key.trim());
+  } else {
+    localStorage.removeItem('7s_gemini_api_key');
+  }
+}
+
 /**
  * Generate response using selected LLM model provider.
  * Uses Google GenAI SDK when Gemini API key is configured.
@@ -102,10 +118,10 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
   
   const modelSpec = AVAILABLE_MODELS.find(m => m.id === selectedModelId) || DEFAULT_MODEL;
 
-  // Retrieve Environment Keys
-  const geminiKey = import.meta.env.VITE_GEMINI_API_KEY;
-  const openaiKey = import.meta.env.VITE_OPENAI_API_KEY;
-  const claudeKey = import.meta.env.VITE_CLAUDE_API_KEY;
+  // Retrieve Environment or Local Storage Keys
+  const geminiKey = getGeminiApiKey();
+  const openaiKey = import.meta.env.VITE_OPENAI_API_KEY || localStorage.getItem('7s_openai_api_key') || '';
+  const claudeKey = import.meta.env.VITE_CLAUDE_API_KEY || localStorage.getItem('7s_claude_api_key') || '';
 
   const hasValidGeminiKey = geminiKey && !geminiKey.includes('YOUR_GEMINI_API_KEY_HERE') && geminiKey.trim().length > 10;
   const hasValidOpenAIKey = openaiKey && !openaiKey.includes('YOUR_OPENAI_API_KEY_HERE') && openaiKey.trim().length > 10;
