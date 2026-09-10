@@ -1,0 +1,91 @@
+export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers';
+
+export type LanguageCode = 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
+
+export interface LanguageInfo {
+  code: LanguageCode;
+  name: string;
+  nativeName: string;
+  script: string;
+  state: string;
+  speakers: string;
+  modelSupport: 'Production' | 'Beta' | 'Research';
+  datasetSize: string;
+  description: string;
+  samplePhrase: {
+    original: string;
+    english: string;
+  };
+  benchmarks: {
+    translation: number;
+    asr: number;
+    qa: number;
+    hallucination: number;
+  };
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: 'Education' | 'Agriculture' | 'Healthcare' | 'Tourism' | 'Governance' | 'Business' | 'Research' | 'Translation';
+  state: string;
+  languages: LanguageCode[];
+  creator: string;
+  isVerified: boolean;
+  isOpenSource: boolean;
+  rating: number;
+  usageCount: number;
+  iconName: string;
+  samplePrompts: string[];
+  systemPrompt?: string;
+  citationsEnabled: boolean;
+  dataPolicy: string;
+  modelFamily: string;
+  lastUpdated: string;
+}
+
+export interface ResearchPaper {
+  id: string;
+  title: string;
+  authors: string[];
+  date: string;
+  abstract: string;
+  category: string;
+  pdfUrl?: string;
+  citations: number;
+  doi: string;
+  tags: string[];
+}
+
+export interface BenchmarkItem {
+  id: string;
+  modelName: string;
+  language: string;
+  task: string;
+  score: number;
+  baselineScore: number;
+  testSetSize: string;
+  evaluatedDate: string;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  keySnippet: string;
+  createdDate: string;
+  lastUsed: string;
+  status: 'Active' | 'Revoked';
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: 'user' | 'agent';
+  text: string;
+  language?: string;
+  detectedLanguage?: string;
+  audioUrl?: string;
+  citations?: { title: string; source: string; snippet: string }[];
+  timestamp: string;
+}
