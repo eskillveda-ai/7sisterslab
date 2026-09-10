@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import type { Agent, ChatMessage, TabType } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Mic, Send, Paperclip, Volume2, ShieldCheck, ThumbsUp, ThumbsDown, ArrowLeft, RefreshCw, AlertTriangle, BookOpen, Sparkles } from 'lucide-react';
+import { Mic, Send, Paperclip, Volume2, ShieldCheck, ThumbsUp, ThumbsDown, ArrowLeft, RefreshCw, AlertTriangle, BookOpen } from 'lucide-react';
 import { ModelSelector } from '../components/ModelSelector';
 import type { LLMModelSpec } from '../services/llmService';
-import { generateLLMResponse, DEFAULT_MODEL } from '../services/llmService';
+import { generateLLMResponse } from '../services/llmService';
 
 interface PlaygroundViewProps {
   agent: Agent | null;

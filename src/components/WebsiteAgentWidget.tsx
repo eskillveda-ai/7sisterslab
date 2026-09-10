@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { TabType, Agent } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Sparkles, MessageSquare, X, Send, Bot, ShieldCheck, CornerDownLeft } from 'lucide-react';
+import { Sparkles, X, Send, Bot, CornerDownLeft } from 'lucide-react';
 import { ModelSelector } from './ModelSelector';
 import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';

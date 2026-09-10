@@ -2,13 +2,12 @@ import React, { useState } from 'react';
 import type { ApiKey } from '../types';
 import { MOCK_API_KEYS } from '../data/mockData';
 import { Key, Copy, Check, Terminal } from 'lucide-react';
-import { translate } from '../utils/translations';
 
 interface DevelopersViewProps {
   selectedLanguage?: string;
 }
 
-export const DevelopersView: React.FC<DevelopersViewProps> = ({ selectedLanguage = 'as' }) => {
+export const DevelopersView: React.FC<DevelopersViewProps> = ({ selectedLanguage: _selectedLanguage = 'as' }) => {
   const [activeLangSdk, setActiveLangSdk] = useState<'python' | 'ts' | 'curl'>('python');
   const [copiedSdk, setCopiedSdk] = useState(false);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(MOCK_API_KEYS);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { TabType } from '../types';
 import { Logo } from './Logo';
-import { Sparkles, Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Zap } from 'lucide-react';
+import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Zap } from 'lucide-react';
 import { LANGUAGES } from '../data/mockData';
 import { translate } from '../utils/translations';
 
@@ -190,7 +190,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span>{translate(item.labelKey, selectedLanguage)}</span>
             </button>
           ))}
           <div className="pt-2 flex flex-col gap-2">
