@@ -1,32 +1,68 @@
-# React + TypeScript + Vite
+# 7 Sisters Lab — AI Platform & Northeast Language R&D
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+> Sovereign AI agents, language technology, and cultural intelligence built for the 8 states of Northeast India.
 
-Currently, two official plugins are available:
+![7 Sisters Lab Platform](src/assets/hero.png)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🌟 Overview
 
-## React Compiler
+**7 Sisters Lab** is a specialized AI platform designed to research, build, and deploy language models, conversational agents, and domain-specific tools tailored for the rich linguistic landscape and socio-cultural nuances of Northeast India (Assam, Arunachal Pradesh, Manipur, Meghalaya, Mizoram, Nagaland, Sikkim, and Tripura).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the Oxlint configuration
+## ✨ Key Features
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+- **🌐 Northeast Language Intelligence**: Support for Assamese, Meitei (Manipuri), Bodo, Mizo, Khasi, Garo, Nagamese, Kokborok, Nepali, and regional dialects.
+- **🤖 Sovereign AI Agent Fleet**: Pre-trained agents for agriculture, healthcare, tourism, artisan commerce, legal aid, and cultural documentation.
+- **🧪 Interactive Playground**: Real-time multi-lingual chat, voice-to-text, synthesis, and grounded citation verification.
+- **⚒️ No-Code Agent Builder**: Craft custom domain agents with customized knowledge corpora and guardrails.
+- **📊 Research Archives & Benchmark Datasets**: Access open R&D papers, evaluation suites, and linguistic corpora.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+---
+
+## 🛠️ Technology Stack
+
+- **Frontend**: React 19, TypeScript, Vite
+- **Styling**: Tailwind CSS v4, Custom Design System
+- **Icons**: Lucide React
+- **Linter & Code Quality**: Oxlint
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 18+
+- npm / yarn / pnpm
+
+### Installation
+
+```bash
+# Clone the repository
+git clone https://github.com/eskillveda-ai/7sisterslab.git
+
+# Navigate into project directory
+cd 7sisterslab
+
+# Install dependencies
+npm install
+
+# Start local development server
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+### Production Build
+
+```bash
+# Type check & build bundle
+npm run build
+
+# Preview build locally
+npm run preview
+```
+
+---
+
+## 📜 License
+
+Distributed under the MIT License. See `LICENSE` for details.
