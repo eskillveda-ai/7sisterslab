@@ -75,7 +75,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   };
 
   // IST Time window check override for active session
-  const [bypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'false') !== 'true');
+  const [bypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'true') !== 'true');
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
 
   useEffect(() => {
@@ -121,7 +121,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
         selectedDate: new Date().toISOString().substring(0, 10),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
-      }, 'BOOK', true);
+      }, 'BOOK', false);
 
       return [{
         id: 'msg-init-mr',
@@ -591,17 +591,17 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                         {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                           <div className="flex flex-wrap gap-2">
                             <button
-                              onClick={() => handleSendMessage('1. Medical Representative (MR) Meeting')}
+                              onClick={() => handleSendMessage('1. MR Appointment')}
                               disabled={!checkIstWindow(false).isWithinWindow}
                               className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${checkIstWindow(false).isWithinWindow ? 'bg-[#063B45] text-white hover:bg-[#087E8B]' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                             >
-                              1. Medical Representative (MR)
+                              1. MR Appointment
                             </button>
                             <button
-                              onClick={() => handleSendMessage('2. Patient Consultation / Visit')}
+                              onClick={() => handleSendMessage('2. Patient Appointment')}
                               className="px-3 py-1.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-xs hover:bg-slate-300 transition-all"
                             >
-                              2. Patient Consultation
+                              2. Patient Appointment
                             </button>
                           </div>
                         )}

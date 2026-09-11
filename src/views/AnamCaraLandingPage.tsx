@@ -32,7 +32,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   setActiveTab, 
   onOpenPlayground 
 }) => {
-  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'false') !== 'true');
+  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'true') !== 'true');
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [showSetupGuide, setShowSetupGuide] = useState<boolean>(false);
@@ -572,18 +572,18 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                             <div className="flex flex-wrap gap-2">
                               <button
-                                onClick={() => handleSendMessage('1. MR appointment')}
+                                onClick={() => handleSendMessage('1. MR Appointment')}
                                 disabled={!checkIstWindow(false).isWithinWindow}
                                 className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5 ${checkIstWindow(false).isWithinWindow ? 'bg-[#1877F2] text-white hover:bg-blue-600' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                               >
                                 <Building2 size={13} />
-                                1. MR Appointment (Pharma Representative)
+                                1. MR Appointment
                               </button>
                               <button
-                                onClick={() => handleSendMessage('2. Patient appointment')}
+                                onClick={() => handleSendMessage('2. Patient Appointment')}
                                 className="px-3.5 py-2 bg-[#0A262E] text-slate-200 rounded-xl font-bold text-xs hover:bg-[#0E3540] transition-all border border-teal-900/60"
                               >
-                                2. Patient Consultation Info
+                                2. Patient Appointment
                               </button>
                             </div>
                           )}
