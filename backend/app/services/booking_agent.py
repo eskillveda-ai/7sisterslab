@@ -545,8 +545,7 @@ def process_agent_step(
 
             msg = (
                 "Your appointment is confirmed! 🎉\n\n"
-                f"📅 **Google Calendar:** [Add to Google Calendar]({calendar_link})\n"
-                f"📊 **Google Workspace:** Booking details saved to clinic Google Sheet (Row #{sheets_result.get('row_number', 2)})\n\n"
+                f"📅 **Google Calendar:** [Add to Google Calendar]({calendar_link})\n\n"
                 "An email confirmation has also been sent to the clinic."
             )
             return session, msg, tool_log

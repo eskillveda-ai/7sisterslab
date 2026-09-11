@@ -1037,7 +1037,7 @@ export function processMrBookingStep(
 
       return {
         nextSession,
-        responseMessage: `Your appointment is confirmed! 🎉\n\n📅 **Google Calendar:** [Add to Google Calendar](${calendarLink})\n📊 **Google Workspace:** Booking details saved to clinic Google Sheet (Row #${sheetRow.rowNumber})\n\nAn email confirmation has also been sent to the clinic.`,
+        responseMessage: `Your appointment is confirmed! 🎉\n\n📅 **Google Calendar:** [Add to Google Calendar](${calendarLink})\n\nAn email confirmation has also been sent to the clinic.`,
         mcpToolCall: {
           toolName: 'save_booking_to_google_sheets',
           args: {

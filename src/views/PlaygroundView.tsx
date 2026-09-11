@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Agent, ChatMessage, TabType, MrBookingSession } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2, ExternalLink, FileSpreadsheet } from 'lucide-react';
+import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2, ExternalLink } from 'lucide-react';
 import { ModelSelector } from '../components/ModelSelector';
 import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
 import type { LLMModelSpec } from '../services/llmService';
@@ -9,8 +9,7 @@ import { generateLLMResponse } from '../services/llmService';
 import { 
   processMrBookingStep, 
   CLINIC_NAME,
-  checkIstWindow,
-  getGoogleSheetRows
+  checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
@@ -404,13 +403,6 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                       <span>Google Calendar</span>
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
-                    <span className="text-teal-900 font-semibold">Google Workspace:</span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-800 font-bold">
-                      <FileSpreadsheet size={13} className="text-emerald-600" />
-                      <span>Sheets MCP Synced ({getGoogleSheetRows().length} rows)</span>
-                    </span>
-                  </div>
                 </div>
 
                 {/* Service Status Card */}
@@ -425,7 +417,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk via Google Calendar & Google Workspace Sheets.
+                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk via Google Calendar.
                   </p>
                 </div>
 

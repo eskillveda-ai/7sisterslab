@@ -8,10 +8,9 @@ import {
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 import { Logo } from '../components/Logo';
 import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
-import { GoogleSheetsModal } from '../components/GoogleSheetsModal';
 import { 
   Send, Mic, ShieldCheck, Clock, CheckCircle2, ArrowLeft, 
-  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink, FileSpreadsheet
+  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink
 } from 'lucide-react';
 
 interface AnamCaraLandingPageProps {
@@ -28,7 +27,6 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [showMcpLogs, setShowMcpLogs] = useState<boolean>(false);
-  const [isSheetsModalOpen, setIsSheetsModalOpen] = useState<boolean>(false);
 
   // Session state for Anam Cara (Patient Appointment Assistant)
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
@@ -306,18 +304,6 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-center">
-                  <span className="text-slate-600 font-medium">Google Workspace:</span>
-                  <button
-                    onClick={() => setIsSheetsModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100/80 px-2 py-0.5 rounded-lg border border-emerald-200 transition-colors cursor-pointer"
-                    title="View synced clinic Google Sheet"
-                  >
-                    <FileSpreadsheet size={13} className="text-emerald-600" />
-                    <span>Sheets MCP Synced (View)</span>
-                  </button>
-                </div>
-
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
                   <span className="text-slate-500 font-medium">Booking Window:</span>
                   <span className="font-bold text-amber-700 font-mono flex items-center gap-1 break-words">
@@ -586,7 +572,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                   <CheckCircle2 size={15} className="text-emerald-600" /> Your appointment is confirmed!
                                 </div>
                                 <p className="text-[11px] text-emerald-700 leading-relaxed">
-                                  Google Calendar invite created &middot; Clinic email sent &middot; Details synced to Google Sheet.
+                                  Google Calendar invite created &middot; Clinic email sent.
                                 </p>
                               </div>
 
@@ -602,14 +588,6 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                     Open Google Calendar
                                   </a>
                                 )}
-
-                                <button
-                                  onClick={() => setIsSheetsModalOpen(true)}
-                                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-all shadow-xs flex items-center gap-1.5"
-                                >
-                                  <FileSpreadsheet size={14} />
-                                  View Synced Google Sheet
-                                </button>
                               </div>
                             </div>
                           )}
@@ -682,12 +660,6 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
           </span>
         </div>
       </footer>
-
-      {/* Google Sheets Modal */}
-      <GoogleSheetsModal
-        isOpen={isSheetsModalOpen}
-        onClose={() => setIsSheetsModalOpen(false)}
-      />
 
     </div>
   );

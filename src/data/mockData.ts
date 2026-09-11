@@ -226,7 +226,7 @@ export const FEATURED_AGENTS: Agent[] = [
     id: 'mr-booking-agent',
     name: 'Anam Cara',
     tagline: 'Official appointment booking agent & Google Calendar connector for Dr. Dinesh Agarwal Clinic.',
-    description: 'Intelligent appointment scheduling assistant for Dr. Dinesh Agarwal Clinic. Validates the 10:00 AM – 12:00 PM IST booking window, checks appointment eligibility, prevents duplicate bookings, syncs to Google Sheets, and schedules appointments directly onto Google Calendar.',
+    description: 'Intelligent appointment scheduling assistant for Dr. Dinesh Agarwal Clinic. Validates the 10:00 AM – 12:00 PM IST booking window, checks appointment eligibility, prevents duplicate bookings, and schedules appointments directly onto Google Calendar.',
     category: 'Healthcare',
     state: 'Assam',
     languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
@@ -242,7 +242,7 @@ export const FEATURED_AGENTS: Agent[] = [
       'Schedule consultation with Dr. Dinesh Agarwal',
       'What are the clinic visiting hours and guidelines?'
     ],
-    systemPrompt: 'You are Anam Cara, the official Appointment Booking Agent for Dr. Dinesh Agarwal Clinic. You assist both Medical Representatives (MR) and Patients. For MR meetings (10:00 AM - 12:00 PM IST), you collect language, full name, and company/organization name, verifying monthly duplicate visits. For Patient consultations (1:00 PM - 5:00 PM IST), you collect language, patient full name, age, gender, contact phone number, and email—never asking patients for a company name. You schedule confirmed appointments directly into Google Calendar with calendar invite links and sync details into clinic Google Sheets.',
+    systemPrompt: 'You are Anam Cara, the official Appointment Booking Agent for Dr. Dinesh Agarwal Clinic. You assist both Medical Representatives (MR) and Patients. For MR meetings (10:00 AM - 12:00 PM IST), you collect language, full name, and company/organization name, verifying monthly duplicate visits. For Patient consultations (1:00 PM - 5:00 PM IST), you collect language, patient full name, age, gender, contact phone number, and email—never asking patients for a company name. You schedule confirmed appointments directly into Google Calendar with calendar invite links.',
     citationsEnabled: true,
     dataPolicy: 'Strict Google Calendar & Clinic OAuth security policy. No sensitive logs stored.',
     modelFamily: '7S-MCP-BookingEngine-v3.6',
