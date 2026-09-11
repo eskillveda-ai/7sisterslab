@@ -10,13 +10,22 @@ import {
   DEFAULT_CALENDAR_ACCOUNT, 
   CLINIC_NAME,
   createIcsCalendarDataUri, 
-  createClinicMailtoLink 
+  createClinicMailtoLink,
+  checkIstWindow 
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
 const FacebookIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+  </svg>
+);
+
+const InstagramIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className} aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+    <circle cx="12" cy="12" r="4"></circle>
+    <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"></circle>
   </svg>
 );
 
@@ -66,7 +75,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   };
 
   // IST Time window check override for active session
-  const [bypassIstCheck] = useState<boolean>(false);
+  const [bypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'false') !== 'true');
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
 
   useEffect(() => {
@@ -360,8 +369,14 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
             <div className="pt-3 border-t border-[#E1E9EC] space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[#526B74]">Channel:</span>
-                <span className="font-semibold text-[#1877F2] flex items-center gap-1">
-                  <FacebookIcon size={13} /> Messenger / Instagram
+                <span className="font-semibold text-[#1877F2] flex items-center gap-1.5">
+                  <a href="https://www.facebook.com/profile.php?id=61594163615568" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#1877F2] hover:text-[#0d5ecb]" aria-label="Facebook page">
+                    <FacebookIcon size={13} className="text-[#1877F2]" />
+                  </a>
+                  <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#C13584] hover:text-[#a52d74]" aria-label="Instagram page">
+                    <InstagramIcon size={13} className="text-[#C13584]" />
+                  </a>
+                  <span className="text-[#526B74]">FB / IG</span>
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -577,7 +592,8 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                           <div className="flex flex-wrap gap-2">
                             <button
                               onClick={() => handleSendMessage('1. Medical Representative (MR) Meeting')}
-                              className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm"
+                              disabled={!checkIstWindow(false).isWithinWindow}
+                              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${checkIstWindow(false).isWithinWindow ? 'bg-[#063B45] text-white hover:bg-[#087E8B]' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                             >
                               1. Medical Representative (MR)
                             </button>

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import type { ChatMessage, MrBookingSession, TabType } from '../types';
 import { 
   processMrBookingStep, 
-  DEFAULT_CALENDAR_ACCOUNT, 
   CLINIC_NAME,
   createIcsCalendarDataUri, 
   createClinicMailtoLink 
@@ -14,6 +13,7 @@ import {
   Copy, Calendar, MapPin, Building2,
   Check, ChevronDown, ChevronUp, Download, Mail, Info, RefreshCw, ExternalLink
 } from 'lucide-react';
+import { checkIstWindow } from '../services/mrBookingService';
 
 interface AnamCaraLandingPageProps {
   setActiveTab: (tab: TabType) => void;
@@ -32,7 +32,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   setActiveTab, 
   onOpenPlayground 
 }) => {
-  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(false);
+  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'false') !== 'true');
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [showSetupGuide, setShowSetupGuide] = useState<boolean>(false);
@@ -249,9 +249,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
           {/* Target Calendar & Navigation */}
           <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-teal-950/90 border border-teal-800 text-teal-300 text-xs font-mono">
-              <Calendar size={13} className="text-teal-400" />
-              <span>Target: <strong className="text-white">{DEFAULT_CALENDAR_ACCOUNT}</strong></span>
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-mono shadow-sm">
+              <Calendar size={13} className="text-teal-600" />
+              <span>Target: <strong className="text-slate-900">Private scheduling target</strong></span>
             </div>
 
             {onOpenPlayground && (
@@ -395,45 +395,45 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   <Building2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">{CLINIC_NAME}</h3>
-                  <span className="text-[11px] text-teal-400 font-semibold flex items-center gap-1">
+                  <h3 className="text-sm font-bold text-slate-900">{CLINIC_NAME}</h3>
+                  <span className="text-[11px] text-teal-700 font-semibold flex items-center gap-1">
                     <MapPin size={11} /> Guwahati, Assam
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-slate-700 leading-relaxed">
                 Official automated appointment desk for Medical Representatives (MRs) and clinical consultation booking powered by Anam Cara.
               </p>
 
-              <div className="space-y-2.5 text-xs text-slate-300 pt-3 border-t border-teal-950">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Target Calendar:</span>
-                  <span className="font-mono text-teal-300 font-semibold bg-teal-950/80 px-2 py-0.5 rounded border border-teal-800/80">
-                    {DEFAULT_CALENDAR_ACCOUNT}
+              <div className="space-y-2.5 text-xs text-slate-700 pt-3 border-t border-slate-200">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-500">Target Calendar:</span>
+                  <span className="font-mono text-slate-800 font-semibold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    Private scheduling target
                   </span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Booking Window:</span>
-                  <span className="font-bold text-amber-300 font-mono flex items-center gap-1">
+                  <span className="text-slate-500">Booking Window:</span>
+                  <span className="font-bold text-amber-700 font-mono flex items-center gap-1">
                     <Clock size={12} /> {CLINIC_HOURS}
                   </span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Timezone:</span>
-                  <span className="font-semibold text-slate-200">Asia/Kolkata (IST)</span>
+                  <span className="text-slate-500">Timezone:</span>
+                  <span className="font-semibold text-slate-700">Asia/Kolkata (IST)</span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Available Slots:</span>
-                  <span className="text-slate-200 font-mono text-[11px]">10:00, 10:30, 11:00, 11:30</span>
+                  <span className="text-slate-500">Available Slots:</span>
+                  <span className="text-slate-700 font-mono text-[11px]">10:00, 10:30, 11:00, 11:30</span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Policy:</span>
-                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                  <span className="text-slate-500">Policy:</span>
+                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
                     <ShieldCheck size={12} /> 1 MR visit/company/mo
                   </span>
                 </div>
@@ -442,9 +442,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
               {/* Reset Session / Start Fresh Button */}
               <button
                 onClick={handleResetSession}
-                className="w-full py-2 px-3 text-xs font-semibold text-slate-300 bg-[#07191E] hover:bg-[#0D2D35] rounded-xl border border-teal-900/60 transition-all flex items-center justify-center gap-1.5"
+                className="w-full py-2 px-3 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200 transition-all flex items-center justify-center gap-1.5"
               >
-                <RefreshCw size={13} className="text-teal-400" />
+                <RefreshCw size={13} className="text-teal-600" />
                 <span>Start Fresh Booking Session</span>
               </button>
             </div>
@@ -452,7 +452,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
             {/* Live IST Check Toggle */}
             <div className="bg-white/90 p-4 rounded-3xl border border-teal-100 space-y-2 text-xs shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-200">IST Booking Window Validation:</span>
+                <span className="font-bold text-slate-700">IST Booking Window Validation:</span>
                 <button
                   onClick={() => setBypassIstCheck(!bypassIstCheck)}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors ${
@@ -525,8 +525,8 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                         Official Booking Agent
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      Dr. Dinesh Agarwal Clinic · Calendar: <span className="text-teal-300 font-mono">{DEFAULT_CALENDAR_ACCOUNT}</span>
+                    <p className="text-[11px] text-slate-500">
+                      Dr. Dinesh Agarwal Clinic · Calendar: <span className="text-teal-700 font-mono">Private scheduling target</span>
                     </p>
                   </div>
                 </div>
@@ -573,7 +573,8 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                             <div className="flex flex-wrap gap-2">
                               <button
                                 onClick={() => handleSendMessage('1. MR appointment')}
-                                className="px-3.5 py-2 bg-[#1877F2] text-white rounded-xl font-bold text-xs hover:bg-blue-600 transition-all shadow flex items-center gap-1.5"
+                                disabled={!checkIstWindow(false).isWithinWindow}
+                                className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5 ${checkIstWindow(false).isWithinWindow ? 'bg-[#1877F2] text-white hover:bg-blue-600' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                               >
                                 <Building2 size={13} />
                                 1. MR Appointment (Pharma Representative)
@@ -646,12 +647,12 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {/* Step 5: Confirmed Booking Actions */}
                           {(bookingSession.step === 'CONFIRMED' || bookingSession.calendarInviteLink) && (
                             <div className="space-y-2.5 pt-1">
-                              <div className="p-3 bg-emerald-950/70 border border-emerald-800/80 rounded-xl text-emerald-200 text-xs space-y-1">
-                                <div className="font-bold flex items-center gap-1.5 text-emerald-300">
+                              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs space-y-1">
+                                <div className="font-bold flex items-center gap-1.5 text-emerald-700">
                                   <CheckCircle2 size={14} /> Appointment Confirmed!
                                 </div>
-                                <p className="text-[11px]">
-                                  Scheduled with {CLINIC_NAME} on calendar <strong>{DEFAULT_CALENDAR_ACCOUNT}</strong>.
+                                <p className="text-[11px] text-emerald-700">
+                                  Scheduled with {CLINIC_NAME} on a private clinic calendar.
                                 </p>
                               </div>
 
@@ -759,7 +760,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
       <footer className="border-t border-teal-950/80 bg-[#051216] py-4 px-4 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLab Anam Cara</span>
-          <span>Target Calendar: <strong className="text-teal-400 font-mono">{DEFAULT_CALENDAR_ACCOUNT}</strong></span>
+          <span>Target Calendar: <strong className="text-teal-700 font-mono">Private scheduling target</strong></span>
         </div>
       </footer>
 

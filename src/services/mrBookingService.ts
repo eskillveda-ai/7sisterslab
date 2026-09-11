@@ -2,6 +2,7 @@ import type { FacebookMcpConfig, MrBookingSession } from '../types';
 
 export const DEFAULT_CALENDAR_ACCOUNT = 'sujeetpandey502@gmail.com';
 export const CLINIC_NAME = 'Dr. Dinesh Agarwal Clinic';
+export const PUBLIC_CALENDAR_LABEL = 'Private scheduling target';
 
 const STORAGE_KEY_FB_MCP = '7s_facebook_mcp_config';
 const STORAGE_KEY_BOOKINGS = '7s_mr_bookings_db';
@@ -278,37 +279,44 @@ export function processMrBookingStep(
     inputUpper.includes('NAMASTE') ||
     inputUpper.includes('APPOINTMENT')
   ) {
-    const istCheck = checkIstWindow(bypassIstWindow);
-
-    if (!istCheck.isWithinWindow) {
-      nextSession.step = 'OUTSIDE_WINDOW';
-      return {
-        nextSession,
-        responseMessage: `Appointments for Dr. Dinesh Agarwal Clinic are scheduled during our consultation booking window between **10:00 AM and 12:00 PM IST** (Current time: ${istCheck.currentIstTime}).\n\nPlease message us during the booking window or reply **BOOK** to request a slot.`,
-        mcpToolCall: {
-          toolName: 'verify_booking_window',
-          args: { timezone: 'Asia/Kolkata', allowedWindow: '10:00-12:00 IST' },
-          result: { isWithinWindow: false, currentIstTime: istCheck.currentIstTime }
-        }
-      };
-    }
-
     nextSession.step = 'CONFIRM_MR_ELIGIBILITY';
+    const istCheck = checkIstWindow(bypassIstWindow);
+    const mrWindowMessage = !istCheck.isWithinWindow
+      ? `\n\n> MR appointments are available only between **10:00 AM and 12:00 PM IST**. Patient consultations remain available at any time.`
+      : '';
+
     return {
       nextSession,
-      responseMessage: `Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for **Dr. Dinesh Agarwal Clinic** (\`${DEFAULT_CALENDAR_ACCOUNT}\`).\n\nTo ensure proper scheduling, please select your appointment type:\n\n• **1. Medical Representative (MR) Meeting**\n• **2. Patient Consultation / General Visit**\n\n*Reply with 1 or 2 (or describe your visit).*`,
+      responseMessage: `Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for **Dr. Dinesh Agarwal Clinic**.\n\nTo ensure proper scheduling, please select your appointment type:\n\n• **1. Medical Representative (MR) Meeting**${!istCheck.isWithinWindow ? ' *(currently unavailable)*' : ''}\n• **2. Patient Consultation / General Visit**\n\n*Reply with 1 or 2 (or describe your visit).*${mrWindowMessage}`,
       mcpToolCall: {
         toolName: 'get_clinic_agent_config',
         args: { clinic: CLINIC_NAME, timezone: 'Asia/Kolkata' },
-        result: { status: 'active', clinicEmail: DEFAULT_CALENDAR_ACCOUNT }
+        result: { status: 'active', clinicEmail: DEFAULT_CALENDAR_ACCOUNT, mrWindowOpen: istCheck.isWithinWindow }
       }
     };
   }
 
   // 2. Step: Confirm Eligibility / Appointment Category
   if (session.step === 'CONFIRM_MR_ELIGIBILITY') {
+    const isMrSelection = inputTrimmed === '1' || inputUpper.includes('MR') || inputUpper.includes('MEDICAL REPRESENTATIVE') || inputUpper.includes('PHARMA');
+    const isPatientSelection = inputTrimmed === '2' || inputUpper.includes('PATIENT') || inputUpper.includes('CONSULTATION') || inputUpper.includes('DOCTOR') || inputUpper.includes('GENERAL');
+    const istCheck = checkIstWindow(bypassIstWindow);
+
+    if (isMrSelection && !istCheck.isWithinWindow) {
+      nextSession.step = 'CONFIRM_MR_ELIGIBILITY';
+      return {
+        nextSession,
+        responseMessage: `MR appointment bookings are only available between **10:00 AM and 12:00 PM IST** (Current time: ${istCheck.currentIstTime}).\n\nPatient consultation bookings remain available at any time. Please choose **2. Patient Consultation / General Visit** to continue.`,
+        mcpToolCall: {
+          toolName: 'verify_booking_window',
+          args: { timezone: 'Asia/Kolkata', allowedWindow: '10:00-12:00 IST', category: 'MR' },
+          result: { isWithinWindow: false, currentIstTime: istCheck.currentIstTime, patientBookingAvailable: true }
+        }
+      };
+    }
+
     let category = 'Medical Representative (MR)';
-    if (inputTrimmed === '2' || inputUpper.includes('PATIENT') || inputUpper.includes('CONSULTATION') || inputUpper.includes('DOCTOR') || inputUpper.includes('GENERAL')) {
+    if (isPatientSelection) {
       category = 'Patient Consultation';
     }
 
@@ -384,7 +392,7 @@ export function processMrBookingStep(
     const slotsText = CANDIDATE_SLOTS.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
     return {
       nextSession,
-      responseMessage: `Affiliation: **${compVal}**.\n\nQuerying available appointment slots on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`) for today...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
+      responseMessage: `Affiliation: **${compVal}**.\n\nQuerying available appointment slots on the clinic calendar for today...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
       mcpToolCall: {
         toolName: 'get_available_slots',
         args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', date: new Date().toISOString().substring(0, 10) },
@@ -416,7 +424,7 @@ export function processMrBookingStep(
       nextSession.step = 'DUPLICATE_REJECTED';
       return {
         nextSession,
-        responseMessage: `Notice: An appointment already exists for **${nextSession.fullName}** during the current month on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`). A duplicate booking cannot be confirmed at this time. If you need to reschedule, please contact the clinic directly at \`${DEFAULT_CALENDAR_ACCOUNT}\`.`,
+        responseMessage: `Notice: An appointment already exists for **${nextSession.fullName}** during the current month on the clinic calendar. A duplicate booking cannot be confirmed at this time. If you need to reschedule, please contact the clinic directly.` ,
         mcpToolCall: {
           toolName: 'check_monthly_duplicate',
           args: { fullName: nextSession.fullName, senderId: nextSession.senderId, month: new Date().toISOString().substring(0, 7) },
@@ -428,7 +436,7 @@ export function processMrBookingStep(
     nextSession.step = 'REVIEW_CONFIRMATION';
     return {
       nextSession,
-      responseMessage: `Please review your appointment booking details:\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Language:** ${nextSession.language}\n• **Attendee Name:** ${nextSession.fullName}\n• **Company / Affiliation:** ${nextSession.companyName}\n• **Selected Time Slot:** ${selectedSlot}\n• **Target Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\nReply **CONFIRM** to schedule directly into the Google Calendar, or **EDIT** to modify details.`,
+      responseMessage: `Please review your appointment booking details:\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Language:** ${nextSession.language}\n• **Attendee Name:** ${nextSession.fullName}\n• **Company / Affiliation:** ${nextSession.companyName}\n• **Selected Time Slot:** ${selectedSlot}\n\nReply **CONFIRM** to schedule directly into the Google Calendar, or **EDIT** to modify details.`,
       mcpToolCall: {
         toolName: 'check_monthly_duplicate',
         args: { fullName: nextSession.fullName, senderId: nextSession.senderId, month: new Date().toISOString().substring(0, 7) },
@@ -472,7 +480,7 @@ export function processMrBookingStep(
 
       return {
         nextSession,
-        responseMessage: `🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Attendee:** ${session.fullName}\n• **Affiliation:** ${session.companyName}\n• **Time Slot:** ${session.selectedSlot}\n• **Clinic Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\n📅 **Google Calendar Invitation:**\n[Add to Google Calendar](${calendarLink})\n\nAn official appointment event has been booked on \`${DEFAULT_CALENDAR_ACCOUNT}\`. Thank you for scheduling with Dr. Dinesh Agarwal Clinic!`,
+        responseMessage: `🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Attendee:** ${session.fullName}\n• **Affiliation:** ${session.companyName}\n• **Time Slot:** ${session.selectedSlot}\n\n📅 **Google Calendar Invitation:**\n[Add to Google Calendar](${calendarLink})\n\nYour appointment has been scheduled successfully. Thank you for booking with Dr. Dinesh Agarwal Clinic!`,
         mcpToolCall: {
           toolName: 'create_booking',
           args: {

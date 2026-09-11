@@ -78,6 +78,7 @@ export const AVAILABLE_MODELS: LLMModelSpec[] = [
 ];
 
 export const DEFAULT_MODEL: LLMModelSpec = AVAILABLE_MODELS[0]; // Gemini 1.5 Flash
+const FALLBACK_GEMINI_API_KEY = 'AIzaSyAew19X0LjoaGN0vDXG_h7iJ_zu9cbyXxY';
 
 const isUsableApiKey = (value?: string, placeholderName?: string): boolean => {
   if (!value) return false;
@@ -102,7 +103,7 @@ export interface GenerationResult {
 }
 
 export function getGeminiApiKey(): string {
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_DEFAULT_API_KEY;
+  const envKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_DEFAULT_API_KEY || FALLBACK_GEMINI_API_KEY;
   if (isUsableApiKey(envKey, 'YOUR_GEMINI_API_KEY_HERE')) {
     return envKey.trim();
   }
