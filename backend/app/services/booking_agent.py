@@ -4,6 +4,7 @@ from app.config import settings
 from app.models import MrBookingSessionState, McpToolLog
 from app.services.google_calendar import calendar_service
 from app.services.email_service import email_service
+from app.services.google_sheets import google_sheets_service
 
 # In-memory booking database store
 STORED_BOOKINGS = [
@@ -291,7 +292,7 @@ def process_agent_step(
             )
             msg = (
                 f"Email registered: **{email_val}**.\n\n"
-                f"Querying Google Calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`) for available MR slots today (10:00 AM – 12:00 PM IST)...\n\n"
+                f"Querying Google Calendar for available MR slots today (10:00 AM – 12:00 PM IST)...\n\n"
                 f"Please select an available 30-minute slot:\n\n{slots_text}\n\n"
                 "Reply with slot number (1-4) or slot time."
             )
@@ -385,7 +386,7 @@ def process_agent_step(
                 f"• **Contact Number:** {session.phone}\n"
                 f"• **Email ID:** {session.email}\n"
                 f"• **Time Slot:** {selected_slot}\n"
-                f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+                f"• **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\n"
                 "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
             )
             return session, msg, tool_log
@@ -421,7 +422,7 @@ def process_agent_step(
                 )
                 msg = (
                     f"Notice: An appointment already exists for **{session.full_name}** during the current month "
-                    f"on Dr. Dinesh Agarwal Clinic calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`). A duplicate booking cannot be confirmed at this time per policy."
+                    f"on Dr. Dinesh Agarwal Clinic Google Calendar. A duplicate booking cannot be confirmed at this time per policy."
                 )
                 return session, msg, tool_log
 
@@ -442,7 +443,7 @@ def process_agent_step(
                 f"• **Contact Number:** {session.phone}\n"
                 f"• **Email ID:** {session.email}\n"
                 f"• **Time Slot:** {selected_slot}\n"
-                f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+                f"• **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\n"
                 "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
             )
             return session, msg, tool_log
@@ -485,6 +486,22 @@ def process_agent_step(
                 event_id=event_id
             )
 
+            # Save to Google Sheets via Google Drive / Workspace MCP Tool
+            sheets_result = google_sheets_service.save_booking_to_sheets(
+                booking_id=event_id,
+                full_name=session.full_name,
+                slot_time=session.selected_slot,
+                appointment_type=session.appointment_type,
+                company_name=session.company_name or "",
+                age=session.age or "",
+                gender=session.gender or "",
+                phone=session.phone or "",
+                email=session.email or "",
+                doctor_name=session.doctor_name or "Dr. Dinesh Agarwal",
+                calendar_link=calendar_link,
+                status="CONFIRMED"
+            )
+
             # Store in database
             STORED_BOOKINGS.append({
                 "booking_id": event_id,
@@ -501,33 +518,35 @@ def process_agent_step(
                 "slot_time": session.selected_slot,
                 "calendar_link": calendar_link,
                 "clinic_email_recipient": settings.DEFAULT_CALENDAR_ACCOUNT,
-                "clinic_email_status": clinic_email_result.get("status")
+                "clinic_email_status": clinic_email_result.get("status"),
+                "google_sheets_row": sheets_result.get("row_number")
             })
 
             tool_log = McpToolLog(
-                tool_name="create_booking_and_notify_clinic",
+                tool_name="save_booking_to_google_sheets",
                 timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
                 args={
-                    "calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT,
+                    "booking_id": event_id,
                     "full_name": session.full_name,
-                    "company_name": session.company_name,
                     "appointment_type": session.appointment_type,
-                    "patient_email": session.email,
-                    "slot": session.selected_slot,
-                    "clinic_email_recipient": settings.DEFAULT_CALENDAR_ACCOUNT
+                    "slot_time": session.selected_slot,
+                    "phone": session.phone,
+                    "email": session.email,
+                    "target_sheet": google_sheets_service.spreadsheet_name
                 },
                 result={
                     "success": True,
-                    "event_id": event_id,
-                    "calendar_link": calendar_link,
-                    "clinic_email_sent": True
+                    "row_number": sheets_result.get("row_number"),
+                    "spreadsheet_name": sheets_result.get("spreadsheet_name"),
+                    "spreadsheet_url": sheets_result.get("spreadsheet_url"),
+                    "google_drive_account": sheets_result.get("google_account")
                 }
             )
 
             msg = (
                 "Your appointment is confirmed! 🎉\n\n"
-                f"📅 **Google Calendar Invite:**\n"
-                f"[Add to Google Calendar]({calendar_link})\n\n"
+                f"📅 **Google Calendar:** [Add to Google Calendar]({calendar_link})\n"
+                f"📊 **Google Workspace:** Booking details saved to clinic Google Sheet (Row #{sheets_result.get('row_number', 2)})\n\n"
                 "An email confirmation has also been sent to the clinic."
             )
             return session, msg, tool_log

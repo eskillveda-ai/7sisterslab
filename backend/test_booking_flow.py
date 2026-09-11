@@ -130,8 +130,30 @@ def test_full_patient_booking_flow():
     print("Latest clinic email subject:", emails[-1]["subject"])
     print("Latest clinic email recipient:", emails[-1]["recipient"])
 
+def test_google_sheets_sync():
+    print("\n--- Testing Google Sheets & Drive MCP Sync ---")
+    from app.services.google_sheets import google_sheets_service
+    drive_diag = google_sheets_service.verify_google_drive_connection()
+    assert drive_diag["status"] == "connected"
+    assert "sujeetpandey502@gmail.com" in drive_diag["account"]
+    assert "Google Drive" in drive_diag["workspace_service"]
+
+    rows = google_sheets_service.get_sheet_rows()
+    assert len(rows) >= 3, f"Expected at least 3 rows in clinic sheet, got {len(rows)}"
+    last_row = rows[-1]
+    assert last_row["category"] == "Patient Consultation"
+    assert last_row["full_name"] == "Ananya Sharma"
+    assert last_row["age"] == "29"
+    assert last_row["gender"] == "Female"
+    assert last_row["contact_phone"] == "9876543210"
+    assert last_row["email"] == "ananya@gmail.com"
+    assert last_row["status"] == "CONFIRMED"
+    print(f"Google Sheets Sync Passed! Total rows in sheet: {len(rows)}")
+    print(f"Latest synced row: Row #{last_row['row_number']} | {last_row['category']} | {last_row['full_name']} | {last_row['slot_time']}")
+
 if __name__ == "__main__":
     test_mr_window_gate()
     test_full_mr_booking_flow()
     test_full_patient_booking_flow()
-    print("\n ALL BACKEND TESTS (MR GATE, MR FLOW, PATIENT FLOW) PASSED SUCCESSFULLY!")
+    test_google_sheets_sync()
+    print("\n ALL BACKEND TESTS (MR GATE, MR FLOW, PATIENT FLOW, SHEETS SYNC) PASSED SUCCESSFULLY!")

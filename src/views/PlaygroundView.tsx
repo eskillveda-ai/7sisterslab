@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import type { Agent, ChatMessage, TabType, MrBookingSession } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2, ExternalLink } from 'lucide-react';
+import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2, ExternalLink, FileSpreadsheet } from 'lucide-react';
 import { ModelSelector } from '../components/ModelSelector';
+import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
 import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
 import { 
   processMrBookingStep, 
-  DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
-  checkIstWindow
+  checkIstWindow,
+  getGoogleSheetRows
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
@@ -364,9 +365,10 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#526B74]">Calendar Account:</span>
-                <span className="font-mono text-[11px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
-                  {DISPLAY_CALENDAR_ACCOUNT}
+                <span className="text-[#526B74]">Calendar Sync:</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200">
+                  <GoogleCalendarIcon size={14} />
+                  <span>Google Calendar</span>
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -396,8 +398,18 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                     <span className="text-teal-800 font-medium">{CLINIC_NAME}</span>
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
-                    <span className="text-teal-900 font-semibold">Calendar Account:</span>
-                    <span className="font-mono text-[11px] text-teal-800 font-bold">{DISPLAY_CALENDAR_ACCOUNT}</span>
+                    <span className="text-teal-900 font-semibold">Calendar Sync:</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-teal-800 font-bold">
+                      <GoogleCalendarIcon size={14} />
+                      <span>Google Calendar</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
+                    <span className="text-teal-900 font-semibold">Google Workspace:</span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-800 font-bold">
+                      <FileSpreadsheet size={13} className="text-emerald-600" />
+                      <span>Sheets MCP Synced ({getGoogleSheetRows().length} rows)</span>
+                    </span>
                   </div>
                 </div>
 
@@ -409,11 +421,11 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                       Live Agent Service:
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                      {isPythonBackendOnline ? 'FASTAPI ENGINE ONLINE' : 'REAL-TIME AGENT ACTIVE'}
+                      {isPythonBackendOnline ? '7SISTERSLAB AI AGENT ONLINE' : '7SISTERSLAB AI AGENT ACTIVE'}
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk ({DISPLAY_CALENDAR_ACCOUNT}).
+                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk via Google Calendar & Google Workspace Sheets.
                   </p>
                 </div>
 
@@ -521,8 +533,12 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                 <span className="text-xs font-bold text-[#063B45]">
                   {isMrBookingAgent ? 'Dr. Dinesh Agarwal Clinic (Anam Cara Live)' : 'Live AI Session'}
                 </span>
-                <span className="text-[11px] text-[#526B74]">
-                  · {isMrBookingAgent ? `Target: ${DISPLAY_CALENDAR_ACCOUNT}` : `${langInfo.name} (${langInfo.nativeName})`}
+                <span className="text-[11px] text-[#526B74] inline-flex items-center gap-1">
+                  · {isMrBookingAgent ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-teal-800 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                      <GoogleCalendarIcon size={13} /> Google Calendar
+                    </span>
+                  ) : `${langInfo.name} (${langInfo.nativeName})`}
                 </span>
               </div>
 

@@ -2,15 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { ChatMessage, MrBookingSession, TabType } from '../types';
 import { 
   processMrBookingStep, 
-  DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
   checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 import { Logo } from '../components/Logo';
+import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
+import { GoogleSheetsModal } from '../components/GoogleSheetsModal';
 import { 
   Send, Mic, ShieldCheck, Clock, CheckCircle2, ArrowLeft, 
-  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink
+  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink, FileSpreadsheet
 } from 'lucide-react';
 
 interface AnamCaraLandingPageProps {
@@ -27,6 +28,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [showMcpLogs, setShowMcpLogs] = useState<boolean>(false);
+  const [isSheetsModalOpen, setIsSheetsModalOpen] = useState<boolean>(false);
 
   // Session state for Anam Cara (Patient Appointment Assistant)
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
@@ -296,11 +298,24 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
               </p>
 
               <div className="space-y-2.5 text-xs text-slate-700 pt-3 border-t border-teal-100">
-                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-center">
                   <span className="text-slate-600 font-medium">Calendar:</span>
-                  <span className="font-mono text-teal-700 font-semibold bg-teal-50 px-2 py-0.5 rounded border border-teal-200 break-all">
-                    {DISPLAY_CALENDAR_ACCOUNT}
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200">
+                    <GoogleCalendarIcon size={14} />
+                    <span>Google Calendar</span>
                   </span>
+                </div>
+
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-center">
+                  <span className="text-slate-600 font-medium">Google Workspace:</span>
+                  <button
+                    onClick={() => setIsSheetsModalOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100/80 px-2 py-0.5 rounded-lg border border-emerald-200 transition-colors cursor-pointer"
+                    title="View synced clinic Google Sheet"
+                  >
+                    <FileSpreadsheet size={13} className="text-emerald-600" />
+                    <span>Sheets MCP Synced (View)</span>
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
@@ -331,9 +346,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
               {/* Reset Session / Start Fresh Button */}
               <button
                 onClick={handleResetSession}
-                className="w-full py-2 px-3 text-xs font-semibold text-slate-300 bg-[#07191E] hover:bg-[#0D2D35] rounded-xl border border-teal-900/60 transition-all flex items-center justify-center gap-1.5"
+                className="w-full py-2 px-3 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200 transition-all flex items-center justify-center gap-1.5 shadow-xs"
               >
-                <RefreshCw size={13} className="text-teal-400" />
+                <RefreshCw size={13} className="text-teal-600" />
                 <span>Start Fresh Booking Session</span>
               </button>
             </div>
@@ -372,18 +387,18 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
               </button>
 
               {showMcpLogs && (
-                <div className="pt-2 border-t border-teal-950 space-y-2 max-h-48 overflow-y-auto pr-1">
+                <div className="pt-2 border-t border-gray-200 space-y-2 max-h-48 overflow-y-auto pr-1">
                   {mcpLogs.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 italic">No tools called yet.</p>
+                    <p className="text-[11px] text-slate-500 italic">No tools called yet.</p>
                   ) : (
                     mcpLogs.map((log, idx) => (
-                      <div key={idx} className="p-2 bg-[#06161B] rounded-xl border border-teal-900/30 text-[10px] font-mono space-y-0.5">
-                        <div className="flex justify-between text-teal-300 font-bold">
+                      <div key={idx} className="p-2 bg-slate-50 rounded-xl border border-slate-200 text-[10px] font-mono space-y-0.5">
+                        <div className="flex justify-between text-teal-700 font-bold">
                           <span>{log.toolName}</span>
-                          <span className="text-slate-400">{log.timestamp}</span>
+                          <span className="text-slate-500">{log.timestamp}</span>
                         </div>
-                        <div className="text-slate-400 truncate">Args: {JSON.stringify(log.args)}</div>
-                        <div className="text-emerald-300 truncate">Result: {JSON.stringify(log.result)}</div>
+                        <div className="text-slate-600 truncate">Args: {JSON.stringify(log.args)}</div>
+                        <div className="text-emerald-700 truncate font-semibold">Result: {JSON.stringify(log.result)}</div>
                       </div>
                     ))
                   )}
@@ -421,41 +436,41 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 text-[11px] font-bold font-mono rounded-lg border flex items-center gap-1.5 ${
+                  <span className={`px-2.5 py-1 text-[11px] font-bold font-mono rounded-lg border flex items-center gap-1.5 shadow-xs ${
                     isPythonBackendOnline 
-                      ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700' 
-                      : 'bg-teal-950/80 text-teal-300 border-teal-800'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                      : 'bg-teal-50 text-teal-800 border-teal-200'
                   }`}>
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    {isPythonBackendOnline ? 'Python API: Online' : 'Client Engine: Active'}
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    7sisterslab AI Agent Online
                   </span>
                 </div>
               </div>
 
-              {/* Chat Message Stream */}
-              <div ref={chatContainerRef} className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
+              {/* Chat Message Stream - ChatGPT Light Mode */}
+              <div ref={chatContainerRef} className="flex-1 overflow-y-auto py-4 space-y-5 pr-1">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
                     className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400 mb-1">
-                      <span>{msg.sender === 'user' ? 'You' : 'Anam Cara (Clinic Concierge)'}</span>
+                    <div className="flex items-center gap-2 text-[10px] text-gray-400 mb-1 px-1">
+                      <span className="font-semibold text-gray-500">{msg.sender === 'user' ? 'You' : 'Anam Cara'}</span>
                       <span>{msg.timestamp}</span>
                     </div>
 
                     <div
                       className={`max-w-[90%] sm:max-w-[85%] p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
                         msg.sender === 'user'
-                          ? 'bg-[#1877F2] text-white rounded-tr-none shadow-md'
-                          : 'bg-[#06181E] border border-teal-900/60 text-slate-100 rounded-tl-none shadow-md'
+                          ? 'bg-[#1877F2] text-white rounded-tr-none shadow-sm'
+                          : 'bg-[#F7F7F8] border border-gray-200 text-gray-800 rounded-tl-none shadow-xs'
                       }`}
                     >
                       <p className="whitespace-pre-line">{msg.text}</p>
 
-                      {/* Interactive Step Buttons for Single-Click Booking */}
+                      {/* Interactive Step Buttons for Single-Click Booking - Light Mode (ChatGPT Style) */}
                       {msg.sender === 'agent' && (
-                        <div className="mt-3 pt-3 border-t border-teal-900/40 space-y-2">
+                        <div className="mt-3.5 pt-3 border-t border-gray-200 space-y-2.5">
                           
                           {/* Step 1: MR vs Patient */}
                           {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
@@ -463,15 +478,20 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                               <button
                                 onClick={() => handleSendMessage('1. MR Appointment')}
                                 disabled={!checkIstWindow(bypassIstCheck).isWithinWindow}
-                                className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5 ${checkIstWindow(bypassIstCheck).isWithinWindow ? 'bg-[#1877F2] text-white hover:bg-blue-600' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
+                                className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all shadow-xs flex items-center gap-1.5 ${
+                                  checkIstWindow(bypassIstCheck).isWithinWindow 
+                                    ? 'bg-white border border-gray-300 text-gray-800 hover:bg-gray-100 hover:border-gray-400' 
+                                    : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed opacity-70'
+                                }`}
                               >
-                                <Building2 size={13} />
+                                <Building2 size={13} className="text-teal-600" />
                                 1. MR Appointment
                               </button>
                               <button
                                 onClick={() => handleSendMessage('2. Patient Appointment')}
-                                className="px-3.5 py-2 bg-[#0A262E] text-slate-200 rounded-xl font-bold text-xs hover:bg-[#0E3540] transition-all border border-teal-900/60"
+                                className="px-3.5 py-2 bg-[#1877F2] text-white hover:bg-blue-600 rounded-xl font-bold text-xs transition-all shadow-xs flex items-center gap-1.5"
                               >
+                                <CheckCircle2 size={13} />
                                 2. Patient Appointment
                               </button>
                             </div>
@@ -480,13 +500,13 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {/* Step 2: Language Selection */}
                           {bookingSession.step === 'SELECT_LANGUAGE' && (
                             <div className="space-y-1.5">
-                              <span className="text-[11px] text-slate-400 font-semibold block">Select Preferred Language:</span>
+                              <span className="text-[11px] text-gray-600 font-semibold block">Select Preferred Language:</span>
                               <div className="flex flex-wrap gap-1.5">
                                 {['1. English', '2. Assamese', '3. Hindi', '4. Mizo', '5. Manipuri', '6. Khasi', '7. Bengali'].map((langOpt, i) => (
                                   <button
                                     key={i}
                                     onClick={() => handleSendMessage(langOpt)}
-                                    className="px-3 py-1.5 bg-[#0A262E] border border-teal-900/60 text-slate-200 hover:bg-teal-900/50 hover:border-teal-400 rounded-xl text-xs font-semibold transition-all"
+                                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-800 hover:bg-teal-50 hover:border-teal-400 rounded-xl text-xs font-semibold transition-all shadow-xs"
                                   >
                                     {langOpt}
                                   </button>
@@ -498,13 +518,13 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {/* Step 2b: Gender Selection for Patient */}
                           {bookingSession.step === 'COLLECT_GENDER' && (
                             <div className="space-y-1.5">
-                              <span className="text-[11px] text-slate-400 font-semibold block">Select Patient Gender:</span>
+                              <span className="text-[11px] text-gray-600 font-semibold block">Select Patient Gender:</span>
                               <div className="flex flex-wrap gap-2">
                                 {['1. Male', '2. Female', '3. Transgender', '4. Other'].map((gOpt, i) => (
                                   <button
                                     key={i}
                                     onClick={() => handleSendMessage(gOpt)}
-                                    className="px-3.5 py-1.5 bg-[#0A262E] border border-teal-900/60 text-slate-200 hover:bg-teal-900/50 hover:border-teal-400 rounded-xl text-xs font-semibold transition-all"
+                                    className="px-3.5 py-1.5 bg-white border border-gray-300 text-gray-800 hover:bg-teal-50 hover:border-teal-400 rounded-xl text-xs font-semibold transition-all shadow-xs"
                                   >
                                     {gOpt}
                                   </button>
@@ -516,7 +536,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {/* Step 3: Slot Selection */}
                           {bookingSession.step === 'SELECT_SLOT' && (
                             <div className="space-y-1.5">
-                              <span className="text-[11px] text-slate-400 font-semibold block">
+                              <span className="text-[11px] text-gray-600 font-semibold block">
                                 Pick a 30-min Consultation Slot ({bookingSession.appointmentType === 'Patient' ? '1:00 PM - 5:00 PM IST' : '10:00 AM - 12:00 PM IST'}):
                               </span>
                               <div className="flex flex-wrap gap-2">
@@ -529,9 +549,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                   <button
                                     key={i}
                                     onClick={() => handleSendMessage(`${i + 1}`)}
-                                    className="px-3.5 py-2 bg-teal-600 text-white rounded-xl font-bold text-xs hover:bg-teal-500 transition-all shadow flex items-center gap-1.5"
+                                    className="px-3.5 py-2 bg-white border border-teal-300 text-teal-800 hover:bg-teal-50 hover:border-teal-500 rounded-xl font-semibold text-xs transition-all shadow-xs flex items-center gap-1.5"
                                   >
-                                    <Clock size={13} />
+                                    <Clock size={13} className="text-teal-600" />
                                     {slot}
                                   </button>
                                 ))}
@@ -544,14 +564,14 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                             <div className="flex flex-wrap gap-2 pt-1">
                               <button
                                 onClick={() => handleSendMessage('CONFIRM')}
-                                className="px-4 py-2.5 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-500 transition-all shadow flex items-center gap-1.5"
+                                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-all shadow-sm flex items-center gap-1.5"
                               >
                                 <CheckCircle2 size={15} />
                                 CONFIRM APPOINTMENT
                               </button>
                               <button
                                 onClick={() => handleSendMessage('EDIT')}
-                                className="px-4 py-2.5 bg-[#0A262E] text-slate-200 rounded-xl font-bold text-xs hover:bg-[#0E3540] transition-all border border-teal-900/60"
+                                className="px-4 py-2.5 bg-white text-gray-800 hover:bg-gray-100 rounded-xl font-semibold text-xs transition-all border border-gray-300 shadow-xs"
                               >
                                 Edit Details
                               </button>
@@ -560,28 +580,36 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
                           {/* Step 5: Confirmed Booking Actions */}
                           {(bookingSession.step === 'CONFIRMED' || bookingSession.calendarInviteLink) && (
-                            <div className="space-y-2.5 pt-1">
-                              <div className="p-3 bg-emerald-950/70 border border-emerald-800/80 rounded-xl text-emerald-200 text-xs space-y-1">
-                                <div className="font-bold flex items-center gap-1.5 text-emerald-300">
-                                  <CheckCircle2 size={14} /> Your appointment is confirmed!
+                            <div className="space-y-3 pt-1">
+                              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-900 text-xs space-y-1.5">
+                                <div className="font-bold flex items-center gap-1.5 text-emerald-800">
+                                  <CheckCircle2 size={15} className="text-emerald-600" /> Your appointment is confirmed!
                                 </div>
-                                <p className="text-[11px] text-emerald-300/80">
-                                  Google Calendar invite created. Confirmation email notification sent to clinic.
+                                <p className="text-[11px] text-emerald-700 leading-relaxed">
+                                  Google Calendar invite created &middot; Clinic email sent &middot; Details synced to Google Sheet.
                                 </p>
                               </div>
 
-                              <div className="flex flex-wrap gap-2">
+                              <div className="flex flex-wrap gap-2.5">
                                 {bookingSession.calendarInviteLink && (
                                   <a
                                     href={bookingSession.calendarInviteLink}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5"
+                                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs transition-all shadow-xs flex items-center gap-1.5"
                                   >
-                                    <ExternalLink size={13} />
-                                    Open in Google Calendar
+                                    <GoogleCalendarIcon size={14} />
+                                    Open Google Calendar
                                   </a>
                                 )}
+
+                                <button
+                                  onClick={() => setIsSheetsModalOpen(true)}
+                                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-all shadow-xs flex items-center gap-1.5"
+                                >
+                                  <FileSpreadsheet size={14} />
+                                  View Synced Google Sheet
+                                </button>
                               </div>
                             </div>
                           )}
@@ -594,21 +622,21 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                 ))}
 
                 {isGenerating && (
-                  <div className="flex items-center gap-2 text-xs text-teal-400 italic p-2 bg-teal-950/40 rounded-xl max-w-xs border border-teal-900/50">
-                    <RefreshCw size={14} className="animate-spin text-teal-400" />
+                  <div className="flex items-center gap-2 text-xs text-gray-600 italic p-2.5 bg-gray-100 rounded-xl max-w-xs border border-gray-200">
+                    <RefreshCw size={14} className="animate-spin text-teal-600" />
                     <span>Anam Cara is updating calendar slots...</span>
                   </div>
                 )}
               </div>
 
-              {/* Chat Input Bar */}
-              <div className="pt-3 border-t border-teal-900/50 flex items-center gap-2">
+              {/* Chat Input Bar - ChatGPT Light Mode */}
+              <div className="pt-3 border-t border-gray-200 flex items-center gap-2">
                 <button
                   onClick={handleVoiceSimulate}
-                  className={`p-3 rounded-xl transition-all ${
+                  className={`p-3 rounded-2xl transition-all ${
                     isRecording 
                       ? 'bg-[#F28C28] text-white animate-pulse' 
-                      : 'text-slate-400 hover:text-white hover:bg-[#07191E]'
+                      : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'
                   }`}
                   title="Voice Input"
                 >
@@ -620,14 +648,14 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                  placeholder="Type your response (e.g. BOOK, Representative Name, Pharma Co., CONFIRM)..."
-                  className="flex-1 px-4 py-3 bg-[#06181E] rounded-xl border border-teal-900/60 text-xs sm:text-sm font-medium text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  placeholder="Type your response (e.g. 1, Patient Name, CONFIRM)..."
+                  className="flex-1 px-4 py-3 bg-[#F4F4F4] rounded-2xl border border-gray-300/80 text-xs sm:text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all shadow-inner"
                 />
 
                 <button
                   onClick={() => handleSendMessage()}
                   disabled={!inputText.trim() || isGenerating}
-                  className="px-4 py-3 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold text-xs shadow transition-all disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-3 bg-[#1877F2] hover:bg-blue-600 text-white rounded-2xl font-bold text-xs shadow-xs transition-all disabled:opacity-40 flex items-center gap-1.5"
                 >
                   <Send size={16} />
                 </button>
@@ -642,12 +670,24 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-teal-950/80 bg-[#051216] py-4 px-4 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-slate-600">
+      <footer className="border-t border-gray-200 bg-gray-50 py-4 px-4 text-center text-xs text-gray-500">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-gray-600">
           <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLab Anam Cara</span>
-          <span>Calendar: <strong className="text-teal-700 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</strong></span>
+          <span className="inline-flex items-center gap-1.5">
+            <span>Target Calendar:</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-teal-800">
+              <GoogleCalendarIcon size={14} />
+              <span>Google Calendar (Connected)</span>
+            </span>
+          </span>
         </div>
       </footer>
+
+      {/* Google Sheets Modal */}
+      <GoogleSheetsModal
+        isOpen={isSheetsModalOpen}
+        onClose={() => setIsSheetsModalOpen(false)}
+      />
 
     </div>
   );

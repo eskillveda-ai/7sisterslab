@@ -13,6 +13,8 @@ class McpServerService:
             "disable_mr_booking_agent",
             "verify_meta_connection",
             "verify_calendar_connection",
+            "connect_google_drive",
+            "save_booking_to_google_sheets",
             "get_available_slots",
             "check_monthly_duplicate",
             "create_booking",
@@ -39,4 +41,13 @@ class McpServerService:
             "verified_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
+    def connect_google_drive(self) -> Dict[str, Any]:
+        from app.services.google_sheets import google_sheets_service
+        return google_sheets_service.verify_google_drive_connection()
+
+    def save_booking_to_google_sheets(self, **kwargs) -> Dict[str, Any]:
+        from app.services.google_sheets import google_sheets_service
+        return google_sheets_service.save_booking_to_sheets(**kwargs)
+
 mcp_service = McpServerService()
+

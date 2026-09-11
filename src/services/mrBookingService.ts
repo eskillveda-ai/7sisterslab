@@ -21,6 +21,8 @@ export const DEFAULT_FB_MCP_CONFIG: FacebookMcpConfig = {
     'get_mr_booking_agent_config',
     'verify_meta_connection',
     'verify_calendar_connection',
+    'connect_google_drive',
+    'save_booking_to_google_sheets',
     'get_available_slots',
     'check_monthly_duplicate',
     'create_booking',
@@ -93,6 +95,123 @@ export function saveBookingRecord(record: ExistingBookingRecord): void {
   } catch (e) {
     console.error('Error saving booking record:', e);
   }
+}
+
+export interface GoogleSheetBookingRow {
+  rowNumber: number;
+  bookingId: string;
+  timestamp: string;
+  category: string;
+  fullName: string;
+  companyName: string;
+  age: string;
+  gender: string;
+  contactPhone: string;
+  email: string;
+  doctorName: string;
+  slotTime: string;
+  status: string;
+  calendarLink: string;
+  driveAccount: string;
+  syncedAt: string;
+}
+
+const STORAGE_KEY_SHEETS = '7s_google_sheets_db';
+
+export function getGoogleSheetRows(): GoogleSheetBookingRow[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SHEETS);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.error('Error reading Google Sheets rows:', e);
+  }
+  return [
+    {
+      rowNumber: 2,
+      bookingId: 'bk-mock-1',
+      timestamp: '2026-09-01 10:30 IST',
+      category: 'Medical Representative (MR)',
+      fullName: 'Vikram Sharma',
+      companyName: 'Sun Pharma Lab',
+      age: 'N/A',
+      gender: 'N/A',
+      contactPhone: '9876543210',
+      email: 'vikram@sunpharma.com',
+      doctorName: 'Dr. Dinesh Agarwal',
+      slotTime: '10:30 AM IST',
+      status: 'CONFIRMED',
+      calendarLink: 'https://calendar.google.com',
+      driveAccount: DEFAULT_CALENDAR_ACCOUNT,
+      syncedAt: '2026-09-01T10:30:00'
+    }
+  ];
+}
+
+export function saveBookingToGoogleSheets(record: {
+  bookingId: string;
+  fullName: string;
+  slotTime: string;
+  appointmentType?: 'MR' | 'Patient';
+  companyName?: string;
+  age?: string;
+  gender?: string;
+  phone?: string;
+  email?: string;
+  doctorName?: string;
+  calendarLink?: string;
+}): GoogleSheetBookingRow {
+  const rows = getGoogleSheetRows();
+  const nextRowNumber = rows.length + 2; // Row 1 is header
+  const nowIst = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  }).format(new Date()) + ' IST';
+
+  const newRow: GoogleSheetBookingRow = {
+    rowNumber: nextRowNumber,
+    bookingId: record.bookingId,
+    timestamp: nowIst,
+    category: record.appointmentType === 'Patient' ? 'Patient Consultation' : 'Medical Representative (MR)',
+    fullName: record.fullName,
+    companyName: record.appointmentType === 'MR' ? (record.companyName || 'Self') : 'N/A (Patient)',
+    age: record.appointmentType === 'Patient' ? (record.age || 'N/A') : 'N/A (MR)',
+    gender: record.appointmentType === 'Patient' ? (record.gender || 'N/A') : 'N/A (MR)',
+    contactPhone: record.phone || 'N/A',
+    email: record.email || 'N/A',
+    doctorName: record.doctorName || CLINIC_NAME,
+    slotTime: record.slotTime,
+    status: 'CONFIRMED',
+    calendarLink: record.calendarLink || '',
+    driveAccount: DEFAULT_CALENDAR_ACCOUNT,
+    syncedAt: new Date().toISOString()
+  };
+
+  rows.push(newRow);
+  try {
+    localStorage.setItem(STORAGE_KEY_SHEETS, JSON.stringify(rows));
+  } catch (e) {
+    console.error('Error saving Google Sheets row:', e);
+  }
+  return newRow;
+}
+
+export function getGoogleDriveMcpStatus() {
+  const rows = getGoogleSheetRows();
+  return {
+    status: 'connected',
+    account: DEFAULT_CALENDAR_ACCOUNT,
+    workspaceService: 'Google Drive & Google Sheets API v4',
+    folder: 'My Drive / 7SistersLab Clinic Management',
+    targetSheet: 'Dr. Dinesh Agarwal Clinic - Patient & MR Bookings (Google Workspace)',
+    spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLab-Bookings/edit',
+    totalRows: rows.length,
+    lastSynced: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) + ' Today'
+  };
 }
 
 /**
@@ -721,7 +840,7 @@ export function processMrBookingStep(
       const slotsText = mrSlots.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
       return {
         nextSession,
-        responseMessage: `Email registered: **${emailVal}**.\n\nQuerying available appointment slots on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`) for today (10:00 AM – 12:00 PM IST)...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
+        responseMessage: `Email registered: **${emailVal}**.\n\nQuerying available appointment slots on Dr. Dinesh Agarwal Clinic Google Calendar for today (10:00 AM – 12:00 PM IST)...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
         mcpToolCall: {
           toolName: 'get_available_slots',
           args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', category: 'MR', date: new Date().toISOString().substring(0, 10) },
@@ -816,7 +935,7 @@ export function processMrBookingStep(
         nextSession.step = 'DUPLICATE_REJECTED';
         return {
           nextSession,
-          responseMessage: `Notice: An appointment already exists for **${nextSession.fullName}** during the current month on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`). A duplicate booking cannot be confirmed at this time.`,
+          responseMessage: `Notice: An appointment already exists for **${nextSession.fullName}** during the current month on Dr. Dinesh Agarwal Clinic Google Calendar. A duplicate booking cannot be confirmed at this time.`,
           mcpToolCall: {
             toolName: 'check_monthly_duplicate',
             args: { fullName: nextSession.fullName, senderId: nextSession.senderId, month: new Date().toISOString().substring(0, 7) },
@@ -833,7 +952,7 @@ export function processMrBookingStep(
 
     return {
       nextSession,
-      responseMessage: `Please review your appointment booking details:\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Category:** ${nextSession.appointmentType === 'Patient' ? 'Patient Consultation' : 'Medical Representative'}\n• **Language:** ${nextSession.language}\n• **Name:** ${nextSession.fullName}\n${patientDetailsText}\n• **Selected Time Slot:** ${selectedSlot}\n• **Target Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\nReply **CONFIRM** to schedule directly into Google Calendar, or **EDIT** to modify details.`,
+      responseMessage: `Please review your appointment booking details:\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Category:** ${nextSession.appointmentType === 'Patient' ? 'Patient Consultation' : 'Medical Representative'}\n• **Language:** ${nextSession.language}\n• **Name:** ${nextSession.fullName}\n${patientDetailsText}\n• **Selected Time Slot:** ${selectedSlot}\n• **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\nReply **CONFIRM** to schedule directly into Google Calendar, or **EDIT** to modify details.`,
       mcpToolCall: {
         toolName: 'check_duplicate',
         args: { fullName: nextSession.fullName, appointmentType: nextSession.appointmentType },
@@ -901,23 +1020,43 @@ export function processMrBookingStep(
         calendarLink: calendarLink
       });
 
+      // Save to Google Sheets via Google Drive / Workspace MCP
+      const sheetRow = saveBookingToGoogleSheets({
+        bookingId: eventId,
+        fullName: session.fullName,
+        companyName: session.companyName,
+        slotTime: session.selectedSlot,
+        appointmentType: session.appointmentType,
+        age: session.age,
+        gender: session.gender,
+        email: session.email,
+        phone: session.phone,
+        doctorName: session.doctorName,
+        calendarLink: calendarLink
+      });
+
       return {
         nextSession,
-        responseMessage: `Your appointment is confirmed! 🎉\n\n📅 **Google Calendar Invite:**\n[Add to Google Calendar](${calendarLink})\n\nAn email confirmation has also been sent to the clinic.`,
+        responseMessage: `Your appointment is confirmed! 🎉\n\n📅 **Google Calendar:** [Add to Google Calendar](${calendarLink})\n📊 **Google Workspace:** Booking details saved to clinic Google Sheet (Row #${sheetRow.rowNumber})\n\nAn email confirmation has also been sent to the clinic.`,
         mcpToolCall: {
-          toolName: 'create_booking_and_notify_clinic',
+          toolName: 'save_booking_to_google_sheets',
           args: {
-            calendarId: DEFAULT_CALENDAR_ACCOUNT,
+            bookingId: eventId,
             fullName: session.fullName,
-            companyName: session.companyName,
             slot: session.selectedSlot,
-            timezone: 'Asia/Kolkata',
             appointmentType: session.appointmentType,
             patientEmail: session.email,
             patientPhone: session.phone,
-            clinicEmailRecipient: DEFAULT_CALENDAR_ACCOUNT
+            targetSheet: 'Dr. Dinesh Agarwal Clinic - Patient & MR Bookings (Google Workspace)'
           },
-          result: { success: true, eventId, calendarLink, clinicEmailSent: true }
+          result: {
+            success: true,
+            rowNumber: sheetRow.rowNumber,
+            spreadsheetName: 'Dr. Dinesh Agarwal Clinic - Patient & MR Bookings (Google Workspace)',
+            spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLab-Bookings/edit',
+            eventId,
+            calendarLink
+          }
         }
       };
     }

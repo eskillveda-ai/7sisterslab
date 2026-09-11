@@ -10,6 +10,7 @@ from app.models import (
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
 from app.services.email_service import email_service
+from app.services.google_sheets import google_sheets_service
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -185,4 +186,41 @@ async def send_email_to_clinic(request: Request):
         event_id=payload.get("event_id", "")
     )
     return {"status": "success", "dispatch_result": result}
+
+# 7. Google Workspace & Drive MCP Endpoints
+@app.get("/api/mcp/google-drive")
+def get_google_drive_status():
+    return google_sheets_service.verify_google_drive_connection()
+
+@app.get("/api/sheets/rows")
+def get_google_sheet_rows():
+    rows = google_sheets_service.get_sheet_rows()
+    return {
+        "status": "success",
+        "spreadsheet_name": google_sheets_service.spreadsheet_name,
+        "spreadsheet_id": google_sheets_service.spreadsheet_id,
+        "spreadsheet_url": google_sheets_service.spreadsheet_url,
+        "account": google_sheets_service.drive_account,
+        "total_rows": len(rows),
+        "rows": rows
+    }
+
+@app.post("/api/sheets/save-booking")
+async def save_booking_to_sheets_api(request: Request):
+    payload = await request.json()
+    result = google_sheets_service.save_booking_to_sheets(
+        booking_id=payload.get("booking_id", f"bk-{datetime.datetime.now().strftime('%H%M%S')}"),
+        full_name=payload.get("full_name", ""),
+        slot_time=payload.get("slot_time", ""),
+        appointment_type=payload.get("appointment_type", "MR"),
+        company_name=payload.get("company_name", ""),
+        age=payload.get("age", ""),
+        gender=payload.get("gender", ""),
+        phone=payload.get("phone", ""),
+        email=payload.get("email", ""),
+        doctor_name=payload.get("doctor_name", "Dr. Dinesh Agarwal"),
+        calendar_link=payload.get("calendar_link", ""),
+        status=payload.get("status", "CONFIRMED")
+    )
+    return result
 
