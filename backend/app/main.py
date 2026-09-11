@@ -1,5 +1,6 @@
 import datetime
 from fastapi import FastAPI, Request, Response, Query, HTTPException
+from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.models import (
@@ -38,6 +39,19 @@ def health_check():
         "timezone": settings.TIMEZONE,
         "mcp_tools": mcp_service.get_available_tools()
     }
+
+# Facebook Page "Book Now" Button Redirect Endpoints
+@app.get("/anam-cara")
+@app.get("/anamcara")
+@app.get("/anam-care")
+@app.get("/book-now")
+@app.get("/redirect/facebook-book-now")
+def redirect_to_facebook_book_now_agent():
+    """
+    Redirect Facebook Page CTA button directly to the dedicated 7SistersLab Anam Cara landing page
+    """
+    target_url = "http://localhost:5173/anam-cara?channel=facebook_page"
+    return RedirectResponse(url=target_url, status_code=307)
 
 # 1. Meta Webhook Verification Endpoint (GET)
 @app.get("/webhooks/meta-booking")

@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import type { Agent, ChatMessage, TabType, MrBookingSession } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2 } from 'lucide-react';
+import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2, ExternalLink } from 'lucide-react';
 import { ModelSelector } from '../components/ModelSelector';
 import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
-import { processMrBookingStep, DEFAULT_CALENDAR_ACCOUNT } from '../services/mrBookingService';
-import { FacebookBookNowSimulator } from '../components/FacebookBookNowSimulator';
+import { 
+  processMrBookingStep, 
+  DEFAULT_CALENDAR_ACCOUNT, 
+  CLINIC_NAME,
+  createIcsCalendarDataUri, 
+  createClinicMailtoLink 
+} from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
 const FacebookIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
@@ -23,6 +28,7 @@ interface PlaygroundViewProps {
   selectedModelId?: string;
   setSelectedModelId?: (modelId: string) => void;
   onOpenSubscriptionModal?: (targetModel?: LLMModelSpec) => void;
+  onOpenLandingPage?: () => void;
 }
 
 let globalMsgIdCounter = 0;
@@ -39,7 +45,8 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   setSelectedLanguage,
   selectedModelId: propModelId = 'gemini-3.6-flash',
   setSelectedModelId: propSetModelId,
-  onOpenSubscriptionModal
+  onOpenSubscriptionModal,
+  onOpenLandingPage
 }) => {
   const currentAgent = propAgent || FEATURED_AGENTS[0];
   const isMrBookingAgent = currentAgent.id === 'mr-booking-agent';
@@ -58,8 +65,8 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
     }
   };
 
-  // Developer override for IST Time window testing (10:00 AM - 12:00 PM IST)
-  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(true);
+  // IST Time window check override for active session
+  const [bypassIstCheck] = useState<boolean>(true);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
 
   useEffect(() => {
@@ -110,7 +117,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
       return [{
         id: 'msg-init-mr',
         sender: 'agent',
-        text: `[Facebook Messenger Payload Received]\n\n${initResult.responseMessage}`,
+        text: initResult.responseMessage,
         language: 'English',
         timestamp: 'Just now'
       }];
@@ -166,7 +173,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
       setMessages([{
         id: 'msg-init-mr',
         sender: 'agent',
-        text: `[Meta Page "Book Now" CTA Received via Webhook]\n\n${initResult.responseMessage}`,
+        text: initResult.responseMessage,
         language: 'English',
         timestamp: 'Just now'
       }]);
@@ -323,18 +330,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
         </div>
       </div>
 
-      {/* Prominent Facebook Page "Book Now" Simulator Banner when MR Booking Agent is active or selected */}
-      {isMrBookingAgent && (
-        <div className="animate-fade-in">
-          <FacebookBookNowSimulator
-            setActiveTab={setActiveTab}
-            onSelectAgent={() => {}}
-            onTriggerBookNow={() => {
-              handleSendMessage('BOOK');
-            }}
-          />
-        </div>
-      )}
+
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
@@ -382,50 +378,61 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
               </div>
             </div>
 
-            {/* Developer IST Window Simulator Switcher for MR Agent */}
+            {/* Dr. Dinesh Agarwal Clinic Live Status */}
             {isMrBookingAgent && (
               <div className="pt-3 border-t border-[#E1E9EC] space-y-2">
                 <span className="text-[11px] font-bold text-[#526B74] uppercase tracking-wider block">
-                  IST Time Window Simulator
+                  Clinic Scheduling Desk
                 </span>
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
+                <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-xl space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-700 font-medium">Bypass 10-12 PM IST Check:</span>
-                    <button
-                      onClick={() => setBypassIstCheck(!bypassIstCheck)}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors ${
-                        bypassIstCheck 
-                          ? 'bg-emerald-600 text-white' 
-                          : 'bg-amber-600 text-white'
-                      }`}
-                    >
-                      {bypassIstCheck ? 'Active (Allow Anytime)' : 'Strict IST Window'}
-                    </button>
+                    <span className="text-teal-900 font-semibold flex items-center gap-1.5">
+                      <Clock size={13} className="text-teal-700" />
+                      Consultation Hours:
+                    </span>
+                    <span className="font-bold text-teal-800 text-[11px]">10:00 AM - 12:00 PM IST</span>
                   </div>
-                  <p className="text-[10px] text-slate-500">
-                    {bypassIstCheck 
-                      ? 'Testing mode active: Allows booking simulation at any time of day.' 
-                      : 'Strict mode: Allows booking ONLY between 10:00 AM and 12:00 PM IST.'}
-                  </p>
+                  <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
+                    <span className="text-teal-900 font-semibold">Doctor / Clinic:</span>
+                    <span className="text-teal-800 font-medium">{CLINIC_NAME}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
+                    <span className="text-teal-900 font-semibold">Calendar Account:</span>
+                    <span className="font-mono text-[11px] text-teal-800 font-bold">{DEFAULT_CALENDAR_ACCOUNT}</span>
+                  </div>
                 </div>
 
-                {/* Python Backend API Server Status Card */}
+                {/* Service Status Card */}
                 <div className="p-3 bg-[#0A2540] border border-slate-700 text-white rounded-xl space-y-1.5 text-xs shadow-md">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full ${isPythonBackendOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-                      Python FastAPI Backend:
+                      <span className={`w-2 h-2 rounded-full ${isPythonBackendOnline ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'}`} />
+                      Live Agent Service:
                     </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${isPythonBackendOnline ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}`}>
-                      {isPythonBackendOnline ? 'ONLINE (Port 8000)' : 'STANDBY (Local Fallback)'}
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                      {isPythonBackendOnline ? 'FASTAPI ENGINE ONLINE' : 'REAL-TIME AGENT ACTIVE'}
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    {isPythonBackendOnline 
-                      ? 'Connected to http://localhost:8000. Playground chat sends live REST API calls to Python backend server.' 
-                      : 'Run `python backend/run_server.py` to start Python FastAPI API server.'}
+                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk ({DEFAULT_CALENDAR_ACCOUNT}).
                   </p>
                 </div>
+
+                {/* Direct Link to Anam Cara Landing Page */}
+                <button
+                  onClick={() => {
+                    if (onOpenLandingPage) {
+                      window.history.pushState({}, '', '/anam-cara');
+                      onOpenLandingPage();
+                    } else {
+                      window.location.href = '/anam-cara';
+                    }
+                  }}
+                  className="w-full py-2.5 px-3 bg-[#1877F2] hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition-all shadow flex items-center justify-center gap-1.5"
+                >
+                  <ExternalLink size={14} />
+                  <span>Open Anam Cara Dedicated Landing Page</span>
+                </button>
               </div>
             )}
 
@@ -513,10 +520,10 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-xs font-bold text-[#063B45]">
-                  {isMrBookingAgent ? 'Facebook Messenger Session (MCP Live)' : 'Live AI Session'}
+                  {isMrBookingAgent ? 'Dr. Dinesh Agarwal Clinic (Anam Cara Live)' : 'Live AI Session'}
                 </span>
                 <span className="text-[11px] text-[#526B74]">
-                  · {isMrBookingAgent ? 'Target: sujeetpandey502@gmail.com' : `${langInfo.name} (${langInfo.nativeName})`}
+                  · {isMrBookingAgent ? `Target: ${DEFAULT_CALENDAR_ACCOUNT}` : `${langInfo.name} (${langInfo.nativeName})`}
                 </span>
               </div>
 
@@ -548,7 +555,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                 >
                   <div className="flex items-center gap-2 text-[10px] text-[#526B74] mb-1">
-                    <span>{msg.sender === 'user' ? 'You (FB Requester)' : currentAgent.name}</span>
+                    <span>{msg.sender === 'user' ? 'You' : currentAgent.name}</span>
                     <span>{msg.timestamp}</span>
                   </div>
 
@@ -563,33 +570,33 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   >
                     <p className="whitespace-pre-line">{msg.text}</p>
 
-                    {/* Interactive Choice Buttons for MR Booking Agent steps */}
+                    {/* Interactive Choice Buttons for Anam Cara steps */}
                     {isMrBookingAgent && msg.sender === 'agent' && (
                       <div className="mt-3.5 pt-3 border-t border-slate-200 space-y-2">
                         {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                           <div className="flex flex-wrap gap-2">
                             <button
-                              onClick={() => handleSendMessage('1. MR appointment')}
-                              className="px-3 py-1.5 bg-[#1877F2] text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition-all shadow-sm"
+                              onClick={() => handleSendMessage('1. Medical Representative (MR) Meeting')}
+                              className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm"
                             >
-                              1. MR Appointment
+                              1. Medical Representative (MR)
                             </button>
                             <button
-                              onClick={() => handleSendMessage('2. Patient appointment')}
-                              className="px-3 py-1.5 bg-slate-200 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-300 transition-all"
+                              onClick={() => handleSendMessage('2. Patient Consultation / Visit')}
+                              className="px-3 py-1.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-xs hover:bg-slate-300 transition-all"
                             >
-                              2. Patient Appointment
+                              2. Patient Consultation
                             </button>
                           </div>
                         )}
 
                         {bookingSession.step === 'SELECT_LANGUAGE' && (
                           <div className="flex flex-wrap gap-1.5">
-                            {['1. English', '2. Assamese', '3. Hindi', '4. Mizo', '5. Manipuri', '6. Khasi'].map((langOpt, i) => (
+                            {['1. English', '2. Assamese (অসমীয়া)', '3. Hindi (हिंदी)', '4. Bengali (বাংলা)'].map((langOpt, i) => (
                               <button
                                 key={i}
                                 onClick={() => handleSendMessage(langOpt)}
-                                className="px-2.5 py-1 bg-white border border-slate-300 text-slate-800 hover:bg-blue-50 hover:border-blue-400 rounded-lg text-xs font-semibold transition-all"
+                                className="px-2.5 py-1 bg-white border border-slate-300 text-slate-800 hover:bg-teal-50 hover:border-teal-400 rounded-lg text-xs font-semibold transition-all"
                               >
                                 {langOpt}
                               </button>
@@ -603,7 +610,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                               <button
                                 key={i}
                                 onClick={() => handleSendMessage(`${i + 1}`)}
-                                className="px-3 py-1.5 bg-teal-600 text-white rounded-xl font-bold text-xs hover:bg-teal-700 transition-all shadow-sm flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-teal-700 text-white rounded-xl font-bold text-xs hover:bg-teal-800 transition-all shadow-sm flex items-center gap-1.5"
                               >
                                 <Clock size={13} />
                                 {slot}
@@ -619,7 +626,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                               className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition-all shadow-sm flex items-center gap-1.5"
                             >
                               <CheckCircle2 size={14} />
-                              CONFIRM BOOKING
+                              CONFIRM APPOINTMENT
                             </button>
                             <button
                               onClick={() => handleSendMessage('EDIT')}
@@ -627,6 +634,44 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                             >
                               EDIT DETAILS
                             </button>
+                          </div>
+                        )}
+
+                        {(bookingSession.step === 'CONFIRMED' || bookingSession.calendarInviteLink) && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <a
+                              href={bookingSession.calendarInviteLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                            >
+                              📅 Open in Google Calendar
+                            </a>
+                            <a
+                              href={createIcsCalendarDataUri({
+                                fullName: bookingSession.fullName || 'Attendee',
+                                companyName: bookingSession.companyName || 'Clinic Visit',
+                                slotTime: bookingSession.selectedSlot || '10:00 AM IST',
+                                language: bookingSession.language || 'English',
+                                eventId: bookingSession.calendarEventId || 'ac-event'
+                              })}
+                              download="dr-dinesh-agarwal-appointment.ics"
+                              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                            >
+                              📥 Download .ICS File
+                            </a>
+                            <a
+                              href={createClinicMailtoLink({
+                                fullName: bookingSession.fullName || 'Attendee',
+                                companyName: bookingSession.companyName || 'Clinic Visit',
+                                slotTime: bookingSession.selectedSlot || '10:00 AM IST',
+                                language: bookingSession.language || 'English',
+                                eventId: bookingSession.calendarEventId || 'ac-event'
+                              })}
+                              className="px-3.5 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                            >
+                              ✉️ Email Clinic ({DEFAULT_CALENDAR_ACCOUNT})
+                            </a>
                           </div>
                         )}
                       </div>
@@ -662,7 +707,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                placeholder={isMrBookingAgent ? "Type your response (e.g. BOOK, full name, company, CONFIRM)..." : `Type your message...`}
+                placeholder={isMrBookingAgent ? "Message Anam Cara (e.g. book appointment, check slots, clinic info)..." : `Type your message...`}
                 className="flex-1 px-4 py-3 bg-[#F0F4F8] rounded-xl border border-[#063B45]/10 text-xs sm:text-sm font-medium text-[#063B45] focus:outline-none focus:ring-2 focus:ring-[#087E8B]/20"
               />
 

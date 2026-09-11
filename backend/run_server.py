@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 if __name__ == "__main__":
     print("=" * 65)
-    print(" [7SistersLab MR Booking Agent - Python FastAPI Backend]")
+    print(" [Anam Cara - Dr. Dinesh Agarwal Clinic Booking Agent]")
     print(" Target Google Calendar Account: sujeetpandey502@gmail.com")
     print(" Server URL: http://localhost:8000")
     print(" Webhook Endpoint: http://localhost:8000/webhooks/meta-booking")

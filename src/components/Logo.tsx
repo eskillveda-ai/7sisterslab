@@ -28,7 +28,7 @@ export const Logo: React.FC<LogoProps> = ({
       {/* 7 Sisters Official Graphic Logo Mark */}
       <div className={`relative ${currentScale.icon} flex-shrink-0 drop-shadow-sm transition-transform group-hover:scale-105 rounded-lg overflow-hidden`}>
         <img 
-          src="/final_logo.png" 
+          src="/latest_logo.png" 
           alt="7SistersLab Official Logo" 
           className="w-full h-full object-contain"
         />

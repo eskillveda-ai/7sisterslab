@@ -62,58 +62,51 @@ def process_agent_step(
                 result={"is_within_window": False, "current_ist_time": ist_time_str}
             )
             msg = (
-                f"MR appointment booking is available only between 10:00 AM and 12:00 PM IST "
-                f"(Current time: {ist_time_str}). Please send BOOK during the booking window to begin."
+                f"Appointments for Dr. Dinesh Agarwal Clinic are scheduled during our consultation booking window "
+                f"between 10:00 AM and 12:00 PM IST (Current time: {ist_time_str}). Please send BOOK during this window."
             )
             return session, msg, tool_log
 
         session.step = "CONFIRM_MR_ELIGIBILITY"
         tool_log = McpToolLog(
-            tool_name="get_mr_booking_agent_config",
+            tool_name="get_clinic_agent_config",
             timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
             args={"page_id": session.sender_id, "timezone": settings.TIMEZONE},
             result={
                 "status": "active",
-                "appointment_type": "MR",
+                "clinic": "Dr. Dinesh Agarwal Clinic",
                 "calendar_account": settings.DEFAULT_CALENDAR_ACCOUNT
             }
         )
         msg = (
-            "Welcome! This booking flow is for **MR appointments only**, not patient appointments. "
-            "Please confirm that you are requesting an MR appointment.\n\n"
-            "Reply with **1. MR appointment** to continue or **2. Patient appointment** if you need the patient-booking channel."
+            f"Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for "
+            f"**Dr. Dinesh Agarwal Clinic** (`{settings.DEFAULT_CALENDAR_ACCOUNT}`).\n\n"
+            "Please select your appointment category:\n\n"
+            "• **1. Medical Representative (MR) Consultation**\n"
+            "• **2. Patient Consultation / General Visit**\n\n"
+            "*Reply with 1 or 2 to continue.*"
         )
         return session, msg, tool_log
 
-    # 2. Confirm MR Eligibility
+    # 2. Confirm Appointment Category
     if session.step == "CONFIRM_MR_ELIGIBILITY":
-        if "PATIENT" in input_upper or input_trimmed == "2":
-            session.step = "PATIENT_REJECTED"
-            tool_log = McpToolLog(
-                tool_name="validate_appointment_eligibility",
-                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-                args={"input": user_input, "category": "Patient"},
-                result={"eligible": False, "action": "redirect_patient"}
-            )
-            msg = "This booking assistant handles **MR appointments only**. Please use the appropriate patient-booking channel."
-            return session, msg, tool_log
+        category = "Medical Representative (MR)"
+        if "PATIENT" in input_upper or input_trimmed == "2" or "CONSULTATION" in input_upper:
+            category = "Patient Consultation"
 
-        if any(w in input_upper for w in ["MR", "1", "YES", "CONFIRM"]):
-            session.step = "SELECT_LANGUAGE"
-            tool_log = McpToolLog(
-                tool_name="validate_appointment_eligibility",
-                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-                args={"input": user_input, "category": "MR"},
-                result={"eligible": True}
-            )
-            msg = (
-                "Great! Please select your preferred communication language:\n\n"
-                "1. English\n2. Assamese (অসমীয়া)\n3. Hindi (हिंदी)\n4. Mizo\n"
-                "5. Manipuri (Meitei)\n6. Khasi\n7. Other"
-            )
-            return session, msg, tool_log
-
-        return session, "Please clarify your appointment type. Reply with **MR appointment** to proceed or **Patient appointment** to cancel.", None
+        session.step = "SELECT_LANGUAGE"
+        tool_log = McpToolLog(
+            tool_name="validate_appointment_eligibility",
+            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+            args={"input": user_input, "category": category},
+            result={"eligible": True, "category": category}
+        )
+        msg = (
+            f"Noted: **{category}**.\n\n"
+            "Please select your preferred language for consultation and notifications:\n\n"
+            "1. English\n2. Assamese (অসমীয়া)\n3. Hindi (हिंदी)\n4. Bengali (বাংলা)\n5. Other"
+        )
+        return session, msg, tool_log
 
     # 3. Select Language
     if session.step == "SELECT_LANGUAGE":
@@ -218,8 +211,8 @@ def process_agent_step(
                 result={"is_duplicate_found": True}
             )
             msg = (
-                f"An MR appointment already exists for **{session.full_name}** during the current month "
-                f"on `{settings.DEFAULT_CALENDAR_ACCOUNT}`. A second appointment cannot be confirmed at this time per duplicate prevention rules."
+                f"Notice: An appointment already exists for **{session.full_name}** during the current month "
+                f"on Dr. Dinesh Agarwal Clinic calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`). A duplicate booking cannot be confirmed at this time per policy."
             )
             return session, msg, tool_log
 
@@ -232,12 +225,12 @@ def process_agent_step(
         )
         msg = (
             f"Please review and confirm your booking details:\n\n"
-            f"• **Type:** MR Appointment\n"
+            f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
             f"• **Language:** {session.language}\n"
-            f"• **Name:** {session.full_name}\n"
-            f"• **Company:** {session.company_name}\n"
+            f"• **Attendee Name:** {session.full_name}\n"
+            f"• **Company / Affiliation:** {session.company_name}\n"
             f"• **Time Slot:** {selected_slot}\n"
-            f"• **Calendar Account:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+            f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
             "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
         )
         return session, msg, tool_log
@@ -248,7 +241,7 @@ def process_agent_step(
             session.step = "COLLECT_NAME"
             return session, "Let's edit your details. Please enter your **full name** to start over.", None
 
-        if "CONFIRM" in input_upper or input_trimmed in ["YES", "1"]:
+        if "CONFIRM" in input_upper or input_trimmed in ["YES", "1", "OK"]:
             event_id, calendar_link = calendar_service.create_calendar_event(
                 full_name=session.full_name,
                 company_name=session.company_name,
@@ -284,15 +277,15 @@ def process_agent_step(
             )
 
             msg = (
-                f"🎉 **Your MR appointment is confirmed via Python Backend!**\n\n"
-                f"• **Name:** {session.full_name}\n"
-                f"• **Company:** {session.company_name}\n"
+                f"🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n"
+                f"• **Attendee:** {session.full_name}\n"
+                f"• **Affiliation:** {session.company_name}\n"
                 f"• **Language:** {session.language}\n"
-                f"• **Time:** {session.selected_slot}\n"
+                f"• **Time Slot:** {session.selected_slot}\n"
                 f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
                 f"📅 **Google Calendar Invite:**\n"
                 f"[Click here to add to Google Calendar]({calendar_link})\n\n"
-                f"An official invitation has been sent to `{settings.DEFAULT_CALENDAR_ACCOUNT}`. Thank you!"
+                f"An official invitation has been scheduled on `{settings.DEFAULT_CALENDAR_ACCOUNT}`. Thank you!"
             )
             return session, msg, tool_log
 

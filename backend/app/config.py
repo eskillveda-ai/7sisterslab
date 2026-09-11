@@ -1,10 +1,10 @@
 import os
 
 class Settings:
-    APP_NAME: str = "7SistersLab MR Booking Agent (Python Backend)"
+    APP_NAME: str = "Anam Cara - Dr. Dinesh Agarwal Clinic Agent (Python Backend)"
     VERSION: str = "1.0.0"
     
-    # Target Google Calendar account per spec
+    # Target Google Calendar account for testing
     DEFAULT_CALENDAR_ACCOUNT: str = os.getenv("CALENDAR_ACCOUNT", "sujeetpandey502@gmail.com")
     TIMEZONE: str = "Asia/Kolkata"
     
@@ -26,7 +26,7 @@ class Settings:
     META_PAGE_ACCESS_TOKEN: str = os.getenv("META_PAGE_ACCESS_TOKEN", "EAAO...verified")
     META_APP_ID: str = os.getenv("META_APP_ID", "849204918204918")
     META_PAGE_ID: str = os.getenv("META_PAGE_ID", "104928502918201")
-    META_PAGE_NAME: str = os.getenv("META_PAGE_NAME", "7SistersLab Healthcare Meta Page")
+    META_PAGE_NAME: str = os.getenv("META_PAGE_NAME", "Dr. Dinesh Agarwal Clinic")
     WEBHOOK_URL: str = os.getenv("WEBHOOK_URL", "https://api.7sisterslab.com/webhooks/meta-booking")
     
     # Server & CORS Configuration

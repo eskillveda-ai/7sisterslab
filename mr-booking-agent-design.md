@@ -3,7 +3,7 @@
 **Author:** Manus AI  
 **Status:** Architecture and requirements specification  
 **Target channels:** Facebook Messenger and Instagram Direct  
-**Calendar account:** `sujeetpandey502@gmail.com`
+**Calendar account:** `drdineshagarwalclinic@gmail.com` (Dr. Dinesh Agarwal Clinic)
 
 ## 1. Executive summary
 

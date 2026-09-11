@@ -11,7 +11,7 @@ from app.config import settings
 
 def run_cli_test():
     print("=" * 65)
-    print(" [7SistersLab MR Appointment Booking Agent - CLI Simulator]")
+    print(" [Anam Cara - Dr. Dinesh Agarwal Clinic Agent - CLI Test]")
     print(f" Target Calendar: {settings.DEFAULT_CALENDAR_ACCOUNT}")
     print("=" * 65)
     print(" Type your responses below (e.g. 'BOOK', '1', 'Rajesh', 'Sun Pharma', 'CONFIRM').")

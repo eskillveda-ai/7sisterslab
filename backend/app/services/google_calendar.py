@@ -36,10 +36,10 @@ class GoogleCalendarService:
         language: str
     ) -> Tuple[str, str]:
         """
-        Create Google Calendar event invite for sujeetpandey502@gmail.com
+        Create Google Calendar event invite for Dr. Dinesh Agarwal Clinic (drdineshagarwalclinic@gmail.com)
         Returns (event_id, calendar_render_link)
         """
-        event_id = f"7s-mr-py-{int(datetime.datetime.now().timestamp())}"
+        event_id = f"ac-clinic-py-{int(datetime.datetime.now().timestamp())}"
         today_str = datetime.datetime.now().strftime("%Y%m%d")
 
         # Map slot time string to ISO start/end
@@ -58,14 +58,14 @@ class GoogleCalendarService:
         start_iso = f"{today_str}T{time_part}Z"
         end_iso = f"{today_str}T{end_time_part}Z"
 
-        title = f"MR Appointment: {full_name} ({company_name})"
+        title = f"Clinic Appointment: {full_name} ({company_name}) - Dr. Dinesh Agarwal Clinic"
         details = (
-            f"MR Booking Agent Confirmation via Python FastAPI Backend MCP\n"
-            f"Name: {full_name}\n"
-            f"Company: {company_name}\n"
+            f"Anam Cara Appointment Confirmation for Dr. Dinesh Agarwal Clinic\n"
+            f"Attendee: {full_name}\n"
+            f"Organization / Affiliation: {company_name}\n"
             f"Language: {language}\n"
             f"Slot: {slot_time}\n"
-            f"Target Calendar: {self.calendar_id}"
+            f"Clinic Calendar: {self.calendar_id}"
         )
 
         query_params = {

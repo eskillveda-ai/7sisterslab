@@ -1,19 +1,21 @@
 import React, { useState, useMemo } from 'react';
 import type { TabType, Agent } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Search, Filter, Sparkles, CheckCircle2, Star, ArrowUpRight, RotateCcw } from 'lucide-react';
+import { Search, Filter, Sparkles, CheckCircle2, Star, ArrowUpRight, RotateCcw, Calendar } from 'lucide-react';
 import { translate } from '../utils/translations';
 
 interface ExploreViewProps {
   setActiveTab: (tab: TabType) => void;
   onSelectAgent: (agent: Agent) => void;
   selectedLanguage: string;
+  onOpenLandingPage?: () => void;
 }
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
   setActiveTab,
   onSelectAgent,
-  selectedLanguage
+  selectedLanguage,
+  onOpenLandingPage
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -279,17 +281,46 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     </span>
                   </div>
 
-                  <button
-                    onClick={() => {
-                      onSelectAgent(agent);
-                      setActiveTab('playground');
-                    }}
-                    className="w-full btn-primary justify-center py-2.5 text-xs font-bold shadow-md hover:shadow-lg"
-                  >
-                    <Sparkles size={14} />
-                    <span>Try Agent</span>
-                    <ArrowUpRight size={14} />
-                  </button>
+                  {agent.id === 'mr-booking-agent' ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          if (onOpenLandingPage) {
+                            window.history.pushState({}, '', '/anam-cara');
+                            onOpenLandingPage();
+                          } else {
+                            window.location.href = '/anam-cara';
+                          }
+                        }}
+                        className="flex-1 py-2.5 px-3 bg-[#1877F2] hover:bg-blue-600 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <Calendar size={14} />
+                        <span>Book Now (Landing Page)</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          onSelectAgent(agent);
+                          setActiveTab('playground');
+                        }}
+                        className="py-2.5 px-3 bg-[#063B45]/10 hover:bg-[#063B45]/20 text-[#063B45] rounded-xl text-xs font-bold transition-all"
+                        title="Open in Playground"
+                      >
+                        <Sparkles size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        onSelectAgent(agent);
+                        setActiveTab('playground');
+                      }}
+                      className="w-full btn-primary justify-center py-2.5 text-xs font-bold shadow-md hover:shadow-lg"
+                    >
+                      <Sparkles size={14} />
+                      <span>Try Agent</span>
+                      <ArrowUpRight size={14} />
+                    </button>
+                  )}
                 </div>
 
               </div>

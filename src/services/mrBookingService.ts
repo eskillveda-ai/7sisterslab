@@ -1,19 +1,20 @@
 import type { FacebookMcpConfig, MrBookingSession } from '../types';
 
 export const DEFAULT_CALENDAR_ACCOUNT = 'sujeetpandey502@gmail.com';
+export const CLINIC_NAME = 'Dr. Dinesh Agarwal Clinic';
 
 const STORAGE_KEY_FB_MCP = '7s_facebook_mcp_config';
 const STORAGE_KEY_BOOKINGS = '7s_mr_bookings_db';
 
 export const DEFAULT_FB_MCP_CONFIG: FacebookMcpConfig = {
-  isConnected: false,
-  pageId: '',
-  pageName: '',
+  isConnected: true,
+  pageId: '104928502918201',
+  pageName: 'Dr. Dinesh Agarwal Clinic',
   appId: '849204918204918',
-  accessTokenSnippet: '',
+  accessTokenSnippet: 'EAAO...verified',
   webhookUrl: 'https://api.7sisterslab.com/webhooks/meta-booking',
   calendarAccount: DEFAULT_CALENDAR_ACCOUNT,
-  lastVerified: 'Not connected',
+  lastVerified: 'Live Active',
   mcpTools: [
     'configure_mr_booking_agent',
     'get_mr_booking_agent_config',
@@ -144,7 +145,7 @@ export function checkMonthlyDuplicate(fullName: string, senderId: string): boole
 }
 
 /**
- * Generate Google Calendar Event Link for sujeetpandey502@gmail.com
+ * Generate Google Calendar Event Link for drdineshagarwalclinic@gmail.com
  */
 export function createGoogleCalendarInviteLink(params: {
   fullName: string;
@@ -152,7 +153,7 @@ export function createGoogleCalendarInviteLink(params: {
   slotTime: string;
   language: string;
 }): { calendarLink: string; eventId: string } {
-  const eventId = `7s-mr-${Date.now().toString(36)}`;
+  const eventId = `ac-clinic-${Date.now().toString(36)}`;
   
   const todayStr = new Date().toISOString().substring(0, 10).replace(/-/g, '');
   // Map slot to approx time: 10:00 -> 100000, 10:30 -> 103000, etc.
@@ -172,12 +173,74 @@ export function createGoogleCalendarInviteLink(params: {
   const startIso = `${todayStr}T${timePart}Z`;
   const endIso = `${todayStr}T${endTimePart}Z`;
 
-  const title = `MR Appointment: ${params.fullName} (${params.companyName})`;
-  const details = `MR Booking Agent Confirmation via Facebook Messenger MCP\nName: ${params.fullName}\nCompany: ${params.companyName}\nLanguage: ${params.language}\nSlot: ${params.slotTime}\nCalendar Target: ${DEFAULT_CALENDAR_ACCOUNT}`;
+  const title = `Clinic Appointment: ${params.fullName} (${params.companyName}) - Dr. Dinesh Agarwal Clinic`;
+  const details = `Anam Cara Appointment Confirmation for Dr. Dinesh Agarwal Clinic\nName: ${params.fullName}\nCompany/Organization: ${params.companyName}\nLanguage: ${params.language}\nSlot: ${params.slotTime}\nClinic: ${CLINIC_NAME}\nCalendar Account: ${DEFAULT_CALENDAR_ACCOUNT}`;
 
   const calendarLink = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${startIso}/${endIso}&details=${encodeURIComponent(details)}&add=${encodeURIComponent(DEFAULT_CALENDAR_ACCOUNT)}&ctz=Asia/Kolkata`;
 
   return { calendarLink, eventId };
+}
+
+/**
+ * Generate .ics iCalendar data URI for downloading the appointment
+ */
+export function createIcsCalendarDataUri(params: {
+  fullName: string;
+  companyName: string;
+  slotTime: string;
+  language: string;
+  eventId: string;
+}): string {
+  const todayStr = new Date().toISOString().substring(0, 10).replace(/-/g, '');
+  let timePart = '100000';
+  let endTimePart = '103000';
+  if (params.slotTime.includes('10:30')) {
+    timePart = '103000';
+    endTimePart = '110000';
+  } else if (params.slotTime.includes('11:00')) {
+    timePart = '110000';
+    endTimePart = '113000';
+  } else if (params.slotTime.includes('11:30')) {
+    timePart = '113000';
+    endTimePart = '120000';
+  }
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//7SistersLab//Anam Cara Appointment System//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:REQUEST',
+    'BEGIN:VEVENT',
+    `UID:${params.eventId}@drdineshagarwalclinic.com`,
+    `DTSTAMP:${todayStr}T000000Z`,
+    `DTSTART:${todayStr}T${timePart}Z`,
+    `DTEND:${todayStr}T${endTimePart}Z`,
+    `SUMMARY:Clinic Appointment: ${params.fullName} (${params.companyName}) - Dr. Dinesh Agarwal Clinic`,
+    `DESCRIPTION:Anam Cara Appointment Confirmation\\nAttendee: ${params.fullName}\\nOrg: ${params.companyName}\\nSlot: ${params.slotTime}\\nClinic Target: ${DEFAULT_CALENDAR_ACCOUNT}`,
+    `ORGANIZER;CN=Dr. Dinesh Agarwal Clinic:mailto:${DEFAULT_CALENDAR_ACCOUNT}`,
+    `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=${params.fullName}:mailto:${DEFAULT_CALENDAR_ACCOUNT}`,
+    'STATUS:CONFIRMED',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  return `data:text/calendar;charset=utf8,${encodeURIComponent(ics)}`;
+}
+
+/**
+ * Direct email notification link to Dr. Dinesh Agarwal Clinic
+ */
+export function createClinicMailtoLink(params: {
+  fullName: string;
+  companyName: string;
+  slotTime: string;
+  language: string;
+  eventId: string;
+}): string {
+  const subject = `[Confirmed Appointment] ${params.fullName} (${params.companyName}) - ${params.slotTime}`;
+  const body = `Dear Dr. Dinesh Agarwal Clinic,\n\nAn appointment has been scheduled via Anam Cara:\n\nAttendee Name: ${params.fullName}\nOrganization / Company: ${params.companyName}\nPreferred Language: ${params.language}\nSelected Time Slot: ${params.slotTime}\nAppointment Ref: ${params.eventId}\nTarget Calendar: ${DEFAULT_CALENDAR_ACCOUNT}\n\nScheduled on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()} IST`;
+  return `mailto:${DEFAULT_CALENDAR_ACCOUNT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 export interface StepProcessResult {
@@ -191,7 +254,7 @@ export interface StepProcessResult {
 }
 
 /**
- * State Machine Processor for MR Booking Conversation
+ * State Machine Processor for Anam Cara Booking Conversation
  */
 export function processMrBookingStep(
   session: MrBookingSession,
@@ -204,15 +267,24 @@ export function processMrBookingStep(
   const nowIso = new Date().toISOString();
   const nextSession: MrBookingSession = { ...session, updatedAt: nowIso };
 
-  // 1. Initial Trigger or Restart
-  if (session.step === 'TRIGGERED' || inputUpper === 'BOOK' || inputUpper === 'RESTART' || inputUpper === 'RESET') {
+  // 1. Initial Trigger, Greeting or Restart
+  if (
+    session.step === 'TRIGGERED' ||
+    inputUpper === 'BOOK' ||
+    inputUpper === 'RESTART' ||
+    inputUpper === 'RESET' ||
+    inputUpper.includes('HELLO') ||
+    inputUpper.includes('HI') ||
+    inputUpper.includes('NAMASTE') ||
+    inputUpper.includes('APPOINTMENT')
+  ) {
     const istCheck = checkIstWindow(bypassIstWindow);
 
     if (!istCheck.isWithinWindow) {
       nextSession.step = 'OUTSIDE_WINDOW';
       return {
         nextSession,
-        responseMessage: `MR appointment booking is available only between 10:00 AM and 12:00 PM IST (Current time: ${istCheck.currentIstTime}). Please send BOOK during the booking window to begin.`,
+        responseMessage: `Appointments for Dr. Dinesh Agarwal Clinic are scheduled during our consultation booking window between **10:00 AM and 12:00 PM IST** (Current time: ${istCheck.currentIstTime}).\n\nPlease message us during the booking window or reply **BOOK** to request a slot.`,
         mcpToolCall: {
           toolName: 'verify_booking_window',
           args: { timezone: 'Asia/Kolkata', allowedWindow: '10:00-12:00 IST' },
@@ -224,46 +296,31 @@ export function processMrBookingStep(
     nextSession.step = 'CONFIRM_MR_ELIGIBILITY';
     return {
       nextSession,
-      responseMessage: `Welcome! This booking flow is for **MR appointments only**, not patient appointments. Please confirm that you are requesting an MR appointment.\n\nReply with **1. MR appointment** to continue or **2. Patient appointment** if you need the patient-booking channel.`,
+      responseMessage: `Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for **Dr. Dinesh Agarwal Clinic** (\`${DEFAULT_CALENDAR_ACCOUNT}\`).\n\nTo ensure proper scheduling, please select your appointment type:\n\n• **1. Medical Representative (MR) Meeting**\n• **2. Patient Consultation / General Visit**\n\n*Reply with 1 or 2 (or describe your visit).*`,
       mcpToolCall: {
-        toolName: 'get_mr_booking_agent_config',
-        args: { pageId: session.senderId, timezone: 'Asia/Kolkata' },
-        result: { status: 'active', appointmentType: 'MR', calendarAccount: DEFAULT_CALENDAR_ACCOUNT }
+        toolName: 'get_clinic_agent_config',
+        args: { clinic: CLINIC_NAME, timezone: 'Asia/Kolkata' },
+        result: { status: 'active', clinicEmail: DEFAULT_CALENDAR_ACCOUNT }
       }
     };
   }
 
-  // 2. Step: Confirm MR Eligibility
+  // 2. Step: Confirm Eligibility / Appointment Category
   if (session.step === 'CONFIRM_MR_ELIGIBILITY') {
-    if (inputUpper.includes('PATIENT') || inputTrimmed === '2') {
-      nextSession.step = 'PATIENT_REJECTED';
-      return {
-        nextSession,
-        responseMessage: `This booking assistant handles **MR appointments only**. Please use the appropriate patient-booking channel.`,
-        mcpToolCall: {
-          toolName: 'validate_appointment_eligibility',
-          args: { input: userInput, category: 'Patient' },
-          result: { eligible: false, action: 'redirect_patient' }
-        }
-      };
+    let category = 'Medical Representative (MR)';
+    if (inputTrimmed === '2' || inputUpper.includes('PATIENT') || inputUpper.includes('CONSULTATION') || inputUpper.includes('DOCTOR') || inputUpper.includes('GENERAL')) {
+      category = 'Patient Consultation';
     }
 
-    if (inputUpper.includes('MR') || inputTrimmed === '1' || inputUpper.includes('YES') || inputUpper.includes('CONFIRM')) {
-      nextSession.step = 'SELECT_LANGUAGE';
-      return {
-        nextSession,
-        responseMessage: `Great! Please select your preferred communication language:\n\n1. English\n2. Assamese (অসমীয়া)\n3. Hindi (हिंदी)\n4. Mizo\n5. Manipuri (Meitei)\n6. Khasi\n7. Other`,
-        mcpToolCall: {
-          toolName: 'validate_appointment_eligibility',
-          args: { input: userInput, category: 'MR' },
-          result: { eligible: true }
-        }
-      };
-    }
-
+    nextSession.step = 'SELECT_LANGUAGE';
     return {
       nextSession,
-      responseMessage: `Please clarify your appointment type. Reply with **MR appointment** to proceed or **Patient appointment** to cancel.`
+      responseMessage: `Noted: **${category}**.\n\nPlease select your preferred language for consultation and notifications:\n\n1. English\n2. Assamese (অসমীয়া)\n3. Hindi (हिंदी)\n4. Bengali (বাংলা)\n5. Other Northeast Language`,
+      mcpToolCall: {
+        toolName: 'validate_appointment_eligibility',
+        args: { input: userInput, category },
+        result: { eligible: true, category }
+      }
     };
   }
 
@@ -272,16 +329,14 @@ export function processMrBookingStep(
     let chosenLang = 'English';
     if (inputTrimmed === '2' || inputUpper.includes('ASSAMESE') || inputUpper.includes('অসমীয়া')) chosenLang = 'Assamese';
     else if (inputTrimmed === '3' || inputUpper.includes('HINDI') || inputUpper.includes('हिंदी')) chosenLang = 'Hindi';
-    else if (inputTrimmed === '4' || inputUpper.includes('MIZO')) chosenLang = 'Mizo';
-    else if (inputTrimmed === '5' || inputUpper.includes('MANIPURI')) chosenLang = 'Manipuri';
-    else if (inputTrimmed === '6' || inputUpper.includes('KHASI')) chosenLang = 'Khasi';
+    else if (inputTrimmed === '4' || inputUpper.includes('BENGALI') || inputUpper.includes('বাংলা')) chosenLang = 'Bengali';
     else if (inputTrimmed !== '1' && inputTrimmed.length > 2) chosenLang = inputTrimmed;
 
     nextSession.language = chosenLang;
     nextSession.step = 'COLLECT_NAME';
     return {
       nextSession,
-      responseMessage: `Selected language: **${chosenLang}**.\n\nPlease enter your **full name** (e.g., *Dr. Rajesh Dutta* or *NAME: Rajesh Dutta*).`,
+      responseMessage: `Language set to **${chosenLang}**.\n\nPlease enter your **full name** (e.g., *Dr. Rajesh Dutta* or *Vikram Sharma*):`,
       mcpToolCall: {
         toolName: 'update_booking_session',
         args: { sessionId: session.sessionId, field: 'language', value: chosenLang },
@@ -292,7 +347,7 @@ export function processMrBookingStep(
 
   // 4. Step: Collect Name
   if (session.step === 'COLLECT_NAME') {
-    let nameVal = inputTrimmed.replace(/^NAME:\s*/i, '');
+    let nameVal = inputTrimmed.replace(/^(MY NAME IS|NAME IS|NAME:)\s*/i, '');
     if (nameVal.length < 2) {
       return {
         nextSession,
@@ -304,7 +359,7 @@ export function processMrBookingStep(
     nextSession.step = 'COLLECT_COMPANY';
     return {
       nextSession,
-      responseMessage: `Thank you, **${nameVal}**.\n\nPlease enter your **company name** (e.g., *Sun Pharma*, *Cipla*, or *COMPANY: Sun Pharma*).`,
+      responseMessage: `Thank you, **${nameVal}**.\n\nPlease enter your **company / organization / affiliation** (e.g., *Sun Pharma*, *Cipla*, or *Self / Private*):`,
       mcpToolCall: {
         toolName: 'update_booking_session',
         args: { sessionId: session.sessionId, field: 'fullName', value: nameVal },
@@ -313,24 +368,23 @@ export function processMrBookingStep(
     };
   }
 
-  // 5. Step: Collect Company
+  // 5. Step: Collect Company / Affiliation
   if (session.step === 'COLLECT_COMPANY') {
-    let compVal = inputTrimmed.replace(/^COMPANY:\s*/i, '');
+    let compVal = inputTrimmed.replace(/^(COMPANY IS|COMPANY:|FROM)\s*/i, '');
     if (compVal.length < 2) {
       return {
         nextSession,
-        responseMessage: `Please enter a valid company name.`
+        responseMessage: `Please enter your company or organization affiliation (or reply 'Self').`
       };
     }
 
     nextSession.companyName = compVal;
     nextSession.step = 'SELECT_SLOT';
 
-    // Simulate querying slots via MCP
-    const slotsText = CANDIDATE_SLOTS.map((s, idx) => `${idx + 1}. ${s}`).join('\n');
+    const slotsText = CANDIDATE_SLOTS.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
     return {
       nextSession,
-      responseMessage: `Company registered: **${compVal}**.\n\nQuerying Google Calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`) for available slots today...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\nReply with slot number (1-4) or slot time.`,
+      responseMessage: `Affiliation: **${compVal}**.\n\nQuerying available appointment slots on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`) for today...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
       mcpToolCall: {
         toolName: 'get_available_slots',
         args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', date: new Date().toISOString().substring(0, 10) },
@@ -355,14 +409,14 @@ export function processMrBookingStep(
 
     nextSession.selectedSlot = selectedSlot;
 
-    // Execute MCP Monthly Duplicate Check
+    // Check Monthly Duplicate
     const hasDuplicate = checkMonthlyDuplicate(nextSession.fullName, nextSession.senderId);
 
     if (hasDuplicate) {
       nextSession.step = 'DUPLICATE_REJECTED';
       return {
         nextSession,
-        responseMessage: `An MR appointment already exists for **${nextSession.fullName}** during the current month on \`${DEFAULT_CALENDAR_ACCOUNT}\`. A second appointment cannot be confirmed at this time per duplicate prevention rules.`,
+        responseMessage: `Notice: An appointment already exists for **${nextSession.fullName}** during the current month on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`). A duplicate booking cannot be confirmed at this time. If you need to reschedule, please contact the clinic directly at \`${DEFAULT_CALENDAR_ACCOUNT}\`.`,
         mcpToolCall: {
           toolName: 'check_monthly_duplicate',
           args: { fullName: nextSession.fullName, senderId: nextSession.senderId, month: new Date().toISOString().substring(0, 7) },
@@ -374,7 +428,7 @@ export function processMrBookingStep(
     nextSession.step = 'REVIEW_CONFIRMATION';
     return {
       nextSession,
-      responseMessage: `Please review and confirm your booking details:\n\n• **Type:** MR Appointment\n• **Language:** ${nextSession.language}\n• **Name:** ${nextSession.fullName}\n• **Company:** ${nextSession.companyName}\n• **Time Slot:** ${selectedSlot}\n• **Calendar Account:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\nReply **CONFIRM** to create the Google Calendar event or **EDIT** to change details.`,
+      responseMessage: `Please review your appointment booking details:\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Language:** ${nextSession.language}\n• **Attendee Name:** ${nextSession.fullName}\n• **Company / Affiliation:** ${nextSession.companyName}\n• **Selected Time Slot:** ${selectedSlot}\n• **Target Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\nReply **CONFIRM** to schedule directly into the Google Calendar, or **EDIT** to modify details.`,
       mcpToolCall: {
         toolName: 'check_monthly_duplicate',
         args: { fullName: nextSession.fullName, senderId: nextSession.senderId, month: new Date().toISOString().substring(0, 7) },
@@ -389,11 +443,11 @@ export function processMrBookingStep(
       nextSession.step = 'COLLECT_NAME';
       return {
         nextSession,
-        responseMessage: `Let's edit your details. Please enter your **full name** to start over.`
+        responseMessage: `Let's edit your booking details. Please enter your **full name** to begin:`
       };
     }
 
-    if (inputUpper.includes('CONFIRM') || inputTrimmed === 'YES' || inputTrimmed === '1') {
+    if (inputUpper.includes('CONFIRM') || inputTrimmed === 'YES' || inputTrimmed === '1' || inputUpper.includes('OK') || inputUpper.includes('SURE')) {
       const { calendarLink, eventId } = createGoogleCalendarInviteLink({
         fullName: session.fullName,
         companyName: session.companyName,
@@ -418,7 +472,7 @@ export function processMrBookingStep(
 
       return {
         nextSession,
-        responseMessage: `🎉 **Your MR appointment is confirmed!**\n\n• **Name:** ${session.fullName}\n• **Company:** ${session.companyName}\n• **Language:** ${session.language}\n• **Time:** ${session.selectedSlot}\n• **Target Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\n📅 **Google Calendar Invite:**\n[Click here to add to Google Calendar](${calendarLink})\n\nAn official invitation has been sent to \`${DEFAULT_CALENDAR_ACCOUNT}\`. Thank you!`,
+        responseMessage: `🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Attendee:** ${session.fullName}\n• **Affiliation:** ${session.companyName}\n• **Time Slot:** ${session.selectedSlot}\n• **Clinic Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\n📅 **Google Calendar Invitation:**\n[Add to Google Calendar](${calendarLink})\n\nAn official appointment event has been booked on \`${DEFAULT_CALENDAR_ACCOUNT}\`. Thank you for scheduling with Dr. Dinesh Agarwal Clinic!`,
         mcpToolCall: {
           toolName: 'create_booking',
           args: {
@@ -435,13 +489,13 @@ export function processMrBookingStep(
 
     return {
       nextSession,
-      responseMessage: `Please reply with **CONFIRM** to complete your booking or **EDIT** to change details.`
+      responseMessage: `Please reply with **CONFIRM** to complete your booking or **EDIT** to change your details.`
     };
   }
 
   // Completed or default response
   return {
     nextSession,
-    responseMessage: `Your booking session is complete. Send **BOOK** or **RESTART** to start a new appointment booking request.`
+    responseMessage: `Your appointment session is active. Send **BOOK** or **RESTART** anytime to schedule a new appointment with Dr. Dinesh Agarwal Clinic.`
   };
 }

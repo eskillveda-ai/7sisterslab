@@ -223,6 +223,32 @@ export const FEATURED_AGENTS: Agent[] = [
     lastUpdated: '2026-08-28'
   },
   {
+    id: 'mr-booking-agent',
+    name: 'Anam Cara',
+    tagline: 'Official appointment booking agent & Google Calendar connector for Dr. Dinesh Agarwal Clinic.',
+    description: 'Intelligent appointment scheduling assistant for Dr. Dinesh Agarwal Clinic (sujeetpandey502@gmail.com). Validates the 10:00 AM – 12:00 PM IST booking window, checks appointment eligibility, prevents duplicate bookings, and schedules appointments directly onto Google Calendar.',
+    category: 'Healthcare',
+    state: 'Assam',
+    languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
+    creator: 'Dr. Dinesh Agarwal Clinic & 7SistersLab',
+    isVerified: true,
+    isOpenSource: true,
+    rating: 4.98,
+    usageCount: 52400,
+    iconName: 'Calendar',
+    samplePrompts: [
+      'Book an appointment with Dr. Dinesh Agarwal Clinic',
+      'Check available slots for today (10:00 AM - 12:00 PM IST)',
+      'Schedule consultation with Dr. Dinesh Agarwal',
+      'What are the clinic visiting hours and guidelines?'
+    ],
+    systemPrompt: 'You are Anam Cara, the official Appointment Booking Agent for Dr. Dinesh Agarwal Clinic (sujeetpandey502@gmail.com). You validate the IST booking window (10:00 AM - 12:00 PM IST), confirm appointment details, collect preferred language, full name, company/organization name, verify monthly duplicate bookings on sujeetpandey502@gmail.com, and schedule confirmed appointments directly into Google Calendar with calendar invite links.',
+    citationsEnabled: true,
+    dataPolicy: 'Strict Google Calendar & Clinic OAuth security policy. No sensitive logs stored.',
+    modelFamily: '7S-MCP-BookingEngine-v3.6',
+    lastUpdated: '2026-09-11'
+  },
+  {
     id: 'mizo-guide',
     name: 'Mizo Cultural & Travel Guide',
     tagline: 'Explore Mizoram’s culture, traditions, geography, and local phrases.',
@@ -396,32 +422,6 @@ export const FEATURED_AGENTS: Agent[] = [
     dataPolicy: 'Verified local guide data.',
     modelFamily: '7S-Garo-Eco-v1',
     lastUpdated: '2026-08-25'
-  },
-  {
-    id: 'mr-booking-agent',
-    name: 'MR Appointment Booking Agent (FB MCP)',
-    tagline: 'Automated Facebook "Book Now" MR appointment scheduler & Google Calendar connector.',
-    description: 'Event-driven Meta Messenger & Instagram booking agent with MCP tools verification, IST window validation (10:00 AM-12:00 PM IST), MR eligibility checks, language selection, monthly duplicate prevention, and automated Google Calendar invitation for sujeetpandey502@gmail.com.',
-    category: 'Healthcare',
-    state: 'Global / Meta Page',
-    languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
-    creator: '7 Sisters Lab & Meta MCP Connector',
-    isVerified: true,
-    isOpenSource: true,
-    rating: 4.98,
-    usageCount: 52400,
-    iconName: 'Calendar',
-    samplePrompts: [
-      'BOOK',
-      'Trigger Book Now from Facebook Page',
-      'Check available slots for today (10:00 AM - 12:00 PM IST)',
-      'Verify MCP Facebook & Google Calendar tool connection'
-    ],
-    systemPrompt: 'You are the MR Appointment Booking Agent for 7SistersLab linked via Facebook MCP tools. Your duty is to validate IST booking window (10:00 AM - 12:00 PM IST), ensure request is strictly for Medical Representative (MR) appointments, collect preferred language, full name, company name, calculate Google Calendar slots for sujeetpandey502@gmail.com, verify monthly duplicate prevention, and generate Google Calendar invites upon confirmation.',
-    citationsEnabled: true,
-    dataPolicy: 'Strict Google Calendar & Meta Webhook OAuth security policy. No sensitive logs stored.',
-    modelFamily: '7S-MCP-BookingEngine-v3.6',
-    lastUpdated: '2026-09-11'
   }
 ];
 

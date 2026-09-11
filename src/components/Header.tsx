@@ -81,17 +81,6 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          {/* Facebook Page Book Now Agent Quick Button */}
-          <button
-            onClick={() => setActiveTab('playground')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-blue-400/40 bg-blue-50 hover:bg-blue-100/80 text-xs font-bold text-blue-900 transition-all shadow-sm"
-            title="Launch Facebook Page Book Now Agent & MCP Tools"
-          >
-            <Zap size={14} className="text-blue-600 fill-blue-600" />
-            <span className="hidden sm:inline">FB Book Now</span>
-            <span className="text-[10px] bg-[#1877F2] text-white px-1.5 py-0.2 rounded font-extrabold">MCP</span>
-          </button>
-
           {/* LLM Models & Subscription Button */}
           {onOpenSubscription && (
             <button

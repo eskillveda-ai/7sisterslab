@@ -4,7 +4,7 @@ from typing import Optional, List, Dict, Any
 class McpConfigRequest(BaseModel):
     is_connected: bool = True
     page_id: str = "104928502918201"
-    page_name: str = "7SistersLab Healthcare Meta Page"
+    page_name: str = "Dr. Dinesh Agarwal Clinic"
     app_id: str = "849204918204918"
     access_token_snippet: str = "EAAO...verified"
     webhook_url: str = "https://api.7sisterslab.com/webhooks/meta-booking"
