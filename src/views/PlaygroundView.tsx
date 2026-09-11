@@ -7,7 +7,8 @@ import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
 import { 
   processMrBookingStep, 
-  DEFAULT_CALENDAR_ACCOUNT, 
+  DEFAULT_CALENDAR_ACCOUNT,
+  DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
   createIcsCalendarDataUri, 
   createClinicMailtoLink 
@@ -367,7 +368,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[#526B74]">Calendar Account:</span>
                 <span className="font-mono text-[11px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
-                  {DEFAULT_CALENDAR_ACCOUNT}
+                  {DISPLAY_CALENDAR_ACCOUNT}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -398,7 +399,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
                     <span className="text-teal-900 font-semibold">Calendar Account:</span>
-                    <span className="font-mono text-[11px] text-teal-800 font-bold">{DEFAULT_CALENDAR_ACCOUNT}</span>
+                    <span className="font-mono text-[11px] text-teal-800 font-bold">{DISPLAY_CALENDAR_ACCOUNT}</span>
                   </div>
                 </div>
 
@@ -414,7 +415,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk ({DEFAULT_CALENDAR_ACCOUNT}).
+                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk ({DISPLAY_CALENDAR_ACCOUNT}).
                   </p>
                 </div>
 
@@ -503,7 +504,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
               <span>Meta & Calendar Integration Policy</span>
             </div>
             <p className="text-[11px] leading-relaxed text-amber-800">
-              This agent uses Model Context Protocol (MCP) server endpoints to connect Facebook Page Messenger webhooks directly to Google Calendar account <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">{DEFAULT_CALENDAR_ACCOUNT}</code>.
+              This agent uses Model Context Protocol (MCP) server endpoints to connect Facebook Page Messenger webhooks directly to a private Google Calendar target.
             </p>
           </div>
 
@@ -523,7 +524,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   {isMrBookingAgent ? 'Dr. Dinesh Agarwal Clinic (Anam Cara Live)' : 'Live AI Session'}
                 </span>
                 <span className="text-[11px] text-[#526B74]">
-                  · {isMrBookingAgent ? `Target: ${DEFAULT_CALENDAR_ACCOUNT}` : `${langInfo.name} (${langInfo.nativeName})`}
+                  · {isMrBookingAgent ? `Target: ${DISPLAY_CALENDAR_ACCOUNT}` : `${langInfo.name} (${langInfo.nativeName})`}
                 </span>
               </div>
 
@@ -576,16 +577,17 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                         {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                           <div className="flex flex-wrap gap-2">
                             <button
-                              onClick={() => handleSendMessage('1. Medical Representative (MR) Meeting')}
-                              className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm"
+                              onClick={() => handleSendMessage('1. MR Appointment')}
+                              disabled={!checkIstWindow(bypassIstCheck).isWithinWindow}
+                              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${checkIstWindow(bypassIstCheck).isWithinWindow ? 'bg-[#063B45] text-white hover:bg-[#087E8B]' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                             >
-                              1. Medical Representative (MR)
+                              1. MR Appointment
                             </button>
                             <button
-                              onClick={() => handleSendMessage('2. Patient Consultation / Visit')}
+                              onClick={() => handleSendMessage('2. Patient Appointment')}
                               className="px-3 py-1.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-xs hover:bg-slate-300 transition-all"
                             >
-                              2. Patient Consultation
+                              2. Patient Appointment
                             </button>
                           </div>
                         )}
@@ -670,7 +672,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                               })}
                               className="px-3.5 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
                             >
-                              ✉️ Email Clinic ({DEFAULT_CALENDAR_ACCOUNT})
+                              ✉️ Email Clinic ({DISPLAY_CALENDAR_ACCOUNT})
                             </a>
                           </div>
                         )}

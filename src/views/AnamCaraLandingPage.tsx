@@ -5,7 +5,8 @@ import {
   DEFAULT_CALENDAR_ACCOUNT, 
   CLINIC_NAME,
   createIcsCalendarDataUri, 
-  createClinicMailtoLink 
+  createClinicMailtoLink,
+  checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 import { Logo } from '../components/Logo';
@@ -251,7 +252,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
           <div className="flex items-center gap-3">
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-teal-950/90 border border-teal-800 text-teal-300 text-xs font-mono">
               <Calendar size={13} className="text-teal-400" />
-              <span>Target: <strong className="text-white">{DEFAULT_CALENDAR_ACCOUNT}</strong></span>
+              <span>Target: <strong className="text-white">{DISPLAY_CALENDAR_ACCOUNT}</strong></span>
             </div>
 
             {onOpenPlayground && (
@@ -410,7 +411,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                 <div className="flex justify-between items-center">
                   <span className="text-slate-400">Target Calendar:</span>
                   <span className="font-mono text-teal-300 font-semibold bg-teal-950/80 px-2 py-0.5 rounded border border-teal-800/80">
-                    {DEFAULT_CALENDAR_ACCOUNT}
+                    {DISPLAY_CALENDAR_ACCOUNT}
                   </span>
                 </div>
 
@@ -526,7 +527,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Dr. Dinesh Agarwal Clinic · Calendar: <span className="text-teal-300 font-mono">{DEFAULT_CALENDAR_ACCOUNT}</span>
+                      Dr. Dinesh Agarwal Clinic · Calendar: <span className="text-teal-300 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</span>
                     </p>
                   </div>
                 </div>
@@ -572,17 +573,18 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                             <div className="flex flex-wrap gap-2">
                               <button
-                                onClick={() => handleSendMessage('1. MR appointment')}
-                                className="px-3.5 py-2 bg-[#1877F2] text-white rounded-xl font-bold text-xs hover:bg-blue-600 transition-all shadow flex items-center gap-1.5"
+                                onClick={() => handleSendMessage('1. MR Appointment')}
+                                disabled={!checkIstWindow(bypassIstCheck).isWithinWindow}
+                                className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5 ${checkIstWindow(bypassIstCheck).isWithinWindow ? 'bg-[#1877F2] text-white hover:bg-blue-600' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                               >
                                 <Building2 size={13} />
-                                1. MR Appointment (Pharma Representative)
+                                1. MR Appointment
                               </button>
                               <button
-                                onClick={() => handleSendMessage('2. Patient appointment')}
+                                onClick={() => handleSendMessage('2. Patient Appointment')}
                                 className="px-3.5 py-2 bg-[#0A262E] text-slate-200 rounded-xl font-bold text-xs hover:bg-[#0E3540] transition-all border border-teal-900/60"
                               >
-                                2. Patient Consultation Info
+                                2. Patient Appointment
                               </button>
                             </div>
                           )}
@@ -651,7 +653,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                   <CheckCircle2 size={14} /> Appointment Confirmed!
                                 </div>
                                 <p className="text-[11px]">
-                                  Scheduled with {CLINIC_NAME} on calendar <strong>{DEFAULT_CALENDAR_ACCOUNT}</strong>.
+                                  Scheduled with {CLINIC_NAME} in the private clinic calendar.
                                 </p>
                               </div>
 
@@ -759,7 +761,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
       <footer className="border-t border-teal-950/80 bg-[#051216] py-4 px-4 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLab Anam Cara</span>
-          <span>Target Calendar: <strong className="text-teal-400 font-mono">{DEFAULT_CALENDAR_ACCOUNT}</strong></span>
+          <span>Target Calendar: <strong className="text-teal-400 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</strong></span>
         </div>
       </footer>
 

@@ -1,6 +1,7 @@
 import type { FacebookMcpConfig, MrBookingSession } from '../types';
 
 export const DEFAULT_CALENDAR_ACCOUNT = 'sujeetpandey502@gmail.com';
+export const DISPLAY_CALENDAR_ACCOUNT = 'Private scheduling target';
 export const CLINIC_NAME = 'Dr. Dinesh Agarwal Clinic';
 
 const STORAGE_KEY_FB_MCP = '7s_facebook_mcp_config';
@@ -279,28 +280,18 @@ export function processMrBookingStep(
     inputUpper.includes('APPOINTMENT')
   ) {
     const istCheck = checkIstWindow(bypassIstWindow);
-
-    if (!istCheck.isWithinWindow) {
-      nextSession.step = 'OUTSIDE_WINDOW';
-      return {
-        nextSession,
-        responseMessage: `Appointments for Dr. Dinesh Agarwal Clinic are scheduled during our consultation booking window between **10:00 AM and 12:00 PM IST** (Current time: ${istCheck.currentIstTime}).\n\nPlease message us during the booking window or reply **BOOK** to request a slot.`,
-        mcpToolCall: {
-          toolName: 'verify_booking_window',
-          args: { timezone: 'Asia/Kolkata', allowedWindow: '10:00-12:00 IST' },
-          result: { isWithinWindow: false, currentIstTime: istCheck.currentIstTime }
-        }
-      };
-    }
+    const mrWindowMessage = !istCheck.isWithinWindow
+      ? `\n\n> MR appointments are currently unavailable outside **10:00 AM - 12:00 PM IST**. Patient appointments remain available at any time.`
+      : '';
 
     nextSession.step = 'CONFIRM_MR_ELIGIBILITY';
     return {
       nextSession,
-      responseMessage: `Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for **Dr. Dinesh Agarwal Clinic** (\`${DEFAULT_CALENDAR_ACCOUNT}\`).\n\nTo ensure proper scheduling, please select your appointment type:\n\n• **1. Medical Representative (MR) Meeting**\n• **2. Patient Consultation / General Visit**\n\n*Reply with 1 or 2 (or describe your visit).*`,
+      responseMessage: `Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for **Dr. Dinesh Agarwal Clinic**.\n\nTo ensure proper scheduling, please select your appointment type:\n\n• **1. Medical Representative (MR) Meeting**${!istCheck.isWithinWindow ? ' *(currently unavailable)*' : ''}\n• **2. Patient Consultation / General Visit**\n\n*Reply with 1 or 2 (or describe your visit).*${mrWindowMessage}`,
       mcpToolCall: {
         toolName: 'get_clinic_agent_config',
-        args: { clinic: CLINIC_NAME, timezone: 'Asia/Kolkata' },
-        result: { status: 'active', clinicEmail: DEFAULT_CALENDAR_ACCOUNT }
+        args: { clinic: CLINIC_NAME, timezone: 'Asia/Kolkata', mrWindowOpen: istCheck.isWithinWindow },
+        result: { status: 'active', clinicEmail: DEFAULT_CALENDAR_ACCOUNT, mrWindowOpen: istCheck.isWithinWindow }
       }
     };
   }
