@@ -606,15 +606,18 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                           </div>
                         )}
 
-                        {bookingSession.step === 'COLLECT_COMPANY' && bookingSession.appointmentType === 'Patient' && (
+                        {bookingSession.step === 'COLLECT_GENDER' && (
                           <div className="flex flex-wrap gap-2">
-                            <button
-                              onClick={() => handleSendMessage('1. Dr. Dinesh Agarwal')}
-                              className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm flex items-center gap-1.5"
-                            >
-                              <CheckCircle2 size={13} />
-                              1. Dr. Dinesh Agarwal
-                            </button>
+                            {['1. Male', '2. Female', '3. Transgender', '4. Other'].map((gOpt, i) => (
+                              <button
+                                key={i}
+                                onClick={() => handleSendMessage(gOpt)}
+                                className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm flex items-center gap-1.5"
+                              >
+                                <CheckCircle2 size={13} />
+                                {gOpt}
+                              </button>
+                            ))}
                           </div>
                         )}
 
@@ -670,7 +673,12 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                                 companyName: bookingSession.companyName || 'Clinic Visit',
                                 slotTime: bookingSession.selectedSlot || '10:00 AM IST',
                                 language: bookingSession.language || 'English',
-                                eventId: bookingSession.calendarEventId || 'ac-event'
+                                eventId: bookingSession.calendarEventId || 'ac-event',
+                                age: bookingSession.age,
+                                gender: bookingSession.gender,
+                                email: bookingSession.email,
+                                phone: bookingSession.phone,
+                                appointmentType: bookingSession.appointmentType
                               })}
                               download="dr-dinesh-agarwal-appointment.ics"
                               className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
@@ -683,7 +691,12 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                                 companyName: bookingSession.companyName || 'Clinic Visit',
                                 slotTime: bookingSession.selectedSlot || '10:00 AM IST',
                                 language: bookingSession.language || 'English',
-                                eventId: bookingSession.calendarEventId || 'ac-event'
+                                eventId: bookingSession.calendarEventId || 'ac-event',
+                                age: bookingSession.age,
+                                gender: bookingSession.gender,
+                                email: bookingSession.email,
+                                phone: bookingSession.phone,
+                                appointmentType: bookingSession.appointmentType
                               })}
                               className="px-3.5 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
                             >

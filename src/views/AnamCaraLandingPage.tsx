@@ -30,13 +30,14 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [showMcpLogs, setShowMcpLogs] = useState<boolean>(false);
 
-  // Session state for Anam Cara
+  // Session state for Anam Cara (Patient Appointment Assistant)
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
     sessionId: `anamcara-${Date.now()}`,
     senderId: 'facebook-cta-visitor',
     channel: 'messenger',
     step: 'TRIGGERED',
     language: 'English',
+    appointmentType: 'Patient',
     fullName: '',
     companyName: '',
     selectedSlot: '',
@@ -94,30 +95,16 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
     }]);
   }, []);
 
-  const streamAgentText = (text: string, onComplete?: () => void) => {
+  const addAgentTextInstant = (text: string) => {
     const agentId = `agent-${Date.now()}`;
     setMessages(prev => [...prev, {
       id: agentId,
       sender: 'agent',
-      text: '',
+      text: text,
       language: 'English',
       timestamp: 'Just now'
     }]);
-
-    let index = 0;
-    const interval = window.setInterval(() => {
-      index += 1;
-      setMessages(prev => {
-        const last = prev[prev.length - 1];
-        if (!last || last.id !== agentId) return prev;
-        return [...prev.slice(0, -1), { ...last, text: text.slice(0, index) }];
-      });
-
-      if (index >= text.length) {
-        window.clearInterval(interval);
-        onComplete?.();
-      }
-    }, 14);
+    setIsGenerating(false);
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -188,7 +175,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
         }
       }
 
-      streamAgentText(responseText, () => setIsGenerating(false));
+      addAgentTextInstant(responseText);
     } catch (err) {
       console.error('Error in Anam Cara step:', err);
       setIsGenerating(false);
@@ -510,12 +497,37 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                             </div>
                           )}
 
+                          {/* Step 2b: Gender Selection for Patient */}
+                          {bookingSession.step === 'COLLECT_GENDER' && (
+                            <div className="space-y-1.5">
+                              <span className="text-[11px] text-slate-400 font-semibold block">Select Patient Gender:</span>
+                              <div className="flex flex-wrap gap-2">
+                                {['1. Male', '2. Female', '3. Transgender', '4. Other'].map((gOpt, i) => (
+                                  <button
+                                    key={i}
+                                    onClick={() => handleSendMessage(gOpt)}
+                                    className="px-3.5 py-1.5 bg-[#0A262E] border border-teal-900/60 text-slate-200 hover:bg-teal-900/50 hover:border-teal-400 rounded-xl text-xs font-semibold transition-all"
+                                  >
+                                    {gOpt}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Step 3: Slot Selection */}
                           {bookingSession.step === 'SELECT_SLOT' && (
                             <div className="space-y-1.5">
-                              <span className="text-[11px] text-slate-400 font-semibold block">Pick a 30-min Consultation Slot:</span>
+                              <span className="text-[11px] text-slate-400 font-semibold block">
+                                Pick a 30-min Consultation Slot ({bookingSession.appointmentType === 'Patient' ? '1:00 PM - 5:00 PM IST' : '10:00 AM - 12:00 PM IST'}):
+                              </span>
                               <div className="flex flex-wrap gap-2">
-                                {['1. 10:00 AM IST', '2. 10:30 AM IST', '3. 11:00 AM IST', '4. 11:30 AM IST'].map((slot, i) => (
+                                {(bookingSession.appointmentType === 'Patient' ? [
+                                  '1. 1:00 PM IST', '2. 1:30 PM IST', '3. 2:00 PM IST', '4. 2:30 PM IST',
+                                  '5. 3:00 PM IST', '6. 3:30 PM IST', '7. 4:00 PM IST', '8. 4:30 PM IST'
+                                ] : [
+                                  '1. 10:00 AM IST', '2. 10:30 AM IST', '3. 11:00 AM IST', '4. 11:30 AM IST'
+                                ]).map((slot, i) => (
                                   <button
                                     key={i}
                                     onClick={() => handleSendMessage(`${i + 1}`)}
@@ -579,7 +591,12 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                     companyName: bookingSession.companyName || 'Pharma Co.',
                                     slotTime: bookingSession.selectedSlot || '10:00 AM IST',
                                     language: bookingSession.language || 'English',
-                                    eventId: bookingSession.calendarEventId || 'anam-cara-event'
+                                    eventId: bookingSession.calendarEventId || 'anam-cara-event',
+                                    age: bookingSession.age,
+                                    gender: bookingSession.gender,
+                                    email: bookingSession.email,
+                                    phone: bookingSession.phone,
+                                    appointmentType: bookingSession.appointmentType
                                   })}
                                   download="dr-dinesh-agarwal-appointment.ics"
                                   className="px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5"
@@ -594,7 +611,12 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                     companyName: bookingSession.companyName || 'Pharma Co.',
                                     slotTime: bookingSession.selectedSlot || '10:00 AM IST',
                                     language: bookingSession.language || 'English',
-                                    eventId: bookingSession.calendarEventId || 'anam-cara-event'
+                                    eventId: bookingSession.calendarEventId || 'anam-cara-event',
+                                    age: bookingSession.age,
+                                    gender: bookingSession.gender,
+                                    email: bookingSession.email,
+                                    phone: bookingSession.phone,
+                                    appointmentType: bookingSession.appointmentType
                                   })}
                                   className="px-3.5 py-2 bg-[#0A262E] hover:bg-[#0E3540] text-slate-200 rounded-xl font-bold text-xs transition-all border border-teal-900/60 flex items-center gap-1.5"
                                 >
