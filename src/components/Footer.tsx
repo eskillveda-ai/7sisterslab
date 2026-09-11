@@ -2,12 +2,14 @@ import React from 'react';
 import type { TabType } from '../types';
 import { Logo } from './Logo';
 import { Globe } from 'lucide-react';
+import { translate } from '../utils/translations';
 
 interface FooterProps {
   setActiveTab: (tab: TabType) => void;
+  selectedLanguage?: string;
 }
 
-export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
+export const Footer: React.FC<FooterProps> = ({ setActiveTab, selectedLanguage = 'as' }) => {
   return (
     <footer className="bg-[#03252C] text-white pt-16 pb-12 px-6 lg:px-12 border-t border-[#087E8B]/20 relative overflow-hidden">
       {/* Abstract Background Line Motif */}
@@ -26,8 +28,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
           <Logo variant="footer" size="lg" showTagline={true} />
           
           <p className="text-gray-300 text-sm max-w-sm leading-relaxed pt-2">
-            AI agents built for the languages and realities of Northeast India. 
-            Empowering 7 connected state language ecosystems with scientific rigor, open datasets, and deployable intelligent agents.
+            {translate('footer.desc', selectedLanguage)}
           </p>
 
           <div className="flex items-center gap-3 pt-2">
@@ -87,7 +88,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
               </button>
             </li>
             <li>
-              <a href="#ethics" onClick={(e) => { e.preventDefault(); alert("Ethics Policy: 7 Sisters Lab strictly enforces user consent, dialect preservation, zero medical/legal hallucination controls, and open data attribution."); }} className="hover:text-white transition-colors">
+              <a href="#ethics" onClick={(e) => { e.preventDefault(); alert("Ethics Policy: 7 Sisters Labs strictly enforces user consent, dialect preservation, zero medical/legal hallucination controls, and open data attribution."); }} className="hover:text-white transition-colors">
                 Responsible AI & Consent
               </a>
             </li>
@@ -125,7 +126,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
 
       {/* Bottom Legal & Citation Line */}
       <div className="max-w-7xl mx-auto mt-12 pt-6 border-t border-[#087E8B]/20 flex flex-col md:flex-row items-center justify-between text-xs text-gray-400 gap-4">
-        <p>© 2026 7 Sisters Lab — AI Platform & Northeast Language R&D. Built by the Northeast, for the world.</p>
+        <p>{translate('footer.copyright', selectedLanguage)}</p>
         
         <div className="flex items-center gap-6">
           <span className="hover:text-white cursor-pointer">Arunachal</span>

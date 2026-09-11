@@ -1,17 +1,21 @@
 import React, { useState, useMemo } from 'react';
 import type { TabType, Agent } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Search, Filter, Sparkles, CheckCircle2, Star, ArrowUpRight, RotateCcw } from 'lucide-react';
+import { Search, Filter, Sparkles, CheckCircle2, Star, ArrowUpRight, RotateCcw, Calendar } from 'lucide-react';
+import { translate } from '../utils/translations';
 
 interface ExploreViewProps {
   setActiveTab: (tab: TabType) => void;
   onSelectAgent: (agent: Agent) => void;
   selectedLanguage: string;
+  onOpenLandingPage?: () => void;
 }
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
   setActiveTab,
-  onSelectAgent
+  onSelectAgent,
+  selectedLanguage,
+  onOpenLandingPage
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -78,17 +82,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-8">
       
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#063B45] via-[#087E8B] to-[#2E7D4F] text-white p-8 rounded-3xl shadow-lg relative overflow-hidden">
-        <div className="max-w-2xl space-y-3 relative z-10">
+      {/* Header Band */}
+      <div className="bg-gradient-to-r from-[#063B45] to-[#04262E] text-white p-8 rounded-3xl shadow-lg relative overflow-hidden">
+        <div className="max-w-2xl space-y-2 relative z-10">
           <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/40">
-            7S Agent Marketplace
+            {translate('explore.title', selectedLanguage)}
           </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            AI Agents Built for Northeast Languages
+          <h1 className="text-3xl font-extrabold text-white">
+            {translate('explore.title', selectedLanguage)}
           </h1>
           <p className="text-sm text-gray-200 leading-relaxed">
-            Discover verified ready-to-use AI agents for education, farming, legal queries, language translation, and healthcare grounded in local domain knowledge.
+            {translate('explore.subtitle', selectedLanguage)}
           </p>
         </div>
       </div>
@@ -277,17 +281,50 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     </span>
                   </div>
 
-                  <button
-                    onClick={() => {
-                      onSelectAgent(agent);
-                      setActiveTab('playground');
-                    }}
-                    className="w-full btn-primary justify-center py-2.5 text-xs font-bold shadow-md hover:shadow-lg"
-                  >
-                    <Sparkles size={14} />
-                    <span>Try Agent</span>
-                    <ArrowUpRight size={14} />
-                  </button>
+                  {agent.id === 'mr-booking-agent' ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          if (onOpenLandingPage) {
+                            window.history.pushState({}, '', '/anam-cara');
+                            onOpenLandingPage();
+                          } else {
+                            window.location.href = '/anam-cara';
+                          }
+                        }}
+                        className="flex-1 py-2.5 px-3 bg-[#1877F2] hover:bg-blue-600 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <Calendar size={14} />
+                        <span>Book Now (Landing Page)</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          window.history.pushState({}, '', '/anam-cara');
+                          if (onOpenLandingPage) {
+                            onOpenLandingPage();
+                          } else {
+                            window.location.href = '/anam-cara';
+                          }
+                        }}
+                        className="py-2.5 px-3 bg-[#063B45]/10 hover:bg-[#063B45]/20 text-[#063B45] rounded-xl text-xs font-bold transition-all"
+                        title="Open public landing page"
+                      >
+                        <Sparkles size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        onSelectAgent(agent);
+                        setActiveTab('playground');
+                      }}
+                      className="w-full btn-primary justify-center py-2.5 text-xs font-bold shadow-md hover:shadow-lg"
+                    >
+                      <Sparkles size={14} />
+                      <span>Try Agent</span>
+                      <ArrowUpRight size={14} />
+                    </button>
+                  )}
                 </div>
 
               </div>

@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import type { TabType } from '../types';
 import { LANGUAGES } from '../data/mockData';
 import { PlusCircle, CheckCircle2, ArrowRight, ArrowLeft, Upload, FileText, Check } from 'lucide-react';
+import { translate } from '../utils/translations';
 
 interface BuilderViewProps {
   setActiveTab: (tab: TabType) => void;
+  selectedLanguage?: string;
 }
 
-export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab }) => {
+export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selectedLanguage = 'as' }) => {
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [isPublished, setIsPublished] = useState<boolean>(false);
 
@@ -53,11 +55,13 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab }) => {
       <div className="bg-gradient-to-r from-[#063B45] to-[#04262E] text-white p-8 rounded-3xl shadow-lg relative overflow-hidden">
         <div className="max-w-2xl space-y-2 relative z-10">
           <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/40">
-            7S Studio — No-Code Agent Builder
+            {translate('builder.badge', selectedLanguage)}
           </span>
-          <h1 className="text-3xl font-extrabold text-white">Create Your Custom Northeast AI Agent</h1>
+          <h1 className="text-3xl font-extrabold text-white">
+            {translate('builder.title', selectedLanguage)}
+          </h1>
           <p className="text-sm text-gray-300">
-            Turn local domain knowledge into deployable AI agents. No coding required.
+            {translate('builder.subtitle', selectedLanguage)}
           </p>
         </div>
       </div>
@@ -320,7 +324,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab }) => {
                 </p>
 
                 <div className="bg-white p-3 rounded-xl border text-xs font-mono flex items-center justify-between text-[#063B45]">
-                  <span>https://7sisterslab.org/agents/{agentName.toLowerCase().replace(/\s+/g, '-')}</span>
+                  <span>https://7sisterslabs.org/agents/{agentName.toLowerCase().replace(/\s+/g, '-')}</span>
                   <button 
                     onClick={() => alert("Copied share URL!")}
                     className="btn-outline text-[11px] py-1 px-3"
@@ -339,7 +343,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab }) => {
                   <div className="p-4 rounded-2xl bg-[#F0F4F8] border border-[#063B45]/10 flex items-center justify-between text-xs font-bold text-[#063B45]">
                     <div>
                       <div>Public Marketplace</div>
-                      <span className="text-[10px] text-gray-500 font-normal">Available for all users across 7 Sisters Lab</span>
+                      <span className="text-[10px] text-gray-500 font-normal">Available for all users across 7 Sisters Labs</span>
                     </div>
                     <button 
                       onClick={() => setIsPublished(true)}

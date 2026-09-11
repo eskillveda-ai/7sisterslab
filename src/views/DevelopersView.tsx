@@ -3,7 +3,11 @@ import type { ApiKey } from '../types';
 import { MOCK_API_KEYS } from '../data/mockData';
 import { Key, Copy, Check, Terminal } from 'lucide-react';
 
-export const DevelopersView: React.FC = () => {
+interface DevelopersViewProps {
+  selectedLanguage?: string;
+}
+
+export const DevelopersView: React.FC<DevelopersViewProps> = ({ selectedLanguage: _selectedLanguage = 'as' }) => {
   const [activeLangSdk, setActiveLangSdk] = useState<'python' | 'ts' | 'curl'>('python');
   const [copiedSdk, setCopiedSdk] = useState(false);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(MOCK_API_KEYS);
@@ -43,7 +47,7 @@ async function main() {
 
 main();`;
 
-  const curlSnippet = `curl -X POST https://api.7sisterslab.org/v1/chat/completions \\
+  const curlSnippet = `curl -X POST https://api.7sisterslabs.org/v1/chat/completions \\
   -H "Authorization: Bearer 7s_live_9f8a3b...7c1d" \\
   -H "Content-Type: application/json" \\
   -d '{

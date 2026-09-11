@@ -1,6 +1,28 @@
 import type { Agent, LanguageInfo, ResearchPaper, BenchmarkItem, ApiKey } from '../types';
 
 export const LANGUAGES: Record<string, LanguageInfo> = {
+  en: {
+    code: 'en',
+    name: 'English',
+    nativeName: 'English (Default)',
+    script: 'Latin Script',
+    state: 'Global / Default',
+    speakers: 'Global',
+    modelSupport: 'Production',
+    datasetSize: 'Standard UI Dataset',
+    description: 'Default platform interface language for 7SistersLabs.',
+    translationSupported: true,
+    samplePhrase: {
+      original: 'Hello! How can I assist you today?',
+      english: 'Hello! How can I assist you today?'
+    },
+    benchmarks: {
+      translation: 98.0,
+      asr: 99.0,
+      qa: 95.0,
+      hallucination: 1.0
+    }
+  },
   as: {
     code: 'as',
     name: 'Assamese',
@@ -11,6 +33,7 @@ export const LANGUAGES: Record<string, LanguageInfo> = {
     modelSupport: 'Production',
     datasetSize: '1.2M Sentences / 850 hrs Audio',
     description: 'Official language of Assam, widely spoken across the Brahmaputra Valley with rich literary heritage.',
+    translationSupported: true,
     samplePhrase: {
       original: 'নমস্কাৰ! মই আপোনাক কেনেদৰে সহায় কৰিব পাৰোঁ?',
       english: 'Hello! How can I assist you today?'
@@ -25,13 +48,14 @@ export const LANGUAGES: Record<string, LanguageInfo> = {
   brx: {
     code: 'brx',
     name: 'Bodo',
-    nativeName: 'बर\'',
+    nativeName: 'বর\'',
     script: 'Devanagari Script',
     state: 'Assam (BTR)',
     speakers: '1.5 Million',
     modelSupport: 'Production',
     datasetSize: '450K Sentences / 320 hrs Audio',
     description: 'Sino-Tibetan language spoken mainly in the Bodoland Territorial Region of Assam.',
+    translationSupported: false,
     samplePhrase: {
       original: 'खुमुलै! आं नोंखौ माबायदि मदद खालामनो हागोन?',
       english: 'Greetings! How may I be of help to you?'
@@ -192,11 +216,37 @@ export const FEATURED_AGENTS: Agent[] = [
       'Give me advice on tea garden cultivation in Dibrugarh',
       'Help me write a formal letter in Assamese script'
     ],
-    systemPrompt: 'You are Assamese Assistant, an AI developed by 7 Sisters Lab. Speak fluently in Assamese (অসমীয়া) with polite, culturally grounded, and precise phrasing.',
+    systemPrompt: 'You are Assamese Assistant, an AI developed by 7 Sisters Labs. Speak fluently in Assamese (অসমীয়া) with polite, culturally grounded, and precise phrasing.',
     citationsEnabled: true,
     dataPolicy: 'Zero data retention for private chats. Opt-in for research fine-tuning.',
     modelFamily: '7S-NE-Llama-3-8B-v2',
     lastUpdated: '2026-08-28'
+  },
+  {
+    id: 'mr-booking-agent',
+    name: 'Anam Cara',
+    tagline: 'Official appointment booking agent & Google Calendar connector for Dr. Dinesh Agarwal Clinic.',
+    description: 'Intelligent appointment scheduling assistant for Dr. Dinesh Agarwal Clinic. Validates the 10:00 AM – 12:00 PM IST booking window, checks appointment eligibility, prevents duplicate bookings, and schedules appointments directly onto Google Calendar.',
+    category: 'Healthcare',
+    state: 'Assam',
+    languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
+    creator: 'Dr. Dinesh Agarwal Clinic & 7SistersLabs',
+    isVerified: true,
+    isOpenSource: true,
+    rating: 4.98,
+    usageCount: 52400,
+    iconName: 'Calendar',
+    samplePrompts: [
+      'Book an appointment with Dr. Dinesh Agarwal Clinic',
+      'Check available slots for today (10:00 AM - 12:00 PM IST)',
+      'Schedule consultation with Dr. Dinesh Agarwal',
+      'What are the clinic visiting hours and guidelines?'
+    ],
+    systemPrompt: 'You are Anam Cara, the official Appointment Booking Agent for Dr. Dinesh Agarwal Clinic. You assist both Medical Representatives (MR) and Patients. For MR meetings (10:00 AM - 12:00 PM IST), you collect language, full name, and company/organization name, verifying monthly duplicate visits. For Patient consultations (1:00 PM - 5:00 PM IST), you collect language, patient full name, age, gender, contact phone number, and email—never asking patients for a company name. You schedule confirmed appointments directly into Google Calendar with calendar invite links.',
+    citationsEnabled: true,
+    dataPolicy: 'Strict Google Calendar & Clinic OAuth security policy. No sensitive logs stored.',
+    modelFamily: '7S-MCP-BookingEngine-v3.6',
+    lastUpdated: '2026-09-11'
   },
   {
     id: 'mizo-guide',
@@ -384,7 +434,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     abstract: 'We present 7S-Bench, an evaluation suite spanning 8 major languages of Northeast India across translation, speech recognition, instruction following, and cultural grounding.',
     category: 'Benchmarks',
     citations: 42,
-    doi: '10.7sisterslab.org/res/2026.08.001',
+    doi: '10.7sisterslabs.org/res/2026.08.001',
     tags: ['Benchmark', 'Low-Resource NLP', 'Northeast India', 'Aeneas-Eval']
   },
   {
@@ -395,7 +445,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     abstract: 'Exploring self-supervised acoustic models trained on 2,500 hours of unannotated speech across Mizo, Khasi, Garo, and Nagamese spoken streams.',
     category: 'Speech AI',
     citations: 28,
-    doi: '10.7sisterslab.org/res/2026.07.014',
+    doi: '10.7sisterslabs.org/res/2026.07.014',
     tags: ['Speech Recognition', 'Self-Supervised', 'Audio Datasets']
   },
   {
@@ -406,7 +456,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     abstract: 'A novel approach to digitizing historical Meitei manuscripts and normalizing script variants for LLM tokenizer integration.',
     category: 'Computer Vision & OCR',
     citations: 19,
-    doi: '10.7sisterslab.org/res/2026.05.089',
+    doi: '10.7sisterslabs.org/res/2026.05.089',
     tags: ['OCR', 'Meitei Mayek', 'Multimodal', 'Script Preservation']
   }
 ];
