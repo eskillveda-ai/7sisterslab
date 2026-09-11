@@ -90,3 +90,48 @@ export interface ChatMessage {
   citations?: { title: string; source: string; snippet: string }[];
   timestamp: string;
 }
+
+export interface FacebookMcpConfig {
+  isConnected: boolean;
+  pageId: string;
+  pageName: string;
+  appId: string;
+  accessTokenSnippet: string;
+  webhookUrl: string;
+  calendarAccount: string;
+  lastVerified: string;
+  mcpTools: string[];
+}
+
+export type MrBookingStep =
+  | 'TRIGGERED'
+  | 'OUTSIDE_WINDOW'
+  | 'WAITING_FOR_BOOK'
+  | 'CONFIRM_MR_ELIGIBILITY'
+  | 'PATIENT_REJECTED'
+  | 'SELECT_LANGUAGE'
+  | 'COLLECT_NAME'
+  | 'COLLECT_COMPANY'
+  | 'SELECT_SLOT'
+  | 'CHECK_DUPLICATE'
+  | 'DUPLICATE_REJECTED'
+  | 'REVIEW_CONFIRMATION'
+  | 'CONFIRMED'
+  | 'FAILED';
+
+export interface MrBookingSession {
+  sessionId: string;
+  senderId: string;
+  channel: 'messenger' | 'instagram';
+  step: MrBookingStep;
+  language: string;
+  fullName: string;
+  companyName: string;
+  selectedSlot: string; // ISO string or time label e.g., '10:00 AM IST'
+  selectedDate: string; // YYYY-MM-DD
+  calendarEventId?: string;
+  calendarInviteLink?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
