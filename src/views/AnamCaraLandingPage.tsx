@@ -312,7 +312,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
               <div className="space-y-2.5 text-xs text-slate-700 pt-3 border-t border-teal-100">
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
-                  <span className="text-slate-500 font-medium">Target Calendar:</span>
+                  <span className="text-slate-600 font-medium">Calendar:</span>
                   <span className="font-mono text-teal-700 font-semibold bg-teal-50 px-2 py-0.5 rounded border border-teal-200 break-all">
                     {DISPLAY_CALENDAR_ACCOUNT}
                   </span>
@@ -355,8 +355,8 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
             {/* Live IST Check Toggle */}
             <div className="bg-white/90 p-4 rounded-3xl border border-teal-100 space-y-2 text-xs shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-200">IST Booking Window Validation:</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-bold text-slate-700">IST Booking Window Validation:</span>
                 <button
                   onClick={() => setBypassIstCheck(!bypassIstCheck)}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors ${
@@ -366,7 +366,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   {bypassIstCheck ? 'Active (Test Anytime)' : 'Strict 10-12 PM IST'}
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 leading-relaxed">
+              <p className="text-[10px] text-slate-600 leading-relaxed">
                 {bypassIstCheck 
                   ? 'Testing mode enabled: Allows testing Anam Cara outside 10:00 AM - 12:00 PM IST.' 
                   : 'Strict mode: Enforces the real clinic 10:00 AM – 12:00 PM IST policy.'}
@@ -377,10 +377,10 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
             <div className="bg-white/90 p-4 rounded-3xl border border-teal-100 space-y-2.5 shadow-sm">
               <button 
                 onClick={() => setShowMcpLogs(!showMcpLogs)}
-                className="w-full flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white transition-colors"
+                className="w-full flex items-center justify-between text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors"
               >
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-teal-400" />
+                  <CheckCircle2 size={14} className="text-teal-600" />
                   Calendar Tools Diagnostics ({mcpLogs.length})
                 </span>
                 {showMcpLogs ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -414,23 +414,23 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
             <div className="bg-white/95 rounded-3xl p-5 sm:p-6 border border-teal-100 shadow-xl shadow-teal-100/70 flex flex-col h-[calc(100vh-13rem)] min-h-[540px] max-h-[760px] justify-between relative overflow-hidden">
               
               {/* Agent Session Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-teal-900/50">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-teal-200">
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500 to-[#087E8B] text-white flex items-center justify-center font-bold text-lg shadow-md">
                       AC
                     </div>
-                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-[#0A2228] rounded-full animate-pulse" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full animate-pulse" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-sm sm:text-base font-bold text-white">Anam Cara</h2>
-                      <span className="text-[10px] font-bold text-teal-300 bg-teal-950 px-2 py-0.5 rounded-full border border-teal-800">
+                      <h2 className="text-sm sm:text-base font-bold text-slate-800">Anam Cara</h2>
+                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
                         Official Booking Agent
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      Dr. Dinesh Agarwal Clinic · Calendar: <span className="text-teal-300 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</span>
+                    <p className="text-[11px] text-slate-600">
+                      Dr. Dinesh Agarwal Clinic · Secure calendar invite
                     </p>
                   </div>
                 </div>
@@ -662,9 +662,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
       {/* Footer */}
       <footer className="border-t border-teal-950/80 bg-[#051216] py-4 px-4 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-slate-600">
           <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLab Anam Cara</span>
-          <span>Target Calendar: <strong className="text-teal-400 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</strong></span>
+          <span>Calendar: <strong className="text-teal-700 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</strong></span>
         </div>
       </footer>
 

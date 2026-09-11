@@ -1,7 +1,7 @@
 import type { FacebookMcpConfig, MrBookingSession } from '../types';
 
 export const DEFAULT_CALENDAR_ACCOUNT = 'sujeetpandey502@gmail.com';
-export const DISPLAY_CALENDAR_ACCOUNT = DEFAULT_CALENDAR_ACCOUNT;
+export const DISPLAY_CALENDAR_ACCOUNT = 'Calendar shared on invite';
 export const CLINIC_NAME = 'Dr. Dinesh Agarwal Clinic';
 
 const STORAGE_KEY_FB_MCP = '7s_facebook_mcp_config';
