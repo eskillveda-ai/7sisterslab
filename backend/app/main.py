@@ -9,6 +9,7 @@ from app.models import (
 )
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
+from app.services.email_service import email_service
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -156,3 +157,32 @@ def get_mcp_status():
         "calendar_diagnostics": mcp_service.verify_calendar_connection(),
         "available_tools": mcp_service.get_available_tools()
     }
+
+# 6. Clinic Email Dispatch & Query Endpoint
+@app.get("/api/clinic/emails")
+def get_clinic_sent_emails():
+    return {
+        "status": "success",
+        "clinic_email": settings.DEFAULT_CALENDAR_ACCOUNT,
+        "total_sent": len(email_service.get_sent_clinic_emails()),
+        "emails": email_service.get_sent_clinic_emails()
+    }
+
+@app.post("/api/clinic/send-email")
+async def send_email_to_clinic(request: Request):
+    payload = await request.json()
+    result = email_service.send_clinic_notification_email(
+        full_name=payload.get("full_name", ""),
+        slot_time=payload.get("slot_time", ""),
+        appointment_type=payload.get("appointment_type", "MR"),
+        company_name=payload.get("company_name", ""),
+        age=payload.get("age", ""),
+        gender=payload.get("gender", ""),
+        phone=payload.get("phone", ""),
+        email=payload.get("email", ""),
+        doctor_name=payload.get("doctor_name", "Dr. Dinesh Agarwal"),
+        calendar_link=payload.get("calendar_link", ""),
+        event_id=payload.get("event_id", "")
+    )
+    return {"status": "success", "dispatch_result": result}
+

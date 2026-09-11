@@ -16,6 +16,7 @@ class McpServerService:
             "get_available_slots",
             "check_monthly_duplicate",
             "create_booking",
+            "send_clinic_notification_email",
             "cancel_booking"
         ]
 

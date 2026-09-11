@@ -24,9 +24,15 @@ class MrBookingSessionState(BaseModel):
     sender_id: str
     channel: str = "messenger"
     step: str = "TRIGGERED"
+    appointment_type: str = "MR"
     language: str = "English"
     full_name: str = ""
     company_name: str = ""
+    age: Optional[str] = ""
+    gender: Optional[str] = ""
+    phone: Optional[str] = ""
+    email: Optional[str] = ""
+    doctor_name: Optional[str] = "Dr. Dinesh Agarwal"
     selected_slot: str = ""
     selected_date: str = ""
     calendar_event_id: Optional[str] = None
@@ -61,6 +67,12 @@ class ExistingBookingRecord(BaseModel):
     month_year: str
     slot_time: str
     calendar_link: str
+    age: Optional[str] = None
+    gender: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    doctor_name: Optional[str] = None
+    appointment_type: Optional[str] = None
 
 class MetaMessagingEvent(BaseModel):
     sender: Dict[str, str]

@@ -3,6 +3,7 @@ from typing import Dict, Any, Tuple, Optional
 from app.config import settings
 from app.models import MrBookingSessionState, McpToolLog
 from app.services.google_calendar import calendar_service
+from app.services.email_service import email_service
 
 # In-memory booking database store
 STORED_BOOKINGS = [
@@ -52,48 +53,46 @@ def process_agent_step(
     # 1. Trigger or Reset
     if session.step == "TRIGGERED" or input_upper in ["BOOK", "RESTART", "RESET"]:
         is_within_window, ist_time_str = check_ist_window(bypass_ist_window)
-
-        if not is_within_window:
-            session.step = "OUTSIDE_WINDOW"
-            tool_log = McpToolLog(
-                tool_name="verify_booking_window",
-                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-                args={"timezone": settings.TIMEZONE, "allowed_window": "10:00-12:00 IST"},
-                result={"is_within_window": False, "current_ist_time": ist_time_str}
-            )
-            msg = (
-                f"Appointments for Dr. Dinesh Agarwal Clinic are scheduled during our consultation booking window "
-                f"between 10:00 AM and 12:00 PM IST (Current time: {ist_time_str}). Please send BOOK during this window."
-            )
-            return session, msg, tool_log
-
         session.step = "CONFIRM_MR_ELIGIBILITY"
         tool_log = McpToolLog(
             tool_name="get_clinic_agent_config",
             timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-            args={"page_id": session.sender_id, "timezone": settings.TIMEZONE},
+            args={"page_id": session.sender_id, "timezone": settings.TIMEZONE, "mr_window_open": is_within_window},
             result={
                 "status": "active",
                 "clinic": "Dr. Dinesh Agarwal Clinic",
-                "calendar_account": settings.DEFAULT_CALENDAR_ACCOUNT
+                "calendar_account": settings.DEFAULT_CALENDAR_ACCOUNT,
+                "mr_window_open": is_within_window,
+                "current_ist_time": ist_time_str
             }
+        )
+
+        mr_notice = (
+            "\n\n> MR appointments are currently unavailable outside **10:00 AM - 12:00 PM IST**. Patient appointments remain available at any time."
+            if not is_within_window else ""
         )
         msg = (
             f"Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for "
-            f"**Dr. Dinesh Agarwal Clinic** (`{settings.DEFAULT_CALENDAR_ACCOUNT}`).\n\n"
+            f"**Dr. Dinesh Agarwal Clinic**.\n\n"
             "Please select your appointment category:\n\n"
-            "• **1. Medical Representative (MR) Consultation**\n"
+            "• **1. Medical Representative (MR) Consultation**"
+            f"{ ' *(currently unavailable)*' if not is_within_window else '' }\n"
             "• **2. Patient Consultation / General Visit**\n\n"
             "*Reply with 1 or 2 to continue.*"
+            f"{mr_notice}"
         )
         return session, msg, tool_log
 
     # 2. Confirm Appointment Category
     if session.step == "CONFIRM_MR_ELIGIBILITY":
-        category = "Medical Representative (MR)"
-        if "PATIENT" in input_upper or input_trimmed == "2" or "CONSULTATION" in input_upper:
-            category = "Patient Consultation"
+        app_type = session.appointment_type or "MR"
+        if "PATIENT" in input_upper or input_trimmed == "2" or "CONSULTATION" in input_upper or "DOCTOR" in input_upper or "GENERAL" in input_upper:
+            app_type = "Patient"
+        elif "MR" in input_upper or input_trimmed == "1" or "REPRESENTATIVE" in input_upper or "MEETING" in input_upper:
+            app_type = "MR"
 
+        category = "Patient Consultation" if app_type == "Patient" else "Medical Representative (MR)"
+        session.appointment_type = app_type
         session.step = "SELECT_LANGUAGE"
         tool_log = McpToolLog(
             tool_name="validate_appointment_eligibility",
@@ -111,18 +110,17 @@ def process_agent_step(
     # 3. Select Language
     if session.step == "SELECT_LANGUAGE":
         chosen_lang = "English"
-        if input_trimmed == "2" or "ASSAMESE" in input_upper:
+        if input_trimmed == "2" or "2." in input_trimmed or "ASSAMESE" in input_upper:
             chosen_lang = "Assamese"
-        elif input_trimmed == "3" or "HINDI" in input_upper:
+        elif input_trimmed == "3" or "3." in input_trimmed or "HINDI" in input_upper:
             chosen_lang = "Hindi"
-        elif input_trimmed == "4" or "MIZO" in input_upper:
-            chosen_lang = "Mizo"
-        elif input_trimmed == "5" or "MANIPURI" in input_upper:
-            chosen_lang = "Manipuri"
-        elif input_trimmed == "6" or "KHASI" in input_upper:
-            chosen_lang = "Khasi"
-        elif input_trimmed != "1" and len(input_trimmed) > 2:
-            chosen_lang = input_trimmed
+        elif input_trimmed == "4" or "4." in input_trimmed or "BENGALI" in input_upper:
+            chosen_lang = "Bengali"
+        elif input_trimmed == "1" or "1." in input_trimmed or "ENGLISH" in input_upper:
+            chosen_lang = "English"
+        elif len(input_trimmed) > 2:
+            import re
+            chosen_lang = re.sub(r'^\d+[\.\s]*', '', input_trimmed).strip().capitalize()
 
         session.language = chosen_lang
         session.step = "COLLECT_NAME"
@@ -132,29 +130,144 @@ def process_agent_step(
             args={"session_id": session.session_id, "field": "language", "value": chosen_lang},
             result={"status": "updated"}
         )
-        msg = f"Selected language: **{chosen_lang}**.\n\nPlease enter your **full name** (e.g., *Dr. Rajesh Dutta* or *NAME: Rajesh Dutta*)."
+        
+        if session.appointment_type == "Patient":
+            msg = f"Selected language: **{chosen_lang}**.\n\nPlease enter the **patient's full name** (e.g., *Ramesh Sharma*):"
+        else:
+            msg = f"Selected language: **{chosen_lang}**.\n\nPlease enter your **full name** (e.g., *Dr. Rajesh Dutta* or *Vikram Sharma*):"
         return session, msg, tool_log
 
     # 4. Collect Name
     if session.step == "COLLECT_NAME":
-        name_val = input_trimmed.replace("NAME:", "").strip()
+        import re
+        name_val = re.sub(r'^(MY NAME IS|NAME IS|NAME:)\s*', '', input_trimmed, flags=re.IGNORECASE).strip()
         if len(name_val) < 2:
             return session, "Please enter a valid full name to continue.", None
 
         session.full_name = name_val
-        session.step = "COLLECT_COMPANY"
         tool_log = McpToolLog(
             tool_name="update_booking_session",
             timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
             args={"session_id": session.session_id, "field": "full_name", "value": name_val},
             result={"status": "updated"}
         )
-        msg = f"Thank you, **{name_val}**.\n\nPlease enter your **company name** (e.g., *Sun Pharma*, *Cipla*, or *COMPANY: Sun Pharma*)."
+
+        if session.appointment_type == "Patient":
+            session.step = "COLLECT_AGE"
+            msg = f"Thank you, **{name_val}**.\n\nPlease enter the patient's **age in years** (e.g., *35*):"
+        else:
+            session.step = "COLLECT_COMPANY"
+            msg = f"Thank you, **{name_val}**.\n\nPlease enter your **company name** (e.g., *Sun Pharma*, *Cipla*, or *COMPANY: Sun Pharma*):"
         return session, msg, tool_log
 
-    # 5. Collect Company
+    # 4a. Collect Age (Patient Flow)
+    if session.step == "COLLECT_AGE":
+        import re
+        digits = re.findall(r'\d+', input_trimmed)
+        if not digits or int(digits[0]) <= 0 or int(digits[0]) > 120:
+            return session, "Please enter a valid patient age in years (e.g., *35*).", None
+
+        age_val = digits[0]
+        session.age = age_val
+        session.step = "COLLECT_GENDER"
+        tool_log = McpToolLog(
+            tool_name="update_booking_session",
+            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+            args={"session_id": session.session_id, "field": "age", "value": age_val},
+            result={"status": "updated"}
+        )
+        msg = (
+            f"Patient age recorded: **{age_val} years**.\n\n"
+            "Please select or enter the patient's **gender**:\n\n"
+            "1. Male\n2. Female\n3. Transgender\n4. Other"
+        )
+        return session, msg, tool_log
+
+    # 4b. Collect Gender (Patient Flow)
+    if session.step == "COLLECT_GENDER":
+        gender_val = "Other"
+        if input_trimmed == "1" or "MALE" in input_upper:
+            gender_val = "Male"
+        elif input_trimmed == "2" or "FEMALE" in input_upper:
+            gender_val = "Female"
+        elif input_trimmed == "3" or "TRANS" in input_upper:
+            gender_val = "Transgender"
+        elif input_trimmed == "4" or "OTHER" in input_upper:
+            gender_val = "Other"
+        elif len(input_trimmed) >= 3:
+            gender_val = input_trimmed.capitalize()
+
+        session.gender = gender_val
+        session.step = "COLLECT_PHONE"
+        tool_log = McpToolLog(
+            tool_name="update_booking_session",
+            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+            args={"session_id": session.session_id, "field": "gender", "value": gender_val},
+            result={"status": "updated"}
+        )
+        msg = f"Gender recorded: **{gender_val}**.\n\nPlease enter the patient's **contact number** (e.g., *9876543210*):"
+        return session, msg, tool_log
+
+    # 4c. Collect Contact Phone (Patient Flow)
+    if session.step == "COLLECT_PHONE":
+        import re
+        phone_digits = re.sub(r'\D', '', input_trimmed)
+        if len(phone_digits) < 7:
+            return session, "Please enter a valid 10-digit contact phone number (e.g., *9876543210*).", None
+
+        session.phone = phone_digits
+        session.step = "COLLECT_EMAIL"
+        tool_log = McpToolLog(
+            tool_name="update_booking_session",
+            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+            args={"session_id": session.session_id, "field": "phone", "value": phone_digits},
+            result={"status": "updated"}
+        )
+        msg = f"Contact number recorded: **{phone_digits}**.\n\nPlease enter the patient's **email ID** to send the Google Calendar invite (e.g., *patient@example.com*):"
+        return session, msg, tool_log
+
+    # 4d. Collect Email (Patient Flow)
+    if session.step == "COLLECT_EMAIL":
+        import re
+        email_match = re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', input_trimmed)
+        if not email_match:
+            return session, "Please enter a valid email ID (e.g., *patient@example.com*) to receive your calendar invite.", None
+
+        email_val = email_match.group(0)
+        session.email = email_val
+        session.company_name = ""
+        session.step = "SELECT_SLOT"
+
+        patient_slots = [
+            "1. 1:00 PM IST",
+            "2. 1:30 PM IST",
+            "3. 2:00 PM IST",
+            "4. 2:30 PM IST",
+            "5. 3:00 PM IST",
+            "6. 3:30 PM IST",
+            "7. 4:00 PM IST",
+            "8. 4:30 PM IST"
+        ]
+        slots_text = "\n".join(patient_slots)
+
+        tool_log = McpToolLog(
+            tool_name="get_available_slots",
+            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+            args={"calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT, "category": "Patient", "timezone": settings.TIMEZONE},
+            result={"slots": patient_slots}
+        )
+        msg = (
+            f"Email registered: **{email_val}**.\n\n"
+            f"Querying available patient consultation slots today (1:00 PM – 5:00 PM IST)...\n\n"
+            f"Please select an available 30-minute slot:\n\n{slots_text}\n\n"
+            "Reply with slot number (1-8) or slot time."
+        )
+        return session, msg, tool_log
+
+    # 5. Collect Company (MR Flow)
     if session.step == "COLLECT_COMPANY":
-        company_val = input_trimmed.replace("COMPANY:", "").strip()
+        import re
+        company_val = re.sub(r'^(COMPANY IS|COMPANY:)\s*', '', input_trimmed, flags=re.IGNORECASE).strip()
         if len(company_val) < 2:
             return session, "Please enter a valid company name.", None
 
@@ -177,81 +290,169 @@ def process_agent_step(
         )
         return session, msg, tool_log
 
-    # 6. Select Slot & Check Monthly Duplicate
+    # 6. Select Slot & Check Duplicate
     if session.step == "SELECT_SLOT":
         selected_slot = ""
-        candidate_slots = settings.CANDIDATE_SLOTS
 
-        if input_trimmed == "1" or "10:00" in input_upper:
-            selected_slot = candidate_slots[0]
-        elif input_trimmed == "2" or "10:30" in input_upper:
-            selected_slot = candidate_slots[1]
-        elif input_trimmed == "3" or "11:00" in input_upper:
-            selected_slot = candidate_slots[2]
-        elif input_trimmed == "4" or "11:30" in input_upper:
-            selected_slot = candidate_slots[3]
+        if session.appointment_type == "Patient":
+            patient_slots = [
+                "1:00 PM IST", "1:30 PM IST", "2:00 PM IST", "2:30 PM IST",
+                "3:00 PM IST", "3:30 PM IST", "4:00 PM IST", "4:30 PM IST"
+            ]
+            if input_trimmed == "1" or "1:00" in input_upper:
+                selected_slot = patient_slots[0]
+            elif input_trimmed == "2" or "1:30" in input_upper:
+                selected_slot = patient_slots[1]
+            elif input_trimmed == "3" or "2:00" in input_upper:
+                selected_slot = patient_slots[2]
+            elif input_trimmed == "4" or "2:30" in input_upper:
+                selected_slot = patient_slots[3]
+            elif input_trimmed == "5" or "3:00" in input_upper:
+                selected_slot = patient_slots[4]
+            elif input_trimmed == "6" or "3:30" in input_upper:
+                selected_slot = patient_slots[5]
+            elif input_trimmed == "7" or "4:00" in input_upper:
+                selected_slot = patient_slots[6]
+            elif input_trimmed == "8" or "4:30" in input_upper:
+                selected_slot = patient_slots[7]
+            else:
+                return session, "Invalid patient slot selection. Please choose a slot from 1 to 8 (between 1:00 PM and 5:00 PM IST).", None
+
+            session.selected_slot = selected_slot
+
+            # Check patient duplicate (by email, phone, or name)
+            is_duplicate = any(
+                b.get("appointment_type") == "Patient" and (
+                    (b.get("email") and b.get("email").strip().lower() == (session.email or "").strip().lower()) or
+                    (b.get("phone") and b.get("phone").strip() == (session.phone or "").strip())
+                ) for b in STORED_BOOKINGS
+            )
+
+            if is_duplicate:
+                session.step = "DUPLICATE_REJECTED"
+                tool_log = McpToolLog(
+                    tool_name="check_patient_duplicate",
+                    timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+                    args={"email": session.email, "phone": session.phone},
+                    result={"is_duplicate_found": True}
+                )
+                msg = f"Notice: An appointment already exists for patient **{session.full_name}** with email `{session.email}` or phone `{session.phone}`. A duplicate patient booking cannot be created."
+                return session, msg, tool_log
+
+            session.step = "REVIEW_CONFIRMATION"
+            tool_log = McpToolLog(
+                tool_name="check_patient_duplicate",
+                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+                args={"email": session.email, "phone": session.phone},
+                result={"is_duplicate_found": False}
+            )
+            msg = (
+                f"Please review and confirm your patient appointment details:\n\n"
+                f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
+                f"• **Category:** Patient Consultation\n"
+                f"• **Language:** {session.language}\n"
+                f"• **Patient Name:** {session.full_name}\n"
+                f"• **Age:** {session.age} years\n"
+                f"• **Gender:** {session.gender}\n"
+                f"• **Contact Number:** {session.phone}\n"
+                f"• **Email ID:** {session.email}\n"
+                f"• **Time Slot:** {selected_slot}\n"
+                f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+                "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
+            )
+            return session, msg, tool_log
+
         else:
-            return session, "Invalid slot selection. Please choose a slot from 1 to 4 (e.g., reply **1** for 10:00 AM IST).", None
+            candidate_slots = settings.CANDIDATE_SLOTS
+            if input_trimmed == "1" or "10:00" in input_upper:
+                selected_slot = candidate_slots[0]
+            elif input_trimmed == "2" or "10:30" in input_upper:
+                selected_slot = candidate_slots[1]
+            elif input_trimmed == "3" or "11:00" in input_upper:
+                selected_slot = candidate_slots[2]
+            elif input_trimmed == "4" or "11:30" in input_upper:
+                selected_slot = candidate_slots[3]
+            else:
+                return session, "Invalid slot selection. Please choose a slot from 1 to 4 (e.g., reply **1** for 10:00 AM IST).", None
 
-        session.selected_slot = selected_slot
+            session.selected_slot = selected_slot
 
-        # Execute Duplicate Check
-        is_duplicate = calendar_service.check_monthly_duplicate(
-            full_name=session.full_name,
-            sender_id=session.sender_id,
-            existing_bookings=STORED_BOOKINGS
-        )
+            is_duplicate = calendar_service.check_monthly_duplicate(
+                full_name=session.full_name,
+                sender_id=session.sender_id,
+                existing_bookings=STORED_BOOKINGS
+            )
 
-        if is_duplicate:
-            session.step = "DUPLICATE_REJECTED"
+            if is_duplicate:
+                session.step = "DUPLICATE_REJECTED"
+                tool_log = McpToolLog(
+                    tool_name="check_monthly_duplicate",
+                    timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+                    args={"full_name": session.full_name, "sender_id": session.sender_id},
+                    result={"is_duplicate_found": True}
+                )
+                msg = (
+                    f"Notice: An appointment already exists for **{session.full_name}** during the current month "
+                    f"on Dr. Dinesh Agarwal Clinic calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`). A duplicate booking cannot be confirmed at this time per policy."
+                )
+                return session, msg, tool_log
+
+            session.step = "REVIEW_CONFIRMATION"
             tool_log = McpToolLog(
                 tool_name="check_monthly_duplicate",
                 timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
                 args={"full_name": session.full_name, "sender_id": session.sender_id},
-                result={"is_duplicate_found": True}
+                result={"is_duplicate_found": False}
             )
             msg = (
-                f"Notice: An appointment already exists for **{session.full_name}** during the current month "
-                f"on Dr. Dinesh Agarwal Clinic calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`). A duplicate booking cannot be confirmed at this time per policy."
+                f"Please review and confirm your booking details:\n\n"
+                f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
+                f"• **Language:** {session.language}\n"
+                f"• **Attendee Name:** {session.full_name}\n"
+                f"• **Company / Affiliation:** {session.company_name}\n"
+                f"• **Time Slot:** {selected_slot}\n"
+                f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+                "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
             )
             return session, msg, tool_log
-
-        session.step = "REVIEW_CONFIRMATION"
-        tool_log = McpToolLog(
-            tool_name="check_monthly_duplicate",
-            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-            args={"full_name": session.full_name, "sender_id": session.sender_id},
-            result={"is_duplicate_found": False}
-        )
-        msg = (
-            f"Please review and confirm your booking details:\n\n"
-            f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
-            f"• **Language:** {session.language}\n"
-            f"• **Attendee Name:** {session.full_name}\n"
-            f"• **Company / Affiliation:** {session.company_name}\n"
-            f"• **Time Slot:** {selected_slot}\n"
-            f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
-            "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
-        )
-        return session, msg, tool_log
 
     # 7. Review & Confirmation
     if session.step == "REVIEW_CONFIRMATION":
         if "EDIT" in input_upper:
             session.step = "COLLECT_NAME"
-            return session, "Let's edit your details. Please enter your **full name** to start over.", None
+            return session, "Let's edit your details. Please enter the **full name** to start over.", None
 
         if "CONFIRM" in input_upper or input_trimmed in ["YES", "1", "OK"]:
             event_id, calendar_link = calendar_service.create_calendar_event(
                 full_name=session.full_name,
                 company_name=session.company_name,
                 slot_time=session.selected_slot,
-                language=session.language
+                language=session.language,
+                patient_email=session.email,
+                patient_phone=session.phone,
+                age=session.age,
+                gender=session.gender,
+                appointment_type=session.appointment_type
             )
 
             session.calendar_event_id = event_id
             session.calendar_invite_link = calendar_link
             session.step = "CONFIRMED"
+
+            # Send confirmation email notification to Dr. Dinesh Agarwal Clinic
+            clinic_email_result = email_service.send_clinic_notification_email(
+                full_name=session.full_name,
+                slot_time=session.selected_slot,
+                appointment_type=session.appointment_type,
+                company_name=session.company_name,
+                age=session.age,
+                gender=session.gender,
+                phone=session.phone,
+                email=session.email,
+                doctor_name=session.doctor_name,
+                calendar_link=calendar_link,
+                event_id=event_id
+            )
 
             # Store in database
             STORED_BOOKINGS.append({
@@ -259,33 +460,44 @@ def process_agent_step(
                 "sender_id": session.sender_id,
                 "full_name": session.full_name,
                 "company_name": session.company_name,
+                "age": session.age,
+                "gender": session.gender,
+                "phone": session.phone,
+                "email": session.email,
+                "doctor_name": session.doctor_name,
+                "appointment_type": session.appointment_type,
                 "month_year": datetime.datetime.now().strftime("%Y-%m"),
                 "slot_time": session.selected_slot,
-                "calendar_link": calendar_link
+                "calendar_link": calendar_link,
+                "clinic_email_recipient": settings.DEFAULT_CALENDAR_ACCOUNT,
+                "clinic_email_status": clinic_email_result.get("status")
             })
 
             tool_log = McpToolLog(
-                tool_name="create_booking",
+                tool_name="create_booking_and_notify_clinic",
                 timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
                 args={
                     "calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT,
                     "full_name": session.full_name,
                     "company_name": session.company_name,
-                    "slot": session.selected_slot
+                    "appointment_type": session.appointment_type,
+                    "patient_email": session.email,
+                    "slot": session.selected_slot,
+                    "clinic_email_recipient": settings.DEFAULT_CALENDAR_ACCOUNT
                 },
-                result={"success": True, "event_id": event_id, "calendar_link": calendar_link}
+                result={
+                    "success": True,
+                    "event_id": event_id,
+                    "calendar_link": calendar_link,
+                    "clinic_email_sent": True
+                }
             )
 
             msg = (
-                f"🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n"
-                f"• **Attendee:** {session.full_name}\n"
-                f"• **Affiliation:** {session.company_name}\n"
-                f"• **Language:** {session.language}\n"
-                f"• **Time Slot:** {session.selected_slot}\n"
-                f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+                "Your appointment is confirmed! 🎉\n\n"
                 f"📅 **Google Calendar Invite:**\n"
-                f"[Click here to add to Google Calendar]({calendar_link})\n\n"
-                f"An official invitation has been scheduled on `{settings.DEFAULT_CALENDAR_ACCOUNT}`. Thank you!"
+                f"[Add to Google Calendar]({calendar_link})\n\n"
+                "An email confirmation has also been sent to the clinic."
             )
             return session, msg, tool_log
 

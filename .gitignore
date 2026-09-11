@@ -27,3 +27,8 @@ dist-ssr
 .env
 .vercel
 test_gemini.js
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class

@@ -8,12 +8,14 @@ import { translate } from '../utils/translations';
 interface HomeViewProps {
   setActiveTab: (tab: TabType) => void;
   onSelectAgent: (agent: Agent) => void;
+  onOpenLandingPage?: () => void;
   selectedLanguage: string;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   setActiveTab,
   onSelectAgent,
+  onOpenLandingPage,
   selectedLanguage
 }) => {
   const isAssamese = selectedLanguage === 'as';
@@ -194,6 +196,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                   <button
                     onClick={() => {
+                      if (agent.id === 'mr-booking-agent') {
+                        window.history.pushState({}, '', '/anam-cara');
+                        if (onOpenLandingPage) {
+                          onOpenLandingPage();
+                        } else {
+                          window.location.href = '/anam-cara';
+                        }
+                        return;
+                      }
+
                       onSelectAgent(agent);
                       setActiveTab('playground');
                     }}

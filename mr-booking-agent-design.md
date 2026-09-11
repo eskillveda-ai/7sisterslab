@@ -3,7 +3,7 @@
 **Author:** Manus AI  
 **Status:** Architecture and requirements specification  
 **Target channels:** Facebook Messenger and Instagram Direct  
-**Calendar account:** `drdineshagarwalclinic@gmail.com` (Dr. Dinesh Agarwal Clinic)
+**Calendar account:** `sujeetpandey502@gmail.com` (Dr. Dinesh Agarwal Clinic)
 
 ## 1. Executive summary
 
@@ -51,13 +51,15 @@ Send the result and calendar link
 
 | Rule | Requirement |
 |---|---|
-| Appointment type | MR only; patient appointments must be rejected or redirected. |
+| Appointment type | Dual-category support: Medical Representative (MR) & Patient Consultation. |
+| Patient fields | Collect Patient Name, Age, Gender, Phone, Email, and Slot (1:00 PM - 5:00 PM IST). |
 | Timezone | `Asia/Kolkata`, commonly referred to as IST. |
-| Booking window | 10:00 AM through 12:00 PM IST. |
+| Booking window | MR: 10:00 AM - 12:00 PM IST. Patient: Available anytime. |
 | Start keyword | `BOOK`, compared case-insensitively after trimming whitespace. |
 | Calendar account | `sujeetpandey502@gmail.com`. |
-| Duplicate rule | Do not confirm a second MR appointment during the current calendar month. |
-| Channels | Facebook Messenger and Instagram Direct. |
+| Conversation delivery | Non-streaming instant response delivery (no character typing delays). |
+| Duplicate rule | Prevent duplicate MR bookings during current month; prevent duplicate patient bookings by email/phone. |
+| Channels | Facebook Messenger, Instagram Direct, and Web Simulator. |
 | Confirmation | Send confirmation only after Google Calendar event creation succeeds. |
 | Calendar link | Return the actual link or event reference returned by Google Calendar; never fabricate a link. |
 

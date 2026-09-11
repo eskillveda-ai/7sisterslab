@@ -7,25 +7,15 @@ import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
 import { 
   processMrBookingStep, 
-  DEFAULT_CALENDAR_ACCOUNT, 
+  DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
-  createIcsCalendarDataUri, 
-  createClinicMailtoLink,
-  checkIstWindow 
+  checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
 const FacebookIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-  </svg>
-);
-
-const InstagramIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className} aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="5"></rect>
-    <circle cx="12" cy="12" r="4"></circle>
-    <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"></circle>
   </svg>
 );
 
@@ -75,7 +65,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   };
 
   // IST Time window check override for active session
-  const [bypassIstCheck] = useState<boolean>((import.meta.env.VITE_STRICT_BOOKING_WINDOW ?? 'true') !== 'true');
+  const [bypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
 
   useEffect(() => {
@@ -121,7 +111,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
         selectedDate: new Date().toISOString().substring(0, 10),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
-      }, 'BOOK', false);
+      }, 'BOOK', true);
 
       return [{
         id: 'msg-init-mr',
@@ -369,20 +359,14 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
             <div className="pt-3 border-t border-[#E1E9EC] space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[#526B74]">Channel:</span>
-                <span className="font-semibold text-[#1877F2] flex items-center gap-1.5">
-                  <a href="https://www.facebook.com/profile.php?id=61594163615568" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#1877F2] hover:text-[#0d5ecb]" aria-label="Facebook page">
-                    <FacebookIcon size={13} className="text-[#1877F2]" />
-                  </a>
-                  <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#C13584] hover:text-[#a52d74]" aria-label="Instagram page">
-                    <InstagramIcon size={13} className="text-[#C13584]" />
-                  </a>
-                  <span className="text-[#526B74]">FB / IG</span>
+                <span className="font-semibold text-[#1877F2] flex items-center gap-1">
+                  <FacebookIcon size={13} /> Messenger / Instagram
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#526B74]">Calendar Account:</span>
                 <span className="font-mono text-[11px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
-                  {DEFAULT_CALENDAR_ACCOUNT}
+                  {DISPLAY_CALENDAR_ACCOUNT}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -413,7 +397,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
                     <span className="text-teal-900 font-semibold">Calendar Account:</span>
-                    <span className="font-mono text-[11px] text-teal-800 font-bold">{DEFAULT_CALENDAR_ACCOUNT}</span>
+                    <span className="font-mono text-[11px] text-teal-800 font-bold">{DISPLAY_CALENDAR_ACCOUNT}</span>
                   </div>
                 </div>
 
@@ -429,7 +413,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk ({DEFAULT_CALENDAR_ACCOUNT}).
+                    Connected live to Dr. Dinesh Agarwal Clinic scheduling desk ({DISPLAY_CALENDAR_ACCOUNT}).
                   </p>
                 </div>
 
@@ -518,7 +502,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
               <span>Meta & Calendar Integration Policy</span>
             </div>
             <p className="text-[11px] leading-relaxed text-amber-800">
-              This agent uses Model Context Protocol (MCP) server endpoints to connect Facebook Page Messenger webhooks directly to Google Calendar account <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">{DEFAULT_CALENDAR_ACCOUNT}</code>.
+              This agent uses Model Context Protocol (MCP) server endpoints to connect Facebook Page Messenger webhooks directly to a private Google Calendar target.
             </p>
           </div>
 
@@ -538,7 +522,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   {isMrBookingAgent ? 'Dr. Dinesh Agarwal Clinic (Anam Cara Live)' : 'Live AI Session'}
                 </span>
                 <span className="text-[11px] text-[#526B74]">
-                  · {isMrBookingAgent ? `Target: ${DEFAULT_CALENDAR_ACCOUNT}` : `${langInfo.name} (${langInfo.nativeName})`}
+                  · {isMrBookingAgent ? `Target: ${DISPLAY_CALENDAR_ACCOUNT}` : `${langInfo.name} (${langInfo.nativeName})`}
                 </span>
               </div>
 
@@ -592,8 +576,8 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                           <div className="flex flex-wrap gap-2">
                             <button
                               onClick={() => handleSendMessage('1. MR Appointment')}
-                              disabled={!checkIstWindow(false).isWithinWindow}
-                              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${checkIstWindow(false).isWithinWindow ? 'bg-[#063B45] text-white hover:bg-[#087E8B]' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
+                              disabled={!checkIstWindow(bypassIstCheck).isWithinWindow}
+                              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${checkIstWindow(bypassIstCheck).isWithinWindow ? 'bg-[#063B45] text-white hover:bg-[#087E8B]' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                             >
                               1. MR Appointment
                             </button>
@@ -620,9 +604,27 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                           </div>
                         )}
 
+                        {bookingSession.step === 'COLLECT_GENDER' && (
+                          <div className="flex flex-wrap gap-2">
+                            {['1. Male', '2. Female', '3. Transgender', '4. Other'].map((gOpt, i) => (
+                              <button
+                                key={i}
+                                onClick={() => handleSendMessage(gOpt)}
+                                className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm flex items-center gap-1.5"
+                              >
+                                <CheckCircle2 size={13} />
+                                {gOpt}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {bookingSession.step === 'SELECT_SLOT' && (
                           <div className="flex flex-wrap gap-2">
-                            {['1. 10:00 AM IST', '2. 10:30 AM IST', '3. 11:00 AM IST', '4. 11:30 AM IST'].map((slot, i) => (
+                            {(bookingSession.appointmentType === 'Patient'
+                              ? ['1. 1:00 PM IST', '2. 1:30 PM IST', '3. 2:00 PM IST', '4. 2:30 PM IST', '5. 3:00 PM IST', '6. 3:30 PM IST', '7. 4:00 PM IST', '8. 4:30 PM IST']
+                              : ['1. 10:00 AM IST', '2. 10:30 AM IST', '3. 11:00 AM IST', '4. 11:30 AM IST']
+                            ).map((slot, i) => (
                               <button
                                 key={i}
                                 onClick={() => handleSendMessage(`${i + 1}`)}
@@ -655,39 +657,16 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
 
                         {(bookingSession.step === 'CONFIRMED' || bookingSession.calendarInviteLink) && (
                           <div className="flex flex-wrap gap-2 pt-1">
-                            <a
-                              href={bookingSession.calendarInviteLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-                            >
-                              📅 Open in Google Calendar
-                            </a>
-                            <a
-                              href={createIcsCalendarDataUri({
-                                fullName: bookingSession.fullName || 'Attendee',
-                                companyName: bookingSession.companyName || 'Clinic Visit',
-                                slotTime: bookingSession.selectedSlot || '10:00 AM IST',
-                                language: bookingSession.language || 'English',
-                                eventId: bookingSession.calendarEventId || 'ac-event'
-                              })}
-                              download="dr-dinesh-agarwal-appointment.ics"
-                              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-                            >
-                              📥 Download .ICS File
-                            </a>
-                            <a
-                              href={createClinicMailtoLink({
-                                fullName: bookingSession.fullName || 'Attendee',
-                                companyName: bookingSession.companyName || 'Clinic Visit',
-                                slotTime: bookingSession.selectedSlot || '10:00 AM IST',
-                                language: bookingSession.language || 'English',
-                                eventId: bookingSession.calendarEventId || 'ac-event'
-                              })}
-                              className="px-3.5 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-                            >
-                              ✉️ Email Clinic ({DEFAULT_CALENDAR_ACCOUNT})
-                            </a>
+                            {bookingSession.calendarInviteLink && (
+                              <a
+                                href={bookingSession.calendarInviteLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-all"
+                              >
+                                📅 Open in Google Calendar
+                              </a>
+                            )}
                           </div>
                         )}
                       </div>
