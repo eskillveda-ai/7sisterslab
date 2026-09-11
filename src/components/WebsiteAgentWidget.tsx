@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { TabType, Agent } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
 import { Sparkles, X, Send, Bot, CornerDownLeft } from 'lucide-react';
@@ -32,9 +32,14 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const activeAgent = FEATURED_AGENTS[0];
   const langInfo = LANGUAGES[selectedLanguage] || LANGUAGES.as;
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isTyping]);
 
   const handleSend = async (textToSend?: string) => {
     const text = textToSend || input;
@@ -139,6 +144,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
                 </div>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           {/* Input Footer */}

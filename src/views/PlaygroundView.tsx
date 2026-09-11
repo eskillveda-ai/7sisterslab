@@ -7,11 +7,11 @@ import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
 import { 
   processMrBookingStep, 
-  DEFAULT_CALENDAR_ACCOUNT,
   DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
   createIcsCalendarDataUri, 
-  createClinicMailtoLink 
+  createClinicMailtoLink,
+  checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
@@ -606,9 +606,24 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                           </div>
                         )}
 
+                        {bookingSession.step === 'COLLECT_COMPANY' && bookingSession.appointmentType === 'Patient' && (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              onClick={() => handleSendMessage('1. Dr. Dinesh Agarwal')}
+                              className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm flex items-center gap-1.5"
+                            >
+                              <CheckCircle2 size={13} />
+                              1. Dr. Dinesh Agarwal
+                            </button>
+                          </div>
+                        )}
+
                         {bookingSession.step === 'SELECT_SLOT' && (
                           <div className="flex flex-wrap gap-2">
-                            {['1. 10:00 AM IST', '2. 10:30 AM IST', '3. 11:00 AM IST', '4. 11:30 AM IST'].map((slot, i) => (
+                            {(bookingSession.appointmentType === 'Patient'
+                              ? ['1. 1:00 PM IST', '2. 1:30 PM IST', '3. 2:00 PM IST', '4. 2:30 PM IST', '5. 3:00 PM IST', '6. 3:30 PM IST', '7. 4:00 PM IST', '8. 4:30 PM IST']
+                              : ['1. 10:00 AM IST', '2. 10:30 AM IST', '3. 11:00 AM IST', '4. 11:30 AM IST']
+                            ).map((slot, i) => (
                               <button
                                 key={i}
                                 onClick={() => handleSendMessage(`${i + 1}`)}

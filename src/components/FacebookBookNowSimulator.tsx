@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
 import type { Agent, TabType } from '../types';
-import { getFacebookMcpConfig, DEFAULT_CALENDAR_ACCOUNT, DISPLAY_CALENDAR_ACCOUNT } from '../services/mrBookingService';
+import { getFacebookMcpConfig, DISPLAY_CALENDAR_ACCOUNT } from '../services/mrBookingService';
 import { FacebookConnectModal } from './FacebookConnectModal';
 import { FEATURED_AGENTS } from '../data/mockData';
 

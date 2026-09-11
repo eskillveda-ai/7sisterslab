@@ -124,11 +124,17 @@ export interface MrBookingSession {
   senderId: string;
   channel: 'messenger' | 'instagram';
   step: MrBookingStep;
+  appointmentType?: 'MR' | 'Patient';
   language: string;
   fullName: string;
   companyName: string;
   selectedSlot: string; // ISO string or time label e.g., '10:00 AM IST'
   selectedDate: string; // YYYY-MM-DD
+  age?: string;
+  gender?: string;
+  email?: string;
+  phone?: string;
+  doctorName?: string;
   calendarEventId?: string;
   calendarInviteLink?: string;
   createdAt: string;

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, CheckCircle2, ShieldCheck, Key, Globe, Calendar, RefreshCw, Cpu, AlertCircle, ArrowRight } from 'lucide-react';
 import type { FacebookMcpConfig } from '../types';
-import { getFacebookMcpConfig, saveFacebookMcpConfig, DEFAULT_CALENDAR_ACCOUNT, DISPLAY_CALENDAR_ACCOUNT } from '../services/mrBookingService';
+import { getFacebookMcpConfig, saveFacebookMcpConfig, DEFAULT_CALENDAR_ACCOUNT } from '../services/mrBookingService';
 import { configureMcpInPythonBackend } from '../services/pythonBackendClient';
 
 const FacebookIcon = ({ size = 20, className = "" }: { size?: number; className?: string }) => (
