@@ -223,6 +223,32 @@ export const FEATURED_AGENTS: Agent[] = [
     lastUpdated: '2026-08-28'
   },
   {
+    id: 'mr-booking-agent',
+    name: 'Anam Cara',
+    tagline: 'Official appointment booking agent & Google Calendar connector for Dr. Dinesh Agarwal Clinic.',
+    description: 'Intelligent appointment scheduling assistant for Dr. Dinesh Agarwal Clinic (sujeetpandey502@gmail.com). Validates the 10:00 AM – 12:00 PM IST booking window, checks appointment eligibility, prevents duplicate bookings, and schedules appointments directly onto Google Calendar.',
+    category: 'Healthcare',
+    state: 'Assam',
+    languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
+    creator: 'Dr. Dinesh Agarwal Clinic & 7SistersLab',
+    isVerified: true,
+    isOpenSource: true,
+    rating: 4.98,
+    usageCount: 52400,
+    iconName: 'Calendar',
+    samplePrompts: [
+      'Book an appointment with Dr. Dinesh Agarwal Clinic',
+      'Check available slots for today (10:00 AM - 12:00 PM IST)',
+      'Schedule consultation with Dr. Dinesh Agarwal',
+      'What are the clinic visiting hours and guidelines?'
+    ],
+    systemPrompt: 'You are Anam Cara, the official Appointment Booking Agent for Dr. Dinesh Agarwal Clinic (sujeetpandey502@gmail.com). You validate the IST booking window (10:00 AM - 12:00 PM IST), confirm appointment details, collect preferred language, full name, company/organization name, verify monthly duplicate bookings on sujeetpandey502@gmail.com, and schedule confirmed appointments directly into Google Calendar with calendar invite links.',
+    citationsEnabled: true,
+    dataPolicy: 'Strict Google Calendar & Clinic OAuth security policy. No sensitive logs stored.',
+    modelFamily: '7S-MCP-BookingEngine-v3.6',
+    lastUpdated: '2026-09-11'
+  },
+  {
     id: 'mizo-guide',
     name: 'Mizo Cultural & Travel Guide',
     tagline: 'Explore Mizoram’s culture, traditions, geography, and local phrases.',

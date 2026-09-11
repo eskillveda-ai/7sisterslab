@@ -15,7 +15,7 @@ export const TRANSLATIONS: TranslationDict = {
 
   // Navigation Items
   'nav.home': { en: 'Home', as: 'গৃহ' },
-  'nav.explore': { en: 'Explore Agents', as: 'এজেন্ট অন্বেষণ' },
+  'nav.explore': { en: 'Explore AI Agents', as: 'AI এজেন্ট অন্বেষণ' },
   'nav.builder': { en: 'Build (Studio)', as: 'নিৰ্মাণ ষ্টুডিঅ\'' },
   'nav.languages': { en: 'Languages Lab', as: 'ভাষা লেব' },
   'nav.research': { en: 'Research', as: 'গৱেষণা' },
@@ -30,7 +30,7 @@ export const TRANSLATIONS: TranslationDict = {
     en: '7SistersLab builds AI agents in Northeast Indian languages, promotes research, and empowers communities through inclusive, responsible AI.',
     as: '৭চিষ্টাৰ্চলেবে উত্তৰ-পূব ভাৰতৰ ভাষাসমূহত AI এজেন্ট নিৰ্মাণ কৰে, গৱেষণাক প্ৰসাৰিত কৰে আৰু অন্তৰ্ভুক্তিমূলক দায়িত্বশীল AI ৰ জৰিয়তে সমাজক শক্তিশালী কৰে।'
   },
-  'hero.btn.explore': { en: 'Explore Agents', as: 'এজেন্টসমূহ অন্বেষণ কৰক' },
+  'hero.btn.explore': { en: 'Explore AI Agents', as: 'AI এজেন্টসমূহ অন্বেষণ কৰক' },
   'hero.btn.build': { en: 'Build an Agent', as: 'এজেন্ট নিৰ্মাণ কৰক' },
   'hero.btn.video': { en: 'Watch R&D Video', as: 'R&D ভিডিঅ\' চাওক' },
 

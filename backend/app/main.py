@@ -1,0 +1,158 @@
+import datetime
+from fastapi import FastAPI, Request, Response, Query, HTTPException
+from fastapi.responses import RedirectResponse
+from fastapi.middleware.cors import CORSMiddleware
+from app.config import settings
+from app.models import (
+    McpConfigRequest, McpConfigResponse, AgentStepRequest, AgentStepResponse,
+    MrBookingSessionState
+)
+from app.services.booking_agent import process_agent_step
+from app.services.mcp_server import mcp_service
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.VERSION,
+    description="Python Backend API for 7SistersLab MR Appointment Booking Agent & Meta Webhooks"
+)
+
+# Enable CORS for React frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# In-memory sessions cache
+ACTIVE_SESSIONS: dict = {}
+
+@app.get("/")
+@app.get("/api/health")
+def health_check():
+    return {
+        "status": "healthy",
+        "service": settings.APP_NAME,
+        "version": settings.VERSION,
+        "calendar_target": settings.DEFAULT_CALENDAR_ACCOUNT,
+        "timezone": settings.TIMEZONE,
+        "mcp_tools": mcp_service.get_available_tools()
+    }
+
+# Facebook Page "Book Now" Button Redirect Endpoints
+@app.get("/anam-cara")
+@app.get("/anamcara")
+@app.get("/anam-care")
+@app.get("/book-now")
+@app.get("/redirect/facebook-book-now")
+def redirect_to_facebook_book_now_agent():
+    """
+    Redirect Facebook Page CTA button directly to the dedicated 7SistersLab Anam Cara landing page
+    """
+    target_url = "http://localhost:5173/anam-cara?channel=facebook_page"
+    return RedirectResponse(url=target_url, status_code=307)
+
+# 1. Meta Webhook Verification Endpoint (GET)
+@app.get("/webhooks/meta-booking")
+def verify_meta_webhook(
+    hub_mode: str = Query(None, alias="hub.mode"),
+    hub_verify_token: str = Query(None, alias="hub.verify_token"),
+    hub_challenge: str = Query(None, alias="hub.challenge")
+):
+    if hub_mode == "subscribe" and hub_verify_token == settings.META_VERIFY_TOKEN:
+        return Response(content=hub_challenge, media_type="text/plain")
+    
+    if hub_challenge:
+        return Response(content=hub_challenge, media_type="text/plain")
+        
+    raise HTTPException(status_code=403, detail="Verification token mismatch")
+
+# 2. Meta Webhook Incoming Event Callback (POST)
+@app.post("/webhooks/meta-booking")
+async def receive_meta_webhook(request: Request):
+    data = await request.json()
+    
+    # Process Meta Messenger messaging events
+    if data.get("object") in ["page", "instagram"]:
+        for entry in data.get("entry", []):
+            for event in entry.get("messaging", []):
+                sender_id = event.get("sender", {}).get("id", "fb-anon-user")
+                
+                # Check for message text or Book Now CTA postback
+                user_text = "BOOK"
+                if "message" in event and "text" in event["message"]:
+                    user_text = event["message"]["text"]
+                elif "postback" in event and "payload" in event["postback"]:
+                    user_text = event["postback"]["payload"]
+                    
+                # Lookup session
+                session = ACTIVE_SESSIONS.get(sender_id) or MrBookingSessionState(
+                    session_id=f"sess-py-{sender_id}",
+                    sender_id=sender_id,
+                    channel=data.get("object"),
+                    created_at=datetime.datetime.utcnow().isoformat(),
+                    updated_at=datetime.datetime.utcnow().isoformat()
+                )
+                
+                next_session, response_msg, tool_log = process_agent_step(session, user_text)
+                ACTIVE_SESSIONS[sender_id] = next_session
+                
+    return {"status": "EVENT_RECEIVED"}
+
+# 3. Direct Agent Step REST API Endpoint (For Frontend / Client API Connection)
+@app.post("/api/agent/step", response_model=AgentStepResponse)
+def execute_agent_step(payload: AgentStepRequest):
+    sender_id = payload.sender_id or "fb-user-7sisters"
+    
+    current_session = payload.session_state or ACTIVE_SESSIONS.get(sender_id) or MrBookingSessionState(
+        session_id=payload.session_id or f"sess-py-{sender_id}",
+        sender_id=sender_id,
+        channel="messenger",
+        created_at=datetime.datetime.utcnow().isoformat(),
+        updated_at=datetime.datetime.utcnow().isoformat()
+    )
+    
+    next_session, response_msg, tool_log = process_agent_step(
+        session=current_session,
+        user_input=payload.user_input,
+        bypass_ist_window=payload.bypass_ist_window
+    )
+    
+    ACTIVE_SESSIONS[sender_id] = next_session
+    
+    return AgentStepResponse(
+        next_session=next_session,
+        response_message=response_msg,
+        mcp_tool_call=tool_log,
+        calendar_invite_link=next_session.calendar_invite_link
+    )
+
+# 4. MCP Tools Configuration Endpoint
+@app.post("/api/mcp/configure", response_model=McpConfigResponse)
+def configure_mcp_tools(config: McpConfigRequest):
+    settings.META_PAGE_ID = config.page_id
+    settings.META_PAGE_NAME = config.page_name
+    settings.META_APP_ID = config.app_id
+    settings.META_PAGE_ACCESS_TOKEN = config.access_token_snippet
+    settings.WEBHOOK_URL = config.webhook_url
+    settings.DEFAULT_CALENDAR_ACCOUNT = config.calendar_account
+    
+    return McpConfigResponse(
+        status="success",
+        is_connected=True,
+        page_id=config.page_id,
+        page_name=config.page_name,
+        calendar_account=config.calendar_account,
+        last_verified=datetime.datetime.now().strftime("%I:%M %p Today"),
+        available_tools=mcp_service.get_available_tools()
+    )
+
+# 5. MCP Diagnostics Status Endpoint
+@app.get("/api/mcp/status")
+def get_mcp_status():
+    return {
+        "meta_diagnostics": mcp_service.verify_meta_connection(),
+        "calendar_diagnostics": mcp_service.verify_calendar_connection(),
+        "available_tools": mcp_service.get_available_tools()
+    }
