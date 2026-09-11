@@ -2,19 +2,19 @@
 @import "tailwindcss";
 
 :root {
-  --color-primary: #063B45;
-  --color-primary-light: #0d5462;
-  --color-primary-dark: #03252c;
-  --color-secondary: #087E8B;
-  --color-growth: #2E7D4F;
-  --color-growth-light: #e8f5e9;
-  --color-energy: #F28C28;
-  --color-energy-hover: #e07b18;
-  --color-surface: #F8FBFA;
+  --color-primary: #0f5c63;
+  --color-primary-light: #1a7a82;
+  --color-primary-dark: #0a3a41;
+  --color-secondary: #2a8d99;
+  --color-growth: #2e8b62;
+  --color-growth-light: #eaf9ef;
+  --color-energy: #f29a3d;
+  --color-energy-hover: #e58b2d;
+  --color-surface: #f5faf9;
   --color-surface-card: #FFFFFF;
-  --color-border: #E1E9EC;
-  --color-text-main: #0B252C;
-  --color-text-muted: #526B74;
+  --color-border: #dfeae9;
+  --color-text-main: #16363d;
+  --color-text-muted: #5f7178;
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
@@ -31,7 +31,7 @@
 }
 
 html, body {
-  background-color: var(--color-surface);
+  background: linear-gradient(180deg, #f4fbfa 0%, #eef7f7 100%);
   color: var(--color-text-main);
   font-family: var(--font-body);
   line-height: 1.6;

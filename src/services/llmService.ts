@@ -79,6 +79,14 @@ export const AVAILABLE_MODELS: LLMModelSpec[] = [
 
 export const DEFAULT_MODEL: LLMModelSpec = AVAILABLE_MODELS[0]; // Gemini 1.5 Flash
 
+const isUsableApiKey = (value?: string, placeholderName?: string): boolean => {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length < 10) return false;
+  if (placeholderName && trimmed.includes(placeholderName)) return false;
+  return !trimmed.includes('YOUR_') && !trimmed.includes('replace_');
+};
+
 export interface GenerateOptions {
   agent: Agent;
   userPrompt: string;
@@ -94,8 +102,8 @@ export interface GenerationResult {
 }
 
 export function getGeminiApiKey(): string {
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY;
-  if (envKey && !envKey.includes('YOUR_GEMINI_API_KEY_HERE') && envKey.trim().length > 10) {
+  const envKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_DEFAULT_API_KEY;
+  if (isUsableApiKey(envKey, 'YOUR_GEMINI_API_KEY_HERE')) {
     return envKey.trim();
   }
   return localStorage.getItem('7s_gemini_api_key') || '';
@@ -109,23 +117,32 @@ export function setGeminiApiKey(key: string): void {
   }
 }
 
+export function getOpenAIApiKey(): string {
+  const envKey = import.meta.env.VITE_OPENAI_API_KEY || import.meta.env.VITE_DEFAULT_API_KEY;
+  if (isUsableApiKey(envKey, 'YOUR_OPENAI_API_KEY_HERE')) {
+    return envKey.trim();
+  }
+  return localStorage.getItem('7s_openai_api_key') || '';
+}
+
 /**
  * Generate response using selected LLM model provider.
  * Uses Google GenAI SDK when Gemini API key is configured.
  */
 export async function generateLLMResponse(options: GenerateOptions): Promise<GenerationResult> {
   const { agent, userPrompt, selectedModelId = 'gemini-3.6-flash', languageName = 'Assamese' } = options;
-  
-  const modelSpec = AVAILABLE_MODELS.find(m => m.id === selectedModelId) || DEFAULT_MODEL;
+  const isMrBookingAgent = agent.id === 'mr-booking-agent' || agent.name.toLowerCase().includes('anam cara');
+  const effectiveModelId = isMrBookingAgent ? 'gemini-3.6-flash' : selectedModelId;
+  const modelSpec = AVAILABLE_MODELS.find(m => m.id === effectiveModelId) || DEFAULT_MODEL;
 
   // Retrieve Environment or Local Storage Keys
   const geminiKey = getGeminiApiKey();
-  const openaiKey = import.meta.env.VITE_OPENAI_API_KEY || localStorage.getItem('7s_openai_api_key') || '';
+  const openaiKey = getOpenAIApiKey();
   const claudeKey = import.meta.env.VITE_CLAUDE_API_KEY || localStorage.getItem('7s_claude_api_key') || '';
 
-  const hasValidGeminiKey = geminiKey && !geminiKey.includes('YOUR_GEMINI_API_KEY_HERE') && geminiKey.trim().length > 10;
-  const hasValidOpenAIKey = openaiKey && !openaiKey.includes('YOUR_OPENAI_API_KEY_HERE') && openaiKey.trim().length > 10;
-  const hasValidClaudeKey = claudeKey && !claudeKey.includes('YOUR_CLAUDE_API_KEY_HERE') && claudeKey.trim().length > 10;
+  const hasValidGeminiKey = isUsableApiKey(geminiKey, 'YOUR_GEMINI_API_KEY_HERE');
+  const hasValidOpenAIKey = isUsableApiKey(openaiKey, 'YOUR_OPENAI_API_KEY_HERE');
+  const hasValidClaudeKey = isUsableApiKey(claudeKey, 'YOUR_CLAUDE_API_KEY_HERE');
 
   // 1. Google Gemini Live SDK Integration
   if (modelSpec.provider === 'gemini' && hasValidGeminiKey) {
