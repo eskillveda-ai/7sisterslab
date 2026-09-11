@@ -73,7 +73,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({ isOpen, on
           <div className="flex items-center gap-2">
             <span className="text-gray-500">Total Synced Rows: <strong className="text-gray-800">{rows.length}</strong></span>
             <a
-              href="https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLab-Bookings/edit"
+              href="https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLabs-Bookings/edit"
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold flex items-center gap-1.5 transition-all shadow-xs"

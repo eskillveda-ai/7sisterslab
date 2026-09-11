@@ -88,7 +88,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, selectedLanguage =
               </button>
             </li>
             <li>
-              <a href="#ethics" onClick={(e) => { e.preventDefault(); alert("Ethics Policy: 7 Sisters Lab strictly enforces user consent, dialect preservation, zero medical/legal hallucination controls, and open data attribution."); }} className="hover:text-white transition-colors">
+              <a href="#ethics" onClick={(e) => { e.preventDefault(); alert("Ethics Policy: 7 Sisters Labs strictly enforces user consent, dialect preservation, zero medical/legal hallucination controls, and open data attribution."); }} className="hover:text-white transition-colors">
                 Responsible AI & Consent
               </a>
             </li>

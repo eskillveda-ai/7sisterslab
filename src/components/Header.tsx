@@ -40,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#063B45]/10 px-4 lg:px-8 py-3 transition-all shadow-sm">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
         
-        {/* Official 7 Sisters Lab Logo */}
+        {/* Official 7 Sisters Labs Logo */}
         <div onClick={() => setActiveTab('home')} className="flex-shrink-0">
           <Logo variant="header" size="md" showTagline={true} />
         </div>

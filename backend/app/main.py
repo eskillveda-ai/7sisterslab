@@ -15,7 +15,7 @@ from app.services.google_sheets import google_sheets_service
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.VERSION,
-    description="Python Backend API for 7SistersLab MR Appointment Booking Agent & Meta Webhooks"
+    description="Python Backend API for 7SistersLabs MR Appointment Booking Agent & Meta Webhooks"
 )
 
 # Enable CORS for React frontend
@@ -50,7 +50,7 @@ def health_check():
 @app.get("/redirect/facebook-book-now")
 def redirect_to_facebook_book_now_agent():
     """
-    Redirect Facebook Page CTA button directly to the dedicated 7SistersLab Anam Cara landing page
+    Redirect Facebook Page CTA button directly to the dedicated 7SistersLabs Anam Cara landing page
     """
     target_url = "http://localhost:5173/anam-cara?channel=facebook_page"
     return RedirectResponse(url=target_url, status_code=307)

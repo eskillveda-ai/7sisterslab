@@ -23,11 +23,11 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
 }) => {
   const [config, setConfig] = useState<FacebookMcpConfig>(() => getFacebookMcpConfig());
   
-  const [pageName, setPageName] = useState(config.pageName || '7SistersLab Official Meta Page');
+  const [pageName, setPageName] = useState(config.pageName || '7SistersLabs Official Meta Page');
   const [pageId, setPageId] = useState(config.pageId || '104928502918201');
   const [appId, setAppId] = useState(config.appId || '849204918204918');
   const [tokenSnippet, setTokenSnippet] = useState(config.accessTokenSnippet || 'EAAO...9aFz8');
-  const [webhookUrl, setWebhookUrl] = useState(config.webhookUrl || 'https://api.7sisterslab.com/webhooks/meta-booking');
+  const [webhookUrl, setWebhookUrl] = useState(config.webhookUrl || 'https://api.7sisterslabs.com/webhooks/meta-booking');
   const [calendarAccount, setCalendarAccount] = useState(config.calendarAccount || DEFAULT_CALENDAR_ACCOUNT);
 
   const [isVerifying, setIsVerifying] = useState(false);
@@ -105,7 +105,7 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
             </div>
           </div>
           <p className="text-xs text-blue-100 leading-relaxed max-w-xl">
-            To activate the **Book Now** trigger and launch the MR Appointment Booking Agent, link your Facebook Business Page & Google Calendar account via 7SistersLab Model Context Protocol (MCP) server.
+            To activate the **Book Now** trigger and launch the MR Appointment Booking Agent, link your Facebook Business Page & Google Calendar account via 7SistersLabs Model Context Protocol (MCP) server.
           </p>
         </div>
 
@@ -136,7 +136,7 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
                 value={pageName}
                 onChange={(e) => setPageName(e.target.value)}
                 required
-                placeholder="e.g. 7SistersLab Healthcare"
+                placeholder="e.g. 7SistersLabs Healthcare"
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1877F2]"
               />
             </div>

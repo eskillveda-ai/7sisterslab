@@ -11,26 +11,26 @@ export const Logo: React.FC<LogoProps> = ({
   size = 'md',
   showTagline = true
 }) => {
-  // Scaling
+  // Scaling - optimized for the 3:2 landscape aspect ratio of 7sisterslabs_logo.png
   const scaleMap = {
-    sm: { icon: 'w-10 h-10', title: 'text-lg md:text-xl', subtitle: 'text-[9px]', tagline: 'text-[8px]' },
-    md: { icon: 'w-12 h-12 md:w-14 md:h-14', title: 'text-2xl md:text-3xl', subtitle: 'text-xs', tagline: 'text-[10px]' },
-    lg: { icon: 'w-16 h-16 md:w-20 md:h-20', title: 'text-3xl md:text-4xl', subtitle: 'text-sm', tagline: 'text-xs' },
-    xl: { icon: 'w-24 h-24 md:w-28 md:h-28', title: 'text-5xl md:text-6xl', subtitle: 'text-base', tagline: 'text-sm' },
+    sm: { icon: 'h-11 md:h-12 w-auto', title: 'text-lg md:text-xl', subtitle: 'text-[9px]', tagline: 'text-[8px]' },
+    md: { icon: 'h-13 md:h-15 w-auto', title: 'text-2xl md:text-3xl', subtitle: 'text-xs', tagline: 'text-[10px]' },
+    lg: { icon: 'h-18 md:h-22 w-auto', title: 'text-3xl md:text-4xl', subtitle: 'text-sm', tagline: 'text-xs' },
+    xl: { icon: 'h-24 md:h-32 w-auto', title: 'text-5xl md:text-6xl', subtitle: 'text-base', tagline: 'text-sm' },
   };
 
   const currentScale = scaleMap[size];
   const isFooter = variant === 'footer';
 
   return (
-    <div className="flex items-center gap-2.5 select-none group cursor-pointer">
+    <div className="flex items-center gap-3 select-none group cursor-pointer">
       
-      {/* 7 Sisters Official Graphic Logo Mark */}
-      <div className={`relative ${currentScale.icon} flex-shrink-0 drop-shadow-sm transition-transform group-hover:scale-105 rounded-lg overflow-hidden`}>
+      {/* 7 Sisters Labs Official Graphic Logo Mark */}
+      <div className={`relative ${currentScale.icon} flex-shrink-0 drop-shadow-sm transition-transform group-hover:scale-105 flex items-center justify-center`}>
         <img 
-          src="/latest_logo.png" 
-          alt="7SistersLab Official Logo" 
-          className="w-full h-full object-contain"
+          src="/7sisterslabs_logo.png" 
+          alt="7 Sisters Labs Official Logo" 
+          className="h-full w-auto object-contain max-h-full"
         />
       </div>
 
@@ -38,17 +38,17 @@ export const Logo: React.FC<LogoProps> = ({
       {variant !== 'symbol-only' && (
         <div className="flex flex-col justify-center">
           
-          {/* Main Brand Title: 7SistersLab */}
+          {/* Main Brand Title: 7 Sisters Labs */}
           <div className="flex items-center leading-none tracking-tight">
             <span className={`font-black ${currentScale.title} text-[#F2542D] drop-shadow-sm`}>
               7
             </span>
-            <span className={`font-extrabold ${currentScale.title} ${isFooter ? 'text-white' : 'text-[#062C43]'}`}>
+            <span className={`font-extrabold ${currentScale.title} ${isFooter ? 'text-white' : 'text-[#062C43]'} ml-0.5`}>
               Sisters
             </span>
-            <span className={`font-extrabold ${currentScale.title} text-[#10B981] flex items-center`}>
-              Lab
-              {/* Leaf emblem in the 'b' */}
+            <span className={`font-extrabold ${currentScale.title} text-[#10B981] flex items-center ml-1`}>
+              Labs
+              {/* Leaf emblem */}
               <svg className="w-3.5 h-3.5 inline text-[#10B981] ml-0.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M17 8C8 10 59 16.5 17 8z" />
                 <path d="M2.003 21C2.003 21 4 12 12 4C20 12 21.997 21 21.997 21C21.997 21 17 19 12 19C7 19 2.003 21 2.003 21Z" opacity="0.9" />

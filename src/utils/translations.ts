@@ -1,4 +1,4 @@
-// 7SistersLab Comprehensive Translation Dictionary & Helper
+// 7SistersLabs Comprehensive Translation Dictionary & Helper
 
 export interface TranslationDict {
   [key: string]: {
@@ -9,7 +9,7 @@ export interface TranslationDict {
 
 export const TRANSLATIONS: TranslationDict = {
   // Brand & Taglines
-  'brand.name': { en: '7SistersLab', as: '৭চিষ্টাৰ্চলেব' },
+  'brand.name': { en: '7SistersLabs', as: '৭চিষ্টাৰ্চলেব্স' },
   'brand.tagline': { en: 'IDEAS FOR A BRIGHTER NORTHEAST', as: 'এক উজ্জ্বল উত্তৰ-পূবৰ বাবে ধাৰণা' },
   'brand.pillars': { en: 'PEOPLE  ●  PLACES  ●  POSSIBILITIES', as: 'জনসাধাৰণ  ●  স্থান  ●  সম্ভাৱনা' },
 
@@ -27,8 +27,8 @@ export const TRANSLATIONS: TranslationDict = {
   'hero.title.2': { en: 'Northeast India.', as: 'AI এজেন্টসমূহ।' },
   'hero.title.3': { en: 'Built by the Northeast. For the World.', as: 'উত্তৰ-পূৰ্বাঞ্চলৰ দ্বাৰা নিৰ্মিত। সমগ্ৰ বিশ্বৰ বাবে।' },
   'hero.desc': {
-    en: '7SistersLab builds AI agents in Northeast Indian languages, promotes research, and empowers communities through inclusive, responsible AI.',
-    as: '৭চিষ্টাৰ্চলেবে উত্তৰ-পূব ভাৰতৰ ভাষাসমূহত AI এজেন্ট নিৰ্মাণ কৰে, গৱেষণাক প্ৰসাৰিত কৰে আৰু অন্তৰ্ভুক্তিমূলক দায়িত্বশীল AI ৰ জৰিয়তে সমাজক শক্তিশালী কৰে।'
+    en: '7SistersLabs builds AI agents in Northeast Indian languages, promotes research, and empowers communities through inclusive, responsible AI.',
+    as: '৭চিষ্টাৰ্চলেব্সে উত্তৰ-পূব ভাৰতৰ ভাষাসমূহত AI এজেন্ট নিৰ্মাণ কৰে, গৱেষণাক প্ৰসাৰিত কৰে আৰু অন্তৰ্ভুক্তিমূলক দায়িত্বশীল AI ৰ জৰিয়তে সমাজক শক্তিশালী কৰে।'
   },
   'hero.btn.explore': { en: 'Explore AI Agents', as: 'AI এজেন্টসমূহ অন্বেষণ কৰক' },
   'hero.btn.build': { en: 'Build an Agent', as: 'এজেন্ট নিৰ্মাণ কৰক' },
@@ -145,8 +145,8 @@ export const TRANSLATIONS: TranslationDict = {
     as: 'উত্তৰ-পূব ভাৰতৰ ভাষা আৰু বাস্তৱতাৰ বাবে নিৰ্মিত AI এজেন্ট। বৈজ্ঞানিক সমল আৰু মুক্ত ডাটাসেটৰ সৈতে ৭খন ৰাজ্যৰ ভাষা পৰিস্থিতিতন্ত্ৰক শক্তিশালী কৰা হৈছে।'
   },
   'footer.copyright': {
-    en: '© 2026 7SistersLab — Ideas for a Brighter Northeast | AI Platform & Language R&D. Built by the Northeast, for the world.',
-    as: '© ২০২৬ ৭চিষ্টাৰ্চলেব — এক উজ্জ্বল উত্তৰ-পূবৰ বাবে ধাৰণা | AI প্লেটফৰ্ম আৰু ভাষা R&D। উত্তৰ-পূবৰ দ্বাৰা নিৰ্মিত, বিশ্বৰ বাবে।'
+    en: '© 2026 7SistersLabs — Ideas for a Brighter Northeast | AI Platform & Language R&D. Built by the Northeast, for the world.',
+    as: '© ২০২৬ ৭চিষ্টাৰ্চলেব্স — এক উজ্জ্বল উত্তৰ-পূবৰ বাবে ধাৰণা | AI প্লেটফৰ্ম আৰু ভাষা R&D। উত্তৰ-পূবৰ দ্বাৰা নিৰ্মিত, বিশ্বৰ বাবে।'
   }
 };
 

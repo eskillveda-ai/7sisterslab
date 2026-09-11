@@ -149,7 +149,7 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
   if (modelSpec.provider === 'gemini' && hasValidGeminiKey) {
     try {
       const genAI = new GoogleGenerativeAI(geminiKey);
-      const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLab for ${agent.state}. Speak fluently in ${languageName} and English.`;
+      const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLabs for ${agent.state}. Speak fluently in ${languageName} and English.`;
       
       const model = genAI.getGenerativeModel({
         model: modelSpec.id,

@@ -47,7 +47,7 @@ async function main() {
 
 main();`;
 
-  const curlSnippet = `curl -X POST https://api.7sisterslab.org/v1/chat/completions \\
+  const curlSnippet = `curl -X POST https://api.7sisterslabs.org/v1/chat/completions \\
   -H "Authorization: Bearer 7s_live_9f8a3b...7c1d" \\
   -H "Content-Type: application/json" \\
   -d '{

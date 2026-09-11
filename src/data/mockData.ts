@@ -10,7 +10,7 @@ export const LANGUAGES: Record<string, LanguageInfo> = {
     speakers: 'Global',
     modelSupport: 'Production',
     datasetSize: 'Standard UI Dataset',
-    description: 'Default platform interface language for 7SistersLab.',
+    description: 'Default platform interface language for 7SistersLabs.',
     translationSupported: true,
     samplePhrase: {
       original: 'Hello! How can I assist you today?',
@@ -216,7 +216,7 @@ export const FEATURED_AGENTS: Agent[] = [
       'Give me advice on tea garden cultivation in Dibrugarh',
       'Help me write a formal letter in Assamese script'
     ],
-    systemPrompt: 'You are Assamese Assistant, an AI developed by 7 Sisters Lab. Speak fluently in Assamese (অসমীয়া) with polite, culturally grounded, and precise phrasing.',
+    systemPrompt: 'You are Assamese Assistant, an AI developed by 7 Sisters Labs. Speak fluently in Assamese (অসমীয়া) with polite, culturally grounded, and precise phrasing.',
     citationsEnabled: true,
     dataPolicy: 'Zero data retention for private chats. Opt-in for research fine-tuning.',
     modelFamily: '7S-NE-Llama-3-8B-v2',
@@ -230,7 +230,7 @@ export const FEATURED_AGENTS: Agent[] = [
     category: 'Healthcare',
     state: 'Assam',
     languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
-    creator: 'Dr. Dinesh Agarwal Clinic & 7SistersLab',
+    creator: 'Dr. Dinesh Agarwal Clinic & 7SistersLabs',
     isVerified: true,
     isOpenSource: true,
     rating: 4.98,
@@ -434,7 +434,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     abstract: 'We present 7S-Bench, an evaluation suite spanning 8 major languages of Northeast India across translation, speech recognition, instruction following, and cultural grounding.',
     category: 'Benchmarks',
     citations: 42,
-    doi: '10.7sisterslab.org/res/2026.08.001',
+    doi: '10.7sisterslabs.org/res/2026.08.001',
     tags: ['Benchmark', 'Low-Resource NLP', 'Northeast India', 'Aeneas-Eval']
   },
   {
@@ -445,7 +445,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     abstract: 'Exploring self-supervised acoustic models trained on 2,500 hours of unannotated speech across Mizo, Khasi, Garo, and Nagamese spoken streams.',
     category: 'Speech AI',
     citations: 28,
-    doi: '10.7sisterslab.org/res/2026.07.014',
+    doi: '10.7sisterslabs.org/res/2026.07.014',
     tags: ['Speech Recognition', 'Self-Supervised', 'Audio Datasets']
   },
   {
@@ -456,7 +456,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     abstract: 'A novel approach to digitizing historical Meitei manuscripts and normalizing script variants for LLM tokenizer integration.',
     category: 'Computer Vision & OCR',
     citations: 19,
-    doi: '10.7sisterslab.org/res/2026.05.089',
+    doi: '10.7sisterslabs.org/res/2026.05.089',
     tags: ['OCR', 'Meitei Mayek', 'Multimodal', 'Script Preservation']
   }
 ];

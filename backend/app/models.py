@@ -7,7 +7,7 @@ class McpConfigRequest(BaseModel):
     page_name: str = "Dr. Dinesh Agarwal Clinic"
     app_id: str = "849204918204918"
     access_token_snippet: str = "EAAO...verified"
-    webhook_url: str = "https://api.7sisterslab.com/webhooks/meta-booking"
+    webhook_url: str = "https://api.7sisterslabs.com/webhooks/meta-booking"
     calendar_account: str = "sujeetpandey502@gmail.com"
 
 class McpConfigResponse(BaseModel):

@@ -13,7 +13,7 @@ export const DEFAULT_FB_MCP_CONFIG: FacebookMcpConfig = {
   pageName: 'Dr. Dinesh Agarwal Clinic',
   appId: '849204918204918',
   accessTokenSnippet: 'EAAO...verified',
-  webhookUrl: 'https://api.7sisterslab.com/webhooks/meta-booking',
+  webhookUrl: 'https://api.7sisterslabs.com/webhooks/meta-booking',
   calendarAccount: DEFAULT_CALENDAR_ACCOUNT,
   lastVerified: 'Live Active',
   mcpTools: [
@@ -206,9 +206,9 @@ export function getGoogleDriveMcpStatus() {
     status: 'connected',
     account: DEFAULT_CALENDAR_ACCOUNT,
     workspaceService: 'Google Drive & Google Sheets API v4',
-    folder: 'My Drive / 7SistersLab Clinic Management',
+    folder: 'My Drive / 7SistersLabs Clinic Management',
     targetSheet: 'Dr. Dinesh Agarwal Clinic - Patient & MR Bookings (Google Workspace)',
-    spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLab-Bookings/edit',
+    spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLabs-Bookings/edit',
     totalRows: rows.length,
     lastSynced: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) + ' Today'
   };
@@ -481,7 +481,7 @@ export function createIcsCalendarDataUri(params: {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//7SistersLab//Anam Cara Appointment System//EN',
+    'PRODID:-//7SistersLabs//Anam Cara Appointment System//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:REQUEST',
     'BEGIN:VEVENT',
@@ -1053,7 +1053,7 @@ export function processMrBookingStep(
             success: true,
             rowNumber: sheetRow.rowNumber,
             spreadsheetName: 'Dr. Dinesh Agarwal Clinic - Patient & MR Bookings (Google Workspace)',
-            spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLab-Bookings/edit',
+            spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1DineshAgarwalClinic-7SistersLabs-Bookings/edit',
             eventId,
             calendarLink
           }

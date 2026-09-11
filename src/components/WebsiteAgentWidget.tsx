@@ -27,7 +27,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
   const [messages, setMessages] = useState<Array<{ sender: 'user' | 'agent'; text: string }>>([
     {
       sender: 'agent',
-      text: 'Namaste! I am the 7SistersLab Website AI Agent. How can I help you explore Northeast Indian AI models, languages, or studio tools today?'
+      text: 'Namaste! I am the 7SistersLabs Website AI Agent. How can I help you explore Northeast Indian AI models, languages, or studio tools today?'
     }
   ]);
   const [input, setInput] = useState('');
@@ -154,7 +154,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="Ask anything about 7SistersLab..."
+              placeholder="Ask anything about 7SistersLabs..."
               className="flex-1 px-3 py-2 rounded-xl bg-[#F0F4F8] text-xs text-[#063B45] outline-none border border-transparent focus:border-[#087E8B]/40"
             />
             <button
@@ -172,7 +172,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="group flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#063B45] via-[#087E8B] to-[#10B981] text-white shadow-2xl hover:shadow-emerald-500/25 hover:scale-105 transition-all border border-white/20 active:scale-95 cursor-pointer"
-        title="Click to interact with 7SistersLab Website AI Agent"
+        title="Click to interact with 7SistersLabs Website AI Agent"
       >
         <div className="relative flex items-center justify-center">
           <Sparkles className="w-5 h-5 text-yellow-300 animate-pulse" />

@@ -428,7 +428,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                       : 'bg-teal-50 text-teal-800 border-teal-200'
                   }`}>
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    7sisterslab AI Agent Online
+                    7SistersLabs AI Agent Online
                   </span>
                 </div>
               </div>
@@ -650,7 +650,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
       {/* Footer */}
       <footer className="border-t border-gray-200 bg-gray-50 py-4 px-4 text-center text-xs text-gray-500">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-gray-600">
-          <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLab Anam Cara</span>
+          <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLabs Anam Cara</span>
           <span className="inline-flex items-center gap-1.5">
             <span>Target Calendar:</span>
             <span className="inline-flex items-center gap-1 font-semibold text-teal-800">

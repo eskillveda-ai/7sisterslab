@@ -16,7 +16,7 @@ class EmailService:
         self.smtp_port = int(os.getenv("SMTP_PORT", "587"))
         self.smtp_user = os.getenv("SMTP_USER", "")
         self.smtp_pass = os.getenv("SMTP_PASS", "")
-        self.smtp_from = os.getenv("SMTP_FROM", "notifications@7sisterslab.com")
+        self.smtp_from = os.getenv("SMTP_FROM", "notifications@7sisterslabs.com")
 
     def send_clinic_notification_email(
         self,
@@ -57,7 +57,7 @@ class EmailService:
                 f"• Booking Reference: {event_id}\n"
                 f"• Calendar Invite: {calendar_link}\n\n"
                 f"Scheduled at: {datetime.datetime.now().strftime('%Y-%m-%d %I:%M %p IST')}\n\n"
-                f"— 7SistersLab Anam Cara Booking System"
+                f"— 7SistersLabs Anam Cara Booking System"
             )
         else:
             body = (
@@ -71,7 +71,7 @@ class EmailService:
                 f"• Booking Reference: {event_id}\n"
                 f"• Calendar Invite: {calendar_link}\n\n"
                 f"Scheduled at: {datetime.datetime.now().strftime('%Y-%m-%d %I:%M %p IST')}\n\n"
-                f"— 7SistersLab Anam Cara Booking System"
+                f"— 7SistersLabs Anam Cara Booking System"
             )
 
         email_record = {

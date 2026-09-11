@@ -39,7 +39,7 @@ export const FacebookBookNowSimulator: React.FC<FacebookBookNowSimulatorProps> =
       return;
     }
 
-    // Once connected -> Open agent (redirect to 7sisterslab ai agents)
+    // Once connected -> Open agent (redirect to 7sisterslabs ai agents)
     const mrAgent = FEATURED_AGENTS.find(a => a.id === 'mr-booking-agent') || FEATURED_AGENTS[0];
     onSelectAgent(mrAgent);
     setActiveTab('playground');
@@ -72,7 +72,7 @@ export const FacebookBookNowSimulator: React.FC<FacebookBookNowSimulatorProps> =
                 )}
               </div>
               <p className="text-xs text-slate-400">
-                {config.pageName || '7SistersLab Healthcare Meta Business Page'}
+                {config.pageName || '7SistersLabs Healthcare Meta Business Page'}
               </p>
             </div>
           </div>
@@ -95,7 +95,7 @@ export const FacebookBookNowSimulator: React.FC<FacebookBookNowSimulatorProps> =
               Meta Event Webhook Hook
             </div>
             <p className="text-xs text-slate-300 max-w-md">
-              Clicking <strong>Book Now</strong> validates Meta MCP token status and routes the user into 7SistersLab MR Appointment Booking Agent.
+              Clicking <strong>Book Now</strong> validates Meta MCP token status and routes the user into 7SistersLabs MR Appointment Booking Agent.
             </p>
           </div>
 

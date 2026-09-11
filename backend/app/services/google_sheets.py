@@ -29,9 +29,9 @@ class GoogleSheetsService:
     def __init__(self):
         self.drive_account = settings.DEFAULT_CALENDAR_ACCOUNT
         self.spreadsheet_name = "Dr. Dinesh Agarwal Clinic - Patient & MR Bookings (Google Workspace)"
-        self.spreadsheet_id = os.getenv("GOOGLE_SHEETS_ID", "1DineshAgarwalClinic-7SistersLab-Bookings")
+        self.spreadsheet_id = os.getenv("GOOGLE_SHEETS_ID", "1DineshAgarwalClinic-7SistersLabs-Bookings")
         self.spreadsheet_url = f"https://docs.google.com/spreadsheets/d/{self.spreadsheet_id}/edit"
-        self.folder_path = "My Drive / 7SistersLab Clinic Management"
+        self.folder_path = "My Drive / 7SistersLabs Clinic Management"
 
     def verify_google_drive_connection(self) -> Dict[str, Any]:
         """

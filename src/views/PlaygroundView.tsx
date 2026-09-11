@@ -413,7 +413,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                       Live Agent Service:
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                      {isPythonBackendOnline ? '7SISTERSLAB AI AGENT ONLINE' : '7SISTERSLAB AI AGENT ACTIVE'}
+                      {isPythonBackendOnline ? '7SISTERSLABS AI AGENT ONLINE' : '7SISTERSLABS AI AGENT ACTIVE'}
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">

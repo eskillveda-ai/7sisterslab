@@ -1,1 +1,1 @@
-# 7SistersLab Services Package
+# 7SistersLabs Services Package

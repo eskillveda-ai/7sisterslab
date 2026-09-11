@@ -324,7 +324,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
                 </p>
 
                 <div className="bg-white p-3 rounded-xl border text-xs font-mono flex items-center justify-between text-[#063B45]">
-                  <span>https://7sisterslab.org/agents/{agentName.toLowerCase().replace(/\s+/g, '-')}</span>
+                  <span>https://7sisterslabs.org/agents/{agentName.toLowerCase().replace(/\s+/g, '-')}</span>
                   <button 
                     onClick={() => alert("Copied share URL!")}
                     className="btn-outline text-[11px] py-1 px-3"
@@ -343,7 +343,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
                   <div className="p-4 rounded-2xl bg-[#F0F4F8] border border-[#063B45]/10 flex items-center justify-between text-xs font-bold text-[#063B45]">
                     <div>
                       <div>Public Marketplace</div>
-                      <span className="text-[10px] text-gray-500 font-normal">Available for all users across 7 Sisters Lab</span>
+                      <span className="text-[10px] text-gray-500 font-normal">Available for all users across 7 Sisters Labs</span>
                     </div>
                     <button 
                       onClick={() => setIsPublished(true)}

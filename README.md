@@ -1,12 +1,12 @@
-# 7 Sisters Lab — AI Platform & Northeast Language R&D
+# 7 Sisters Labs — AI Platform & Northeast Language R&D
 
 > Sovereign AI agents, language technology, and cultural intelligence built for the 8 states of Northeast India.
 
-![7 Sisters Lab Platform](src/assets/hero.png)
+![7 Sisters Labs Platform](src/assets/hero.png)
 
 ## 🌟 Overview
 
-**7 Sisters Lab** is a specialized AI platform designed to research, build, and deploy language models, conversational agents, and domain-specific tools tailored for the rich linguistic landscape and socio-cultural nuances of Northeast India (Assam, Arunachal Pradesh, Manipur, Meghalaya, Mizoram, Nagaland, Sikkim, and Tripura).
+**7 Sisters Labs** is a specialized AI platform designed to research, build, and deploy language models, conversational agents, and domain-specific tools tailored for the rich linguistic landscape and socio-cultural nuances of Northeast India (Assam, Arunachal Pradesh, Manipur, Meghalaya, Mizoram, Nagaland, Sikkim, and Tripura).
 
 ---
 
