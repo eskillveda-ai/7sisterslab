@@ -9,8 +9,6 @@ import {
   processMrBookingStep, 
   DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
-  createIcsCalendarDataUri, 
-  createClinicMailtoLink,
   checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
@@ -659,49 +657,16 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
 
                         {(bookingSession.step === 'CONFIRMED' || bookingSession.calendarInviteLink) && (
                           <div className="flex flex-wrap gap-2 pt-1">
-                            <a
-                              href={bookingSession.calendarInviteLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-                            >
-                              📅 Open in Google Calendar
-                            </a>
-                            <a
-                              href={createIcsCalendarDataUri({
-                                fullName: bookingSession.fullName || 'Attendee',
-                                companyName: bookingSession.companyName || 'Clinic Visit',
-                                slotTime: bookingSession.selectedSlot || '10:00 AM IST',
-                                language: bookingSession.language || 'English',
-                                eventId: bookingSession.calendarEventId || 'ac-event',
-                                age: bookingSession.age,
-                                gender: bookingSession.gender,
-                                email: bookingSession.email,
-                                phone: bookingSession.phone,
-                                appointmentType: bookingSession.appointmentType
-                              })}
-                              download="dr-dinesh-agarwal-appointment.ics"
-                              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-                            >
-                              📥 Download .ICS File
-                            </a>
-                            <a
-                              href={createClinicMailtoLink({
-                                fullName: bookingSession.fullName || 'Attendee',
-                                companyName: bookingSession.companyName || 'Clinic Visit',
-                                slotTime: bookingSession.selectedSlot || '10:00 AM IST',
-                                language: bookingSession.language || 'English',
-                                eventId: bookingSession.calendarEventId || 'ac-event',
-                                age: bookingSession.age,
-                                gender: bookingSession.gender,
-                                email: bookingSession.email,
-                                phone: bookingSession.phone,
-                                appointmentType: bookingSession.appointmentType
-                              })}
-                              className="px-3.5 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-                            >
-                              ✉️ Email Clinic ({DISPLAY_CALENDAR_ACCOUNT})
-                            </a>
+                            {bookingSession.calendarInviteLink && (
+                              <a
+                                href={bookingSession.calendarInviteLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-all"
+                              >
+                                📅 Open in Google Calendar
+                              </a>
+                            )}
                           </div>
                         )}
                       </div>

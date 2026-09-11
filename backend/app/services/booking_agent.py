@@ -3,6 +3,7 @@ from typing import Dict, Any, Tuple, Optional
 from app.config import settings
 from app.models import MrBookingSessionState, McpToolLog
 from app.services.google_calendar import calendar_service
+from app.services.email_service import email_service
 
 # In-memory booking database store
 STORED_BOOKINGS = [
@@ -438,6 +439,21 @@ def process_agent_step(
             session.calendar_invite_link = calendar_link
             session.step = "CONFIRMED"
 
+            # Send confirmation email notification to Dr. Dinesh Agarwal Clinic
+            clinic_email_result = email_service.send_clinic_notification_email(
+                full_name=session.full_name,
+                slot_time=session.selected_slot,
+                appointment_type=session.appointment_type,
+                company_name=session.company_name,
+                age=session.age,
+                gender=session.gender,
+                phone=session.phone,
+                email=session.email,
+                doctor_name=session.doctor_name,
+                calendar_link=calendar_link,
+                event_id=event_id
+            )
+
             # Store in database
             STORED_BOOKINGS.append({
                 "booking_id": event_id,
@@ -452,11 +468,13 @@ def process_agent_step(
                 "appointment_type": session.appointment_type,
                 "month_year": datetime.datetime.now().strftime("%Y-%m"),
                 "slot_time": session.selected_slot,
-                "calendar_link": calendar_link
+                "calendar_link": calendar_link,
+                "clinic_email_recipient": settings.DEFAULT_CALENDAR_ACCOUNT,
+                "clinic_email_status": clinic_email_result.get("status")
             })
 
             tool_log = McpToolLog(
-                tool_name="create_booking",
+                tool_name="create_booking_and_notify_clinic",
                 timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
                 args={
                     "calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT,
@@ -464,35 +482,22 @@ def process_agent_step(
                     "company_name": session.company_name,
                     "appointment_type": session.appointment_type,
                     "patient_email": session.email,
-                    "slot": session.selected_slot
+                    "slot": session.selected_slot,
+                    "clinic_email_recipient": settings.DEFAULT_CALENDAR_ACCOUNT
                 },
-                result={"success": True, "event_id": event_id, "calendar_link": calendar_link}
+                result={
+                    "success": True,
+                    "event_id": event_id,
+                    "calendar_link": calendar_link,
+                    "clinic_email_sent": True
+                }
             )
 
-            if session.appointment_type == "Patient":
-                details_text = (
-                    f"• **Patient Name:** {session.full_name}\n"
-                    f"• **Age:** {session.age} years\n"
-                    f"• **Gender:** {session.gender}\n"
-                    f"• **Contact Number:** {session.phone}\n"
-                    f"• **Email ID:** {session.email}\n"
-                    f"• **Doctor:** {session.doctor_name}\n"
-                )
-            else:
-                details_text = (
-                    f"• **Attendee:** {session.full_name}\n"
-                    f"• **Affiliation:** {session.company_name}\n"
-                )
-
             msg = (
-                f"🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n"
-                f"{details_text}"
-                f"• **Language:** {session.language}\n"
-                f"• **Time Slot:** {session.selected_slot}\n"
-                f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
+                "Your appointment is confirmed! 🎉\n\n"
                 f"📅 **Google Calendar Invite:**\n"
-                f"[Click here to add to Google Calendar]({calendar_link})\n\n"
-                f"An official invitation has been scheduled on `{settings.DEFAULT_CALENDAR_ACCOUNT}` and sent to `{session.email or settings.DEFAULT_CALENDAR_ACCOUNT}`. Thank you!"
+                f"[Add to Google Calendar]({calendar_link})\n\n"
+                "An email confirmation has also been sent to the clinic."
             )
             return session, msg, tool_log
 

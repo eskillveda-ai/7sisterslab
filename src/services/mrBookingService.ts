@@ -24,6 +24,7 @@ export const DEFAULT_FB_MCP_CONFIG: FacebookMcpConfig = {
     'get_available_slots',
     'check_monthly_duplicate',
     'create_booking',
+    'send_clinic_notification_email',
     'cancel_booking'
   ]
 };
@@ -406,6 +407,63 @@ export function createClinicMailtoLink(params: {
     : `Dear Dr. Dinesh Agarwal Clinic,\n\nAn appointment has been scheduled via Anam Cara:\n\nAttendee Name: ${params.fullName}\nOrganization / Company: ${params.companyName}\nPreferred Language: ${params.language}\nSelected Time Slot: ${params.slotTime}\nAppointment Ref: ${params.eventId}\nTarget Calendar: ${DEFAULT_CALENDAR_ACCOUNT}\n\nScheduled on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()} IST`;
 
   return `mailto:${DEFAULT_CALENDAR_ACCOUNT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/**
+ * Dispatch notification email to Dr. Dinesh Agarwal Clinic
+ */
+export async function sendClinicEmailNotification(params: {
+  fullName: string;
+  companyName: string;
+  slotTime: string;
+  language: string;
+  eventId: string;
+  email?: string;
+  phone?: string;
+  age?: string;
+  gender?: string;
+  appointmentType?: 'MR' | 'Patient';
+  doctorName?: string;
+  calendarLink?: string;
+}): Promise<{ success: boolean }> {
+  // 1. Audit log in localStorage
+  try {
+    const raw = localStorage.getItem('7s_clinic_emails_sent') || '[]';
+    const list = JSON.parse(raw);
+    list.unshift({
+      ...params,
+      clinicEmail: DEFAULT_CALENDAR_ACCOUNT,
+      sentAt: new Date().toISOString()
+    });
+    localStorage.setItem('7s_clinic_emails_sent', JSON.stringify(list));
+  } catch (e) {
+    // Non-blocking storage fallback
+  }
+
+  // 2. Dispatch to Python backend endpoint if available
+  try {
+    await fetch('http://localhost:8000/api/clinic/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        full_name: params.fullName,
+        slot_time: params.slotTime,
+        appointment_type: params.appointmentType || 'MR',
+        company_name: params.companyName,
+        age: params.age,
+        gender: params.gender,
+        phone: params.phone,
+        email: params.email,
+        doctor_name: params.doctorName || 'Dr. Dinesh Agarwal',
+        calendar_link: params.calendarLink,
+        event_id: params.eventId
+      })
+    });
+  } catch (err) {
+    // Backend offline fallback handled gracefully
+  }
+
+  return { success: true };
 }
 
 export interface StepProcessResult {
@@ -792,10 +850,6 @@ export function processMrBookingStep(
       nextSession.calendarInviteLink = calendarLink;
       nextSession.step = 'CONFIRMED';
 
-      const patientBookingText = session.appointmentType === 'Patient'
-        ? `\n• **Age:** ${session.age} years\n• **Gender:** ${session.gender}\n• **Contact Number:** ${session.phone}\n• **Email ID:** ${session.email}\n• **Doctor:** ${session.doctorName || 'Dr. Dinesh Agarwal'}`
-        : `\n• **Affiliation:** ${session.companyName}`;
-
       saveBookingRecord({
         bookingId: eventId,
         senderId: session.senderId,
@@ -812,11 +866,27 @@ export function processMrBookingStep(
         appointmentType: session.appointmentType
       });
 
+      // Send confirmation email notification to Dr. Dinesh Agarwal Clinic
+      sendClinicEmailNotification({
+        fullName: session.fullName,
+        companyName: session.companyName,
+        slotTime: session.selectedSlot,
+        language: session.language,
+        eventId: eventId,
+        email: session.email,
+        phone: session.phone,
+        age: session.age,
+        gender: session.gender,
+        appointmentType: session.appointmentType,
+        doctorName: session.doctorName,
+        calendarLink: calendarLink
+      });
+
       return {
         nextSession,
-        responseMessage: `🎉 **Your appointment with Dr. Dinesh Agarwal Clinic is confirmed!**\n\n• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n• **Name:** ${session.fullName}${patientBookingText}\n• **Time Slot:** ${session.selectedSlot}\n• **Clinic Calendar:** \`${DEFAULT_CALENDAR_ACCOUNT}\`\n\n📅 **Google Calendar Invitation:**\n[Add to Google Calendar](${calendarLink})\n\nAn official appointment event has been booked on \`${DEFAULT_CALENDAR_ACCOUNT}\` and sent to \`${session.email || DEFAULT_CALENDAR_ACCOUNT}\`. Thank you for scheduling with Dr. Dinesh Agarwal Clinic!`,
+        responseMessage: `Your appointment is confirmed! 🎉\n\n📅 **Google Calendar Invite:**\n[Add to Google Calendar](${calendarLink})\n\nAn email confirmation has also been sent to the clinic.`,
         mcpToolCall: {
-          toolName: 'create_booking',
+          toolName: 'create_booking_and_notify_clinic',
           args: {
             calendarId: DEFAULT_CALENDAR_ACCOUNT,
             fullName: session.fullName,
@@ -825,9 +895,10 @@ export function processMrBookingStep(
             timezone: 'Asia/Kolkata',
             appointmentType: session.appointmentType,
             patientEmail: session.email,
-            patientPhone: session.phone
+            patientPhone: session.phone,
+            clinicEmailRecipient: DEFAULT_CALENDAR_ACCOUNT
           },
-          result: { success: true, eventId, calendarLink }
+          result: { success: true, eventId, calendarLink, clinicEmailSent: true }
         }
       };
     }

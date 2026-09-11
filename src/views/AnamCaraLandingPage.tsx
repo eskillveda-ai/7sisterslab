@@ -4,15 +4,13 @@ import {
   processMrBookingStep, 
   DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
-  createIcsCalendarDataUri, 
-  createClinicMailtoLink,
   checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 import { Logo } from '../components/Logo';
 import { 
   Send, Mic, ShieldCheck, Clock, CheckCircle2, ArrowLeft, 
-  MapPin, Building2, ChevronDown, ChevronUp, Download, Mail, RefreshCw, ExternalLink
+  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink
 } from 'lucide-react';
 
 interface AnamCaraLandingPageProps {
@@ -565,10 +563,10 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                             <div className="space-y-2.5 pt-1">
                               <div className="p-3 bg-emerald-950/70 border border-emerald-800/80 rounded-xl text-emerald-200 text-xs space-y-1">
                                 <div className="font-bold flex items-center gap-1.5 text-emerald-300">
-                                  <CheckCircle2 size={14} /> Appointment Confirmed!
+                                  <CheckCircle2 size={14} /> Your appointment is confirmed!
                                 </div>
-                                <p className="text-[11px]">
-                                  Scheduled with {CLINIC_NAME} in the private clinic calendar.
+                                <p className="text-[11px] text-emerald-300/80">
+                                  Google Calendar invite created. Confirmation email notification sent to clinic.
                                 </p>
                               </div>
 
@@ -578,51 +576,12 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                     href={bookingSession.calendarInviteLink}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5"
+                                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5"
                                   >
                                     <ExternalLink size={13} />
                                     Open in Google Calendar
                                   </a>
                                 )}
-
-                                <a
-                                  href={createIcsCalendarDataUri({
-                                    fullName: bookingSession.fullName || 'Medical Representative',
-                                    companyName: bookingSession.companyName || 'Pharma Co.',
-                                    slotTime: bookingSession.selectedSlot || '10:00 AM IST',
-                                    language: bookingSession.language || 'English',
-                                    eventId: bookingSession.calendarEventId || 'anam-cara-event',
-                                    age: bookingSession.age,
-                                    gender: bookingSession.gender,
-                                    email: bookingSession.email,
-                                    phone: bookingSession.phone,
-                                    appointmentType: bookingSession.appointmentType
-                                  })}
-                                  download="dr-dinesh-agarwal-appointment.ics"
-                                  className="px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5"
-                                >
-                                  <Download size={13} />
-                                  Download Calendar Invite (.ics)
-                                </a>
-
-                                <a
-                                  href={createClinicMailtoLink({
-                                    fullName: bookingSession.fullName || 'Medical Representative',
-                                    companyName: bookingSession.companyName || 'Pharma Co.',
-                                    slotTime: bookingSession.selectedSlot || '10:00 AM IST',
-                                    language: bookingSession.language || 'English',
-                                    eventId: bookingSession.calendarEventId || 'anam-cara-event',
-                                    age: bookingSession.age,
-                                    gender: bookingSession.gender,
-                                    email: bookingSession.email,
-                                    phone: bookingSession.phone,
-                                    appointmentType: bookingSession.appointmentType
-                                  })}
-                                  className="px-3.5 py-2 bg-[#0A262E] hover:bg-[#0E3540] text-slate-200 rounded-xl font-bold text-xs transition-all border border-teal-900/60 flex items-center gap-1.5"
-                                >
-                                  <Mail size={13} className="text-teal-400" />
-                                  Email Clinic
-                                </a>
                               </div>
                             </div>
                           )}
