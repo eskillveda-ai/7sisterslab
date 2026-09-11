@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import type { TabType, Agent } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -171,6 +172,9 @@ export function App() {
         onSelectModelId={setSelectedModelId}
         onOpenSubscriptionModal={handleOpenSubscription}
       />
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
 
     </div>
   );
