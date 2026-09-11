@@ -289,7 +289,7 @@ export function createGoogleCalendarInviteLink(params: {
 
   const details = isPatient
     ? `Anam Cara Patient Appointment Confirmation for Dr. Dinesh Agarwal Clinic\nPatient Name: ${params.fullName}\nAge: ${params.age || 'N/A'}\nGender: ${params.gender || 'N/A'}\nPhone: ${params.phone || 'N/A'}\nEmail: ${params.email || 'N/A'}\nLanguage: ${params.language}\nSlot: ${params.slotTime}\nClinic: ${CLINIC_NAME}`
-    : `Anam Cara Appointment Confirmation for Dr. Dinesh Agarwal Clinic\nName: ${params.fullName}\nCompany/Organization: ${params.companyName}\nLanguage: ${params.language}\nSlot: ${params.slotTime}\nClinic: ${CLINIC_NAME}\nCalendar Account: ${DEFAULT_CALENDAR_ACCOUNT}`;
+    : `Anam Cara MR Appointment Confirmation for Dr. Dinesh Agarwal Clinic\nName: ${params.fullName}\nCompany/Organization: ${params.companyName}\nContact Phone: ${params.phone || 'N/A'}\nEmail: ${params.email || 'N/A'}\nLanguage: ${params.language}\nSlot: ${params.slotTime}\nClinic: ${CLINIC_NAME}\nCalendar Account: ${DEFAULT_CALENDAR_ACCOUNT}`;
 
   const attendeeParam = params.email ? `${DEFAULT_CALENDAR_ACCOUNT},${params.email}` : DEFAULT_CALENDAR_ACCOUNT;
   const calendarLink = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${startIso}/${endIso}&details=${encodeURIComponent(details)}&add=${encodeURIComponent(attendeeParam)}&ctz=Asia/Kolkata`;
@@ -404,7 +404,7 @@ export function createClinicMailtoLink(params: {
 
   const body = isPatient
     ? `Dear Dr. Dinesh Agarwal Clinic,\n\nA patient consultation has been scheduled via Anam Cara:\n\nPatient Name: ${params.fullName}\nAge: ${params.age || 'N/A'}\nGender: ${params.gender || 'N/A'}\nContact Phone: ${params.phone || 'N/A'}\nEmail ID: ${params.email || 'N/A'}\nPreferred Language: ${params.language}\nSelected Time Slot: ${params.slotTime}\nAppointment Ref: ${params.eventId}\nTarget Calendar: ${DEFAULT_CALENDAR_ACCOUNT}\n\nScheduled on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()} IST`
-    : `Dear Dr. Dinesh Agarwal Clinic,\n\nAn appointment has been scheduled via Anam Cara:\n\nAttendee Name: ${params.fullName}\nOrganization / Company: ${params.companyName}\nPreferred Language: ${params.language}\nSelected Time Slot: ${params.slotTime}\nAppointment Ref: ${params.eventId}\nTarget Calendar: ${DEFAULT_CALENDAR_ACCOUNT}\n\nScheduled on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()} IST`;
+    : `Dear Dr. Dinesh Agarwal Clinic,\n\nA Medical Representative appointment has been scheduled via Anam Cara:\n\nAttendee Name: ${params.fullName}\nOrganization / Company: ${params.companyName}\nContact Phone: ${params.phone || 'N/A'}\nEmail Address: ${params.email || 'N/A'}\nPreferred Language: ${params.language}\nSelected Time Slot: ${params.slotTime}\nAppointment Ref: ${params.eventId}\nTarget Calendar: ${DEFAULT_CALENDAR_ACCOUNT}\n\nScheduled on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()} IST`;
 
   return `mailto:${DEFAULT_CALENDAR_ACCOUNT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
@@ -660,7 +660,7 @@ export function processMrBookingStep(
     };
   }
 
-  // 4c. Step: Collect Contact Phone (Patient Flow)
+  // 4c. Step: Collect Contact Phone (Patient & MR Flow)
   if (session.step === 'COLLECT_PHONE') {
     const phoneDigits = inputTrimmed.replace(/\D/g, '');
     if (phoneDigits.length < 7) {
@@ -672,9 +672,13 @@ export function processMrBookingStep(
 
     nextSession.phone = phoneDigits;
     nextSession.step = 'COLLECT_EMAIL';
+    const emailPrompt = nextSession.appointmentType === 'Patient'
+      ? `Contact number recorded: **${phoneDigits}**.\n\nPlease enter the patient's **email ID** to receive the Google Calendar invite (e.g., *patient@example.com*):`
+      : `Contact number recorded: **${phoneDigits}**.\n\nPlease enter your **email address** to receive the Google Calendar invite (e.g., *rep@company.com*):`;
+
     return {
       nextSession,
-      responseMessage: `Contact number recorded: **${phoneDigits}**.\n\nPlease enter the patient's **email ID** to receive the Google Calendar invite (e.g., *patient@example.com*):`,
+      responseMessage: emailPrompt,
       mcpToolCall: {
         toolName: 'update_booking_session',
         args: { sessionId: session.sessionId, field: 'phone', value: phoneDigits },
@@ -683,7 +687,7 @@ export function processMrBookingStep(
     };
   }
 
-  // 4d. Step: Collect Email (Patient Flow)
+  // 4d. Step: Collect Email (Patient & MR Flow)
   if (session.step === 'COLLECT_EMAIL') {
     const emailMatch = inputTrimmed.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
     if (!emailMatch) {
@@ -695,20 +699,36 @@ export function processMrBookingStep(
 
     const emailVal = emailMatch[0];
     nextSession.email = emailVal;
-    nextSession.companyName = '';
+    if (nextSession.appointmentType === 'Patient') {
+      nextSession.companyName = '';
+    }
     nextSession.step = 'SELECT_SLOT';
 
-    const patientSlots = PATIENT_CANDIDATE_SLOTS;
-    const slotsText = patientSlots.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
-    return {
-      nextSession,
-      responseMessage: `Email registered: **${emailVal}**.\n\nAvailable patient slots daily from **1:00 PM to 5:00 PM IST**:\n\n${slotsText}\n\nReply with the slot number (1-8) or time to continue.`,
-      mcpToolCall: {
-        toolName: 'get_available_slots',
-        args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', category: 'Patient' },
-        result: { slots: patientSlots }
-      }
-    };
+    if (nextSession.appointmentType === 'Patient') {
+      const patientSlots = PATIENT_CANDIDATE_SLOTS;
+      const slotsText = patientSlots.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
+      return {
+        nextSession,
+        responseMessage: `Email registered: **${emailVal}**.\n\nAvailable patient consultation slots daily from **1:00 PM to 5:00 PM IST**:\n\n${slotsText}\n\nReply with the slot number (1-8) or time to continue.`,
+        mcpToolCall: {
+          toolName: 'get_available_slots',
+          args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', category: 'Patient' },
+          result: { slots: patientSlots }
+        }
+      };
+    } else {
+      const mrSlots = CANDIDATE_SLOTS;
+      const slotsText = mrSlots.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
+      return {
+        nextSession,
+        responseMessage: `Email registered: **${emailVal}**.\n\nQuerying available appointment slots on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`) for today (10:00 AM – 12:00 PM IST)...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
+        mcpToolCall: {
+          toolName: 'get_available_slots',
+          args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', category: 'MR', date: new Date().toISOString().substring(0, 10) },
+          result: { slots: mrSlots }
+        }
+      };
+    }
   }
 
   // 5. Step: Collect Company / Affiliation (MR Flow)
@@ -722,16 +742,15 @@ export function processMrBookingStep(
     }
 
     nextSession.companyName = compVal;
-    nextSession.step = 'SELECT_SLOT';
+    nextSession.step = 'COLLECT_PHONE';
 
-    const slotsText = CANDIDATE_SLOTS.map((s, idx) => `**${idx + 1}**. ${s}`).join('\n');
     return {
       nextSession,
-      responseMessage: `Affiliation: **${compVal}**.\n\nQuerying available appointment slots on Dr. Dinesh Agarwal Clinic calendar (\`${DEFAULT_CALENDAR_ACCOUNT}\`) for today...\n\nPlease select an available 30-minute slot:\n\n${slotsText}\n\n*Reply with the slot number (1-4) or time.*`,
+      responseMessage: `Company registered: **${compVal}**.\n\nPlease enter your **contact phone number** (e.g., *9876543210*):`,
       mcpToolCall: {
-        toolName: 'get_available_slots',
-        args: { calendarId: DEFAULT_CALENDAR_ACCOUNT, timezone: 'Asia/Kolkata', date: new Date().toISOString().substring(0, 10) },
-        result: { slots: CANDIDATE_SLOTS }
+        toolName: 'update_booking_session',
+        args: { sessionId: session.sessionId, field: 'companyName', value: compVal },
+        result: { status: 'updated' }
       }
     };
   }
@@ -810,7 +829,7 @@ export function processMrBookingStep(
     nextSession.step = 'REVIEW_CONFIRMATION';
     const patientDetailsText = nextSession.appointmentType === 'Patient'
       ? `• **Age:** ${nextSession.age} years\n• **Gender:** ${nextSession.gender}\n• **Contact Number:** ${nextSession.phone}\n• **Email ID:** ${nextSession.email}\n• **Doctor:** ${nextSession.doctorName || 'Dr. Dinesh Agarwal'}`
-      : `• **Company / Affiliation:** ${nextSession.companyName}`;
+      : `• **Company / Affiliation:** ${nextSession.companyName}\n• **Contact Number:** ${nextSession.phone}\n• **Email ID:** ${nextSession.email}`;
 
     return {
       nextSession,

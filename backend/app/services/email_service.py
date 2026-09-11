@@ -65,6 +65,8 @@ class EmailService:
                 f"A new Medical Representative appointment has been confirmed and scheduled via Anam Cara:\n\n"
                 f"• Attendee Name: {full_name}\n"
                 f"• Organization / Affiliation: {company_name or 'N/A'}\n"
+                f"• Contact Phone: {phone or 'N/A'}\n"
+                f"• Email Address: {email or 'N/A'}\n"
                 f"• Time Slot: {slot_time}\n"
                 f"• Booking Reference: {event_id}\n"
                 f"• Calendar Invite: {calendar_link}\n\n"

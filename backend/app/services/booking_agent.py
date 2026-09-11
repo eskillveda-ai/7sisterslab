@@ -91,6 +91,20 @@ def process_agent_step(
         elif "MR" in input_upper or input_trimmed == "1" or "REPRESENTATIVE" in input_upper or "MEETING" in input_upper:
             app_type = "MR"
 
+        if app_type == "MR":
+            is_within_window, ist_time_str = check_ist_window(bypass_ist_window)
+            if not is_within_window:
+                session.step = "CONFIRM_MR_ELIGIBILITY"
+                return session, (
+                    f"MR appointment bookings are only available between **10:00 AM and 12:00 PM IST** (Current time: {ist_time_str}).\n\n"
+                    "Patient consultation bookings remain available at any time. Please choose **2. Patient Consultation / General Visit** to continue."
+                ), McpToolLog(
+                    tool_name="verify_booking_window",
+                    timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+                    args={"timezone": "Asia/Kolkata", "allowed_window": "10:00-12:00 IST", "category": "MR"},
+                    result={"allowed": False, "reason": "Outside 10:00-12:00 IST window"}
+                )
+
         category = "Patient Consultation" if app_type == "Patient" else "Medical Representative (MR)"
         session.appointment_type = app_type
         session.step = "SELECT_LANGUAGE"
@@ -208,7 +222,7 @@ def process_agent_step(
         msg = f"Gender recorded: **{gender_val}**.\n\nPlease enter the patient's **contact number** (e.g., *9876543210*):"
         return session, msg, tool_log
 
-    # 4c. Collect Contact Phone (Patient Flow)
+    # 4c. Collect Contact Phone (Patient & MR Flow)
     if session.step == "COLLECT_PHONE":
         import re
         phone_digits = re.sub(r'\D', '', input_trimmed)
@@ -223,45 +237,64 @@ def process_agent_step(
             args={"session_id": session.session_id, "field": "phone", "value": phone_digits},
             result={"status": "updated"}
         )
-        msg = f"Contact number recorded: **{phone_digits}**.\n\nPlease enter the patient's **email ID** to send the Google Calendar invite (e.g., *patient@example.com*):"
+        if session.appointment_type == "Patient":
+            msg = f"Contact number recorded: **{phone_digits}**.\n\nPlease enter the patient's **email ID** to send the Google Calendar invite (e.g., *patient@example.com*):"
+        else:
+            msg = f"Contact number recorded: **{phone_digits}**.\n\nPlease enter your **email address** to receive the Google Calendar invite (e.g., *rep@company.com*):"
         return session, msg, tool_log
 
-    # 4d. Collect Email (Patient Flow)
+    # 4d. Collect Email (Patient & MR Flow)
     if session.step == "COLLECT_EMAIL":
         import re
         email_match = re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', input_trimmed)
         if not email_match:
-            return session, "Please enter a valid email ID (e.g., *patient@example.com*) to receive your calendar invite.", None
+            return session, "Please enter a valid email address (e.g., *name@example.com*) to receive your calendar invite.", None
 
         email_val = email_match.group(0)
         session.email = email_val
-        session.company_name = ""
+        if session.appointment_type == "Patient":
+            session.company_name = ""
         session.step = "SELECT_SLOT"
 
-        patient_slots = [
-            "1. 1:00 PM IST",
-            "2. 1:30 PM IST",
-            "3. 2:00 PM IST",
-            "4. 2:30 PM IST",
-            "5. 3:00 PM IST",
-            "6. 3:30 PM IST",
-            "7. 4:00 PM IST",
-            "8. 4:30 PM IST"
-        ]
-        slots_text = "\n".join(patient_slots)
-
-        tool_log = McpToolLog(
-            tool_name="get_available_slots",
-            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-            args={"calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT, "category": "Patient", "timezone": settings.TIMEZONE},
-            result={"slots": patient_slots}
-        )
-        msg = (
-            f"Email registered: **{email_val}**.\n\n"
-            f"Querying available patient consultation slots today (1:00 PM – 5:00 PM IST)...\n\n"
-            f"Please select an available 30-minute slot:\n\n{slots_text}\n\n"
-            "Reply with slot number (1-8) or slot time."
-        )
+        if session.appointment_type == "Patient":
+            patient_slots = [
+                "1. 1:00 PM IST",
+                "2. 1:30 PM IST",
+                "3. 2:00 PM IST",
+                "4. 2:30 PM IST",
+                "5. 3:00 PM IST",
+                "6. 3:30 PM IST",
+                "7. 4:00 PM IST",
+                "8. 4:30 PM IST"
+            ]
+            slots_text = "\n".join(patient_slots)
+            tool_log = McpToolLog(
+                tool_name="get_available_slots",
+                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+                args={"calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT, "category": "Patient", "timezone": settings.TIMEZONE},
+                result={"slots": patient_slots}
+            )
+            msg = (
+                f"Email registered: **{email_val}**.\n\n"
+                f"Querying available patient consultation slots today (1:00 PM – 5:00 PM IST)...\n\n"
+                f"Please select an available 30-minute slot:\n\n{slots_text}\n\n"
+                "Reply with slot number (1-8) or slot time."
+            )
+        else:
+            candidate_slots = calendar_service.get_available_slots()
+            slots_text = "\n".join([f"{idx+1}. {s}" for idx, s in enumerate(candidate_slots)])
+            tool_log = McpToolLog(
+                tool_name="get_available_slots",
+                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+                args={"calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT, "category": "MR", "timezone": settings.TIMEZONE},
+                result={"slots": candidate_slots}
+            )
+            msg = (
+                f"Email registered: **{email_val}**.\n\n"
+                f"Querying Google Calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`) for available MR slots today (10:00 AM – 12:00 PM IST)...\n\n"
+                f"Please select an available 30-minute slot:\n\n{slots_text}\n\n"
+                "Reply with slot number (1-4) or slot time."
+            )
         return session, msg, tool_log
 
     # 5. Collect Company (MR Flow)
@@ -272,21 +305,16 @@ def process_agent_step(
             return session, "Please enter a valid company name.", None
 
         session.company_name = company_val
-        session.step = "SELECT_SLOT"
-
-        candidate_slots = calendar_service.get_available_slots()
-        slots_text = "\n".join([f"{idx+1}. {s}" for idx, s in enumerate(candidate_slots)])
+        session.step = "COLLECT_PHONE"
         tool_log = McpToolLog(
-            tool_name="get_available_slots",
+            tool_name="update_booking_session",
             timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-            args={"calendar_id": settings.DEFAULT_CALENDAR_ACCOUNT, "timezone": settings.TIMEZONE},
-            result={"slots": candidate_slots}
+            args={"session_id": session.session_id, "field": "company_name", "value": company_val},
+            result={"status": "updated"}
         )
         msg = (
             f"Company registered: **{company_val}**.\n\n"
-            f"Querying Google Calendar (`{settings.DEFAULT_CALENDAR_ACCOUNT}`) for available slots today...\n\n"
-            f"Please select an available 30-minute slot:\n\n{slots_text}\n\n"
-            "Reply with slot number (1-4) or slot time."
+            "Please enter your **contact phone number** (e.g., *9876543210*):"
         )
         return session, msg, tool_log
 
@@ -407,9 +435,12 @@ def process_agent_step(
             msg = (
                 f"Please review and confirm your booking details:\n\n"
                 f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
+                f"• **Category:** Medical Representative (MR)\n"
                 f"• **Language:** {session.language}\n"
                 f"• **Attendee Name:** {session.full_name}\n"
                 f"• **Company / Affiliation:** {session.company_name}\n"
+                f"• **Contact Number:** {session.phone}\n"
+                f"• **Email ID:** {session.email}\n"
                 f"• **Time Slot:** {selected_slot}\n"
                 f"• **Target Calendar:** `{settings.DEFAULT_CALENDAR_ACCOUNT}`\n\n"
                 "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."

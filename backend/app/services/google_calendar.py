@@ -106,6 +106,8 @@ class GoogleCalendarService:
                 f"Anam Cara MR Appointment Confirmation for Dr. Dinesh Agarwal Clinic\n"
                 f"Attendee: {full_name}\n"
                 f"Organization / Affiliation: {company_name}\n"
+                f"Contact Phone: {patient_phone or 'N/A'}\n"
+                f"Email: {patient_email or 'N/A'}\n"
                 f"Language: {language}\n"
                 f"Slot: {slot_time}\n"
                 f"Clinic Calendar: {self.calendar_id}"
