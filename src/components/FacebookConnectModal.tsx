@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, CheckCircle2, ShieldCheck, Key, Globe, Calendar, RefreshCw, Cpu, AlertCircle, ArrowRight } from 'lucide-react';
 import type { FacebookMcpConfig } from '../types';
 import { getFacebookMcpConfig, saveFacebookMcpConfig, DEFAULT_CALENDAR_ACCOUNT } from '../services/mrBookingService';
+import { configureMcpInPythonBackend } from '../services/pythonBackendClient';
 
 const FacebookIcon = ({ size = 20, className = "" }: { size?: number; className?: string }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -52,7 +53,7 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
     }, 1200);
   };
 
-  const handleConnectSave = (e: React.FormEvent) => {
+  const handleConnectSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const updated: FacebookMcpConfig = {
       isConnected: true,
@@ -68,6 +69,14 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
 
     saveFacebookMcpConfig(updated);
     setConfig(updated);
+
+    // Sync to Python FastAPI Backend server if online
+    try {
+      await configureMcpInPythonBackend(updated);
+    } catch (err) {
+      // Python backend offline or standalone mode
+    }
+
     onConnectSuccess();
   };
 

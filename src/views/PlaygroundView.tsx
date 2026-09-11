@@ -7,6 +7,7 @@ import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
 import { processMrBookingStep, DEFAULT_CALENDAR_ACCOUNT } from '../services/mrBookingService';
 import { FacebookBookNowSimulator } from '../components/FacebookBookNowSimulator';
+import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 
 const FacebookIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -59,6 +60,13 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
 
   // Developer override for IST Time window testing (10:00 AM - 12:00 PM IST)
   const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(true);
+  const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
+
+  useEffect(() => {
+    checkPythonBackendHealth().then(res => {
+      setIsPythonBackendOnline(res.isOnline);
+    });
+  }, []);
 
   // MR Booking session state
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
@@ -187,26 +195,62 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
 
     try {
       if (isMrBookingAgent) {
-        // Handle via MR Booking Service state machine & MCP connector
-        const result = processMrBookingStep(bookingSession, text, bypassIstCheck);
-        setBookingSession(result.nextSession);
+        // 1. Attempt Python FastAPI Backend API call first
+        const pyHealth = await checkPythonBackendHealth();
+        let responseMsgText = '';
 
-        if (result.mcpToolCall) {
-          setMcpToolLogs(prev => [
-            {
-              toolName: result.mcpToolCall!.toolName,
-              timestamp: new Date().toLocaleTimeString(),
-              args: result.mcpToolCall!.args,
-              result: result.mcpToolCall!.result
-            },
-            ...prev
-          ]);
+        if (pyHealth.isOnline) {
+          const pyRes = await sendAgentStepToPythonBackend(
+            bookingSession.sessionId,
+            text,
+            bypassIstCheck,
+            bookingSession
+          );
+
+          if (pyRes.isSuccess) {
+            setBookingSession(pyRes.nextSession);
+            responseMsgText = pyRes.responseMessage;
+
+            if (pyRes.mcpToolCall) {
+              setMcpToolLogs(prev => [
+                {
+                  toolName: pyRes.mcpToolCall!.toolName,
+                  timestamp: pyRes.mcpToolCall!.timestamp,
+                  args: pyRes.mcpToolCall!.args,
+                  result: pyRes.mcpToolCall!.result
+                },
+                ...prev
+              ]);
+            }
+          } else {
+            // Local fallback if API error
+            const fallbackResult = processMrBookingStep(bookingSession, text, bypassIstCheck);
+            setBookingSession(fallbackResult.nextSession);
+            responseMsgText = fallbackResult.responseMessage;
+          }
+        } else {
+          // Local engine execution when Python backend is offline
+          const result = processMrBookingStep(bookingSession, text, bypassIstCheck);
+          setBookingSession(result.nextSession);
+          responseMsgText = result.responseMessage;
+
+          if (result.mcpToolCall) {
+            setMcpToolLogs(prev => [
+              {
+                toolName: result.mcpToolCall!.toolName,
+                timestamp: new Date().toLocaleTimeString(),
+                args: result.mcpToolCall!.args,
+                result: result.mcpToolCall!.result
+              },
+              ...prev
+            ]);
+          }
         }
 
         const agentMsg: ChatMessage = {
           id: `agent-${Date.now()}`,
           sender: 'agent',
-          text: result.responseMessage,
+          text: responseMsgText,
           language: 'English',
           timestamp: 'Just now'
         };
@@ -362,6 +406,24 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                     {bypassIstCheck 
                       ? 'Testing mode active: Allows booking simulation at any time of day.' 
                       : 'Strict mode: Allows booking ONLY between 10:00 AM and 12:00 PM IST.'}
+                  </p>
+                </div>
+
+                {/* Python Backend API Server Status Card */}
+                <div className="p-3 bg-[#0A2540] border border-slate-700 text-white rounded-xl space-y-1.5 text-xs shadow-md">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                      <span className={`w-2 h-2 rounded-full ${isPythonBackendOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                      Python FastAPI Backend:
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${isPythonBackendOnline ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}`}>
+                      {isPythonBackendOnline ? 'ONLINE (Port 8000)' : 'STANDBY (Local Fallback)'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    {isPythonBackendOnline 
+                      ? 'Connected to http://localhost:8000. Playground chat sends live REST API calls to Python backend server.' 
+                      : 'Run `python backend/run_server.py` to start Python FastAPI API server.'}
                   </p>
                 </div>
               </div>
