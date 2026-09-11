@@ -32,7 +32,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   setActiveTab, 
   onOpenPlayground 
 }) => {
-  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(true);
+  const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [showSetupGuide, setShowSetupGuide] = useState<boolean>(false);

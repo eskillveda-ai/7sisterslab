@@ -66,7 +66,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   };
 
   // IST Time window check override for active session
-  const [bypassIstCheck] = useState<boolean>(true);
+  const [bypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
 
   useEffect(() => {
