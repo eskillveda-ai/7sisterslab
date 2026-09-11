@@ -299,11 +299,15 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       </button>
                       <button
                         onClick={() => {
-                          onSelectAgent(agent);
-                          setActiveTab('playground');
+                          window.history.pushState({}, '', '/anam-cara');
+                          if (onOpenLandingPage) {
+                            onOpenLandingPage();
+                          } else {
+                            window.location.href = '/anam-cara';
+                          }
                         }}
                         className="py-2.5 px-3 bg-[#063B45]/10 hover:bg-[#063B45]/20 text-[#063B45] rounded-xl text-xs font-bold transition-all"
-                        title="Open in Playground"
+                        title="Open public landing page"
                       >
                         <Sparkles size={14} />
                       </button>

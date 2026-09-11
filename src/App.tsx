@@ -94,6 +94,7 @@ export function App() {
               setSelectedAgent(agent);
               setActiveTab('playground');
             }}
+            onOpenLandingPage={() => setIsDedicatedBookingLanding(true)}
             selectedLanguage={selectedLanguage}
           />
         )}

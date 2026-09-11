@@ -52,39 +52,33 @@ def process_agent_step(
     # 1. Trigger or Reset
     if session.step == "TRIGGERED" or input_upper in ["BOOK", "RESTART", "RESET"]:
         is_within_window, ist_time_str = check_ist_window(bypass_ist_window)
-
-        if not is_within_window:
-            session.step = "OUTSIDE_WINDOW"
-            tool_log = McpToolLog(
-                tool_name="verify_booking_window",
-                timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-                args={"timezone": settings.TIMEZONE, "allowed_window": "10:00-12:00 IST"},
-                result={"is_within_window": False, "current_ist_time": ist_time_str}
-            )
-            msg = (
-                f"Appointments for Dr. Dinesh Agarwal Clinic are scheduled during our consultation booking window "
-                f"between 10:00 AM and 12:00 PM IST (Current time: {ist_time_str}). Please send BOOK during this window."
-            )
-            return session, msg, tool_log
-
         session.step = "CONFIRM_MR_ELIGIBILITY"
         tool_log = McpToolLog(
             tool_name="get_clinic_agent_config",
             timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
-            args={"page_id": session.sender_id, "timezone": settings.TIMEZONE},
+            args={"page_id": session.sender_id, "timezone": settings.TIMEZONE, "mr_window_open": is_within_window},
             result={
                 "status": "active",
                 "clinic": "Dr. Dinesh Agarwal Clinic",
-                "calendar_account": settings.DEFAULT_CALENDAR_ACCOUNT
+                "calendar_account": settings.DEFAULT_CALENDAR_ACCOUNT,
+                "mr_window_open": is_within_window,
+                "current_ist_time": ist_time_str
             }
+        )
+
+        mr_notice = (
+            "\n\n> MR appointments are currently unavailable outside **10:00 AM - 12:00 PM IST**. Patient appointments remain available at any time."
+            if not is_within_window else ""
         )
         msg = (
             f"Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for "
-            f"**Dr. Dinesh Agarwal Clinic** (`{settings.DEFAULT_CALENDAR_ACCOUNT}`).\n\n"
+            f"**Dr. Dinesh Agarwal Clinic**.\n\n"
             "Please select your appointment category:\n\n"
-            "• **1. Medical Representative (MR) Consultation**\n"
+            "• **1. Medical Representative (MR) Consultation**"
+            f"{ ' *(currently unavailable)*' if not is_within_window else '' }\n"
             "• **2. Patient Consultation / General Visit**\n\n"
             "*Reply with 1 or 2 to continue.*"
+            f"{mr_notice}"
         )
         return session, msg, tool_log
 

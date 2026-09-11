@@ -1,18 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { ChatMessage, MrBookingSession, TabType } from '../types';
 import { 
   processMrBookingStep, 
-  DEFAULT_CALENDAR_ACCOUNT, 
+  DISPLAY_CALENDAR_ACCOUNT,
   CLINIC_NAME,
   createIcsCalendarDataUri, 
-  createClinicMailtoLink 
+  createClinicMailtoLink,
+  checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
 import { Logo } from '../components/Logo';
 import { 
   Send, Mic, ShieldCheck, Clock, CheckCircle2, ArrowLeft, 
-  Copy, Calendar, MapPin, Building2,
-  Check, ChevronDown, ChevronUp, Download, Mail, Info, RefreshCw, ExternalLink
+  MapPin, Building2, ChevronDown, ChevronUp, Download, Mail, RefreshCw, ExternalLink
 } from 'lucide-react';
 
 interface AnamCaraLandingPageProps {
@@ -22,25 +22,13 @@ interface AnamCaraLandingPageProps {
 
 const CLINIC_HOURS = '10:00 AM – 12:00 PM IST';
 
-const FacebookIcon = ({ size = 18, className = "" }: { size?: number; className?: string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-  </svg>
-);
-
 export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({ 
   setActiveTab, 
   onOpenPlayground 
 }) => {
   const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
-  const [copiedType, setCopiedType] = useState<string | null>(null);
-  const [showSetupGuide, setShowSetupGuide] = useState<boolean>(false);
   const [showMcpLogs, setShowMcpLogs] = useState<boolean>(false);
-
-  // Landing Page URLs for Facebook configuration
-  const localLandingUrl = `${window.location.origin}/anam-cara`;
-  const productionSuggestedUrl = `https://7sisterslab.com/anam-cara`;
 
   // Session state for Anam Cara
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
@@ -69,6 +57,14 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   const [inputText, setInputText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    chatContainerRef.current?.scrollTo({
+      top: chatContainerRef.current.scrollHeight,
+      behavior: 'smooth'
+    });
+  }, [messages, isGenerating]);
 
   // Check Python backend health on mount & init session
   useEffect(() => {
@@ -98,10 +94,30 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
     }]);
   }, []);
 
-  const handleCopy = (text: string, type: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedType(type);
-    setTimeout(() => setCopiedType(null), 2500);
+  const streamAgentText = (text: string, onComplete?: () => void) => {
+    const agentId = `agent-${Date.now()}`;
+    setMessages(prev => [...prev, {
+      id: agentId,
+      sender: 'agent',
+      text: '',
+      language: 'English',
+      timestamp: 'Just now'
+    }]);
+
+    let index = 0;
+    const interval = window.setInterval(() => {
+      index += 1;
+      setMessages(prev => {
+        const last = prev[prev.length - 1];
+        if (!last || last.id !== agentId) return prev;
+        return [...prev.slice(0, -1), { ...last, text: text.slice(0, index) }];
+      });
+
+      if (index >= text.length) {
+        window.clearInterval(interval);
+        onComplete?.();
+      }
+    }, 14);
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -172,18 +188,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
         }
       }
 
-      const agentMsg: ChatMessage = {
-        id: `agent-${Date.now()}`,
-        sender: 'agent',
-        text: responseText,
-        language: 'English',
-        timestamp: 'Just now'
-      };
-
-      setMessages(prev => [...prev, agentMsg]);
+      streamAgentText(responseText, () => setIsGenerating(false));
     } catch (err) {
       console.error('Error in Anam Cara step:', err);
-    } finally {
       setIsGenerating(false);
     }
   };
@@ -247,13 +254,8 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
             </div>
           </div>
 
-          {/* Target Calendar & Navigation */}
+          {/* Navigation */}
           <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-teal-950/90 border border-teal-800 text-teal-300 text-xs font-mono">
-              <Calendar size={13} className="text-teal-400" />
-              <span>Target: <strong className="text-white">{DEFAULT_CALENDAR_ACCOUNT}</strong></span>
-            </div>
-
             {onOpenPlayground && (
               <button
                 onClick={onOpenPlayground}
@@ -282,105 +284,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
       {/* Main Body */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
         
-        {/* Banner: Facebook Page "Book Now" Button Configuration & Direct URL Bar */}
-        <div className="bg-gradient-to-r from-[#eaf8f4] via-[#f5faf9] to-[#eef4ff] p-5 sm:p-6 rounded-3xl border border-teal-200 shadow-xl space-y-4">
-          
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#1877F2] text-white flex items-center justify-center shadow-lg shadow-blue-600/30">
-                <FacebookIcon size={26} className="text-white" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300 bg-blue-500/20 px-2.5 py-0.5 rounded-full border border-blue-400/30">
-                    Facebook Page CTA Destination
-                  </span>
-                  <span className="text-[10px] font-bold text-teal-300 bg-teal-950 px-2 py-0.5 rounded-full border border-teal-800">
-                    Live Anam Cara Agent
-                  </span>
-                </div>
-                <h1 className="text-lg sm:text-xl font-extrabold text-white mt-1">
-                  Anam Cara — Dr. Dinesh Agarwal Clinic Landing Page
-                </h1>
-              </div>
-            </div>
-
-            {/* Quick action buttons */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowSetupGuide(!showSetupGuide)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-200 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl transition-all border border-slate-700"
-              >
-                <Info size={13} className="text-teal-400" />
-                <span>{showSetupGuide ? 'Hide Setup Guide' : 'Facebook Button Setup Guide'}</span>
-                {showSetupGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-            </div>
-          </div>
-
-          {/* Facebook Page Landing URL Copy Box */}
-          <div className="p-4 bg-[#051114]/90 rounded-2xl border border-teal-950 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                <FacebookIcon size={14} className="text-[#1877F2]" />
-                Landing Page URL for Facebook Page "Book Now" Button:
-              </span>
-              <span className="text-[11px] text-slate-400 font-medium">
-                Paste this into Meta Business Suite or Facebook Page Action Button
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-              <div className="md:col-span-8 p-3 rounded-xl bg-[#091E24] border border-teal-900/60 font-mono text-xs text-teal-300 break-all select-all">
-                {localLandingUrl}
-              </div>
-              <div className="md:col-span-4 flex items-center gap-2">
-                <button
-                  onClick={() => handleCopy(localLandingUrl, 'local')}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-4 py-3 text-xs font-bold text-white bg-[#1877F2] hover:bg-blue-600 rounded-xl shadow transition-all"
-                >
-                  {copiedType === 'local' ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copiedType === 'local' ? 'Copied URL!' : 'Copy Landing URL'}</span>
-                </button>
-                <button
-                  onClick={() => handleCopy(productionSuggestedUrl, 'prod')}
-                  className="px-3 py-3 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all border border-slate-700"
-                  title="Copy production domain URL (7sisterslab.com/anam-cara)"
-                >
-                  {copiedType === 'prod' ? 'Copied Prod!' : 'Copy Prod URL'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Collapsible Setup Guide */}
-          {showSetupGuide && (
-            <div className="p-4 bg-[#06161B] rounded-2xl border border-teal-900/50 space-y-3 text-xs text-slate-300">
-              <h4 className="font-bold text-white flex items-center gap-2 text-sm">
-                <ShieldCheck size={16} className="text-teal-400" />
-                How to link Anam Cara to your Facebook Page "Book Now" button in 3 steps:
-              </h4>
-              <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                <li className="p-3 bg-[#081F26] rounded-xl border border-teal-900/40 space-y-1">
-                  <span className="w-5 h-5 rounded-full bg-[#1877F2] text-white font-bold text-[11px] inline-flex items-center justify-center mr-1.5">1</span>
-                  <strong className="text-white">Open Facebook Page</strong>
-                  <p className="text-[11px] text-slate-400">Navigate to Dr. Dinesh Agarwal Clinic's Facebook or Meta Business Page as admin.</p>
-                </li>
-                <li className="p-3 bg-[#081F26] rounded-xl border border-teal-900/40 space-y-1">
-                  <span className="w-5 h-5 rounded-full bg-[#1877F2] text-white font-bold text-[11px] inline-flex items-center justify-center mr-1.5">2</span>
-                  <strong className="text-white">Edit Action Button</strong>
-                  <p className="text-[11px] text-slate-400">Click "Edit Action Button" (or "Add a button") &gt; Select the <strong>"Book Now"</strong> or <strong>"Contact Us"</strong> option.</p>
-                </li>
-                <li className="p-3 bg-[#081F26] rounded-xl border border-teal-900/40 space-y-1">
-                  <span className="w-5 h-5 rounded-full bg-[#1877F2] text-white font-bold text-[11px] inline-flex items-center justify-center mr-1.5">3</span>
-                  <strong className="text-white">Paste Landing URL</strong>
-                  <p className="text-[11px] text-slate-400">Choose "Link to Website", paste <code className="text-teal-300 font-mono">{localLandingUrl}</code> and click Save.</p>
-                </li>
-              </ol>
-            </div>
-          )}
-
-        </div>
+        {/* Public booking page only; Facebook config details intentionally hidden */}
 
         {/* 2-Column Content Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -395,46 +299,46 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   <Building2 size={24} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">{CLINIC_NAME}</h3>
-                  <span className="text-[11px] text-teal-400 font-semibold flex items-center gap-1">
+                  <h3 className="text-sm font-bold text-slate-900">{CLINIC_NAME}</h3>
+                  <span className="text-[11px] text-teal-600 font-semibold flex items-center gap-1">
                     <MapPin size={11} /> Guwahati, Assam
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Official automated appointment desk for Medical Representatives (MRs) and clinical consultation booking powered by Anam Cara.
               </p>
 
-              <div className="space-y-2.5 text-xs text-slate-300 pt-3 border-t border-teal-950">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Target Calendar:</span>
-                  <span className="font-mono text-teal-300 font-semibold bg-teal-950/80 px-2 py-0.5 rounded border border-teal-800/80">
-                    {DEFAULT_CALENDAR_ACCOUNT}
+              <div className="space-y-2.5 text-xs text-slate-700 pt-3 border-t border-teal-100">
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
+                  <span className="text-slate-600 font-medium">Calendar:</span>
+                  <span className="font-mono text-teal-700 font-semibold bg-teal-50 px-2 py-0.5 rounded border border-teal-200 break-all">
+                    {DISPLAY_CALENDAR_ACCOUNT}
                   </span>
                 </div>
 
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Booking Window:</span>
-                  <span className="font-bold text-amber-300 font-mono flex items-center gap-1">
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
+                  <span className="text-slate-500 font-medium">Booking Window:</span>
+                  <span className="font-bold text-amber-700 font-mono flex items-center gap-1 break-words">
                     <Clock size={12} /> {CLINIC_HOURS}
                   </span>
                 </div>
 
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Timezone:</span>
-                  <span className="font-semibold text-slate-200">Asia/Kolkata (IST)</span>
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
+                  <span className="text-slate-500 font-medium">Timezone:</span>
+                  <span className="font-semibold text-slate-800">Asia/Kolkata (IST)</span>
                 </div>
 
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Available Slots:</span>
-                  <span className="text-slate-200 font-mono text-[11px]">10:00, 10:30, 11:00, 11:30</span>
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
+                  <span className="text-slate-500 font-medium">Available Slots:</span>
+                  <span className="text-slate-800 font-mono text-[11px] break-words">10:00, 10:30, 11:00, 11:30</span>
                 </div>
 
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Policy:</span>
-                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                    <ShieldCheck size={12} /> 1 MR visit/company/mo
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-start">
+                  <span className="text-slate-500 font-medium">Policy:</span>
+                  <span className="text-emerald-700 font-semibold flex items-center gap-1 break-words">
+                    <ShieldCheck size={12} /> 1 MR visit per company per month
                   </span>
                 </div>
               </div>
@@ -451,8 +355,8 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
             {/* Live IST Check Toggle */}
             <div className="bg-white/90 p-4 rounded-3xl border border-teal-100 space-y-2 text-xs shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-200">IST Booking Window Validation:</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-bold text-slate-700">IST Booking Window Validation:</span>
                 <button
                   onClick={() => setBypassIstCheck(!bypassIstCheck)}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors ${
@@ -462,7 +366,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   {bypassIstCheck ? 'Active (Test Anytime)' : 'Strict 10-12 PM IST'}
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 leading-relaxed">
+              <p className="text-[10px] text-slate-600 leading-relaxed">
                 {bypassIstCheck 
                   ? 'Testing mode enabled: Allows testing Anam Cara outside 10:00 AM - 12:00 PM IST.' 
                   : 'Strict mode: Enforces the real clinic 10:00 AM – 12:00 PM IST policy.'}
@@ -473,10 +377,10 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
             <div className="bg-white/90 p-4 rounded-3xl border border-teal-100 space-y-2.5 shadow-sm">
               <button 
                 onClick={() => setShowMcpLogs(!showMcpLogs)}
-                className="w-full flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white transition-colors"
+                className="w-full flex items-center justify-between text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors"
               >
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-teal-400" />
+                  <CheckCircle2 size={14} className="text-teal-600" />
                   Calendar Tools Diagnostics ({mcpLogs.length})
                 </span>
                 {showMcpLogs ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -510,23 +414,23 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
             <div className="bg-white/95 rounded-3xl p-5 sm:p-6 border border-teal-100 shadow-xl shadow-teal-100/70 flex flex-col h-[calc(100vh-13rem)] min-h-[540px] max-h-[760px] justify-between relative overflow-hidden">
               
               {/* Agent Session Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-teal-900/50">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-teal-200">
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500 to-[#087E8B] text-white flex items-center justify-center font-bold text-lg shadow-md">
                       AC
                     </div>
-                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-[#0A2228] rounded-full animate-pulse" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full animate-pulse" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-sm sm:text-base font-bold text-white">Anam Cara</h2>
-                      <span className="text-[10px] font-bold text-teal-300 bg-teal-950 px-2 py-0.5 rounded-full border border-teal-800">
+                      <h2 className="text-sm sm:text-base font-bold text-slate-800">Anam Cara</h2>
+                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
                         Official Booking Agent
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      Dr. Dinesh Agarwal Clinic · Calendar: <span className="text-teal-300 font-mono">{DEFAULT_CALENDAR_ACCOUNT}</span>
+                    <p className="text-[11px] text-slate-600">
+                      Dr. Dinesh Agarwal Clinic · Secure calendar invite
                     </p>
                   </div>
                 </div>
@@ -544,7 +448,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
               </div>
 
               {/* Chat Message Stream */}
-              <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
+              <div ref={chatContainerRef} className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -572,17 +476,18 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                           {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                             <div className="flex flex-wrap gap-2">
                               <button
-                                onClick={() => handleSendMessage('1. MR appointment')}
-                                className="px-3.5 py-2 bg-[#1877F2] text-white rounded-xl font-bold text-xs hover:bg-blue-600 transition-all shadow flex items-center gap-1.5"
+                                onClick={() => handleSendMessage('1. MR Appointment')}
+                                disabled={!checkIstWindow(bypassIstCheck).isWithinWindow}
+                                className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all shadow flex items-center gap-1.5 ${checkIstWindow(bypassIstCheck).isWithinWindow ? 'bg-[#1877F2] text-white hover:bg-blue-600' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
                               >
                                 <Building2 size={13} />
-                                1. MR Appointment (Pharma Representative)
+                                1. MR Appointment
                               </button>
                               <button
-                                onClick={() => handleSendMessage('2. Patient appointment')}
+                                onClick={() => handleSendMessage('2. Patient Appointment')}
                                 className="px-3.5 py-2 bg-[#0A262E] text-slate-200 rounded-xl font-bold text-xs hover:bg-[#0E3540] transition-all border border-teal-900/60"
                               >
-                                2. Patient Consultation Info
+                                2. Patient Appointment
                               </button>
                             </div>
                           )}
@@ -651,7 +556,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                                   <CheckCircle2 size={14} /> Appointment Confirmed!
                                 </div>
                                 <p className="text-[11px]">
-                                  Scheduled with {CLINIC_NAME} on calendar <strong>{DEFAULT_CALENDAR_ACCOUNT}</strong>.
+                                  Scheduled with {CLINIC_NAME} in the private clinic calendar.
                                 </p>
                               </div>
 
@@ -757,9 +662,9 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
 
       {/* Footer */}
       <footer className="border-t border-teal-950/80 bg-[#051216] py-4 px-4 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-slate-600">
           <span>Dr. Dinesh Agarwal Clinic &middot; Powered by 7SistersLab Anam Cara</span>
-          <span>Target Calendar: <strong className="text-teal-400 font-mono">{DEFAULT_CALENDAR_ACCOUNT}</strong></span>
+          <span>Calendar: <strong className="text-teal-700 font-mono">{DISPLAY_CALENDAR_ACCOUNT}</strong></span>
         </div>
       </footer>
 

@@ -118,7 +118,7 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
             <div className="text-xs text-amber-900 leading-normal">
               <p className="font-semibold">Facebook Account Not Linked via MCP</p>
               <p className="mt-0.5 text-amber-800">
-                Clicking the <strong>Book Now</strong> button requires an active Meta Webhook subscription linked to target Google Calendar account <code className="bg-amber-100 text-amber-950 px-1 py-0.5 rounded font-mono">{DEFAULT_CALENDAR_ACCOUNT}</code>.
+                Clicking the <strong>Book Now</strong> button requires an active Meta Webhook subscription linked to a private Google Calendar target.
               </p>
             </div>
           </div>
@@ -196,7 +196,7 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
                 value={calendarAccount}
                 onChange={(e) => setCalendarAccount(e.target.value)}
                 required
-                placeholder="sujeetpandey502@gmail.com"
+                placeholder="Private scheduling target"
                 className="w-full px-3 py-2 text-xs font-mono bg-teal-50/50 border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-teal-900"
               />
             </div>
