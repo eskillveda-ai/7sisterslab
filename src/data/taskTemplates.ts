@@ -65,6 +65,14 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     iconName: 'Briefcase',
     gradient: 'from-cyan-600 to-blue-700',
     badge: 'Career'
+  },
+  {
+    id: 'chatdoc',
+    name: 'Chat with Docs',
+    shortDesc: 'Chat, query & analyze PPT, DOC, JSON, and PDF files (max 5MB)',
+    iconName: 'FileSearch',
+    gradient: 'from-violet-600 to-indigo-700',
+    badge: 'DeepSeek Doc QA'
   }
 ];
 
@@ -540,6 +548,132 @@ export const SAMPLE_TASK_TEMPLATES: TaskTemplate[] = [
           tech: 'IoT, Python, Chart.js',
           description: 'Real-time telemetry monitor tracking soil pH and moisture in organic tea gardens.'
         }
+      ]
+    }
+  },
+
+  // 7. CHAT WITH DOCS (PDF, JSON, DOC, PPT - MAX 5MB)
+  {
+    id: 'doc-tourism-policy-pdf',
+    taskType: 'chatdoc',
+    title: 'Northeast Eco-Tourism Vision 2030 (PDF)',
+    description: 'DeepSeek deep analysis and QA on the 48-page regional tourism development masterplan.',
+    category: 'Policy & Tourism',
+    iconName: 'FileText',
+    tags: ['PDF', 'Eco-Tourism', 'DeepSeek', 'Policy'],
+    promptSuggestion: 'Analyze the attached Northeast Eco-Tourism Vision 2030 PDF. What are the key environmental safeguards, community revenue-sharing models, and projected visitor targets for Meghalaya and Arunachal Pradesh?',
+    sampleOutput: {
+      fileName: 'Northeast_Eco_Tourism_Vision_2030.pdf',
+      fileType: 'pdf',
+      fileSizeBytes: 3355443, // 3.2 MB
+      fileSizeFormatted: '3.2 MB',
+      pageCount: 48,
+      status: 'Parsed & Indexed',
+      modelUsed: 'DeepSeek-V3 (Doc QA Engine)',
+      summary: 'Comprehensive regional blueprint for high-value, low-footprint eco-tourism across the Eight Northeastern States. Prioritizes indigenous homestays, living root bridge conservation corridors, and zero-plastic biospheres.',
+      keyTakeaways: [
+        'Community Revenue Share: 65% of park conservation fees distributed directly to village panchayats.',
+        'Target Footfall: 1.8M regulated visitors by 2030 with mandatory digital eco-passes.',
+        'Meghalaya Living Bridges: Declared protected UNESCO heritage buffer zone with carrying capacity limits of 400 tourists/day.',
+        'Arunachal Forest Reserves: Birding & bio-research eco-lodges exempt from local commercial tax for 5 years.'
+      ],
+      suggestedQuestions: [
+        'What are the penalties for unauthorized construction in buffer zones?',
+        'How does the revenue-sharing model support Khasi & Garo tribal councils?',
+        'What eco-tourism grants are available for local homestay entrepreneurs?'
+      ]
+    }
+  },
+  {
+    id: 'doc-ai-dataset-schema-json',
+    taskType: 'chatdoc',
+    title: 'Assam AI Sovereign Infrastructure Policy (JSON)',
+    description: 'DeepSeek structured schema breakdown of state sovereign cloud API specifications and data residency rules.',
+    category: 'Technology & JSON',
+    iconName: 'FileCode',
+    tags: ['JSON', 'Sovereign AI', 'API', 'Data Architecture'],
+    promptSuggestion: 'Parse this Assam AI Infrastructure JSON configuration. Summarize data sovereignty constraints, encryption protocols, and allowed external model endpoints.',
+    sampleOutput: {
+      fileName: 'assam_sovereign_ai_config.json',
+      fileType: 'json',
+      fileSizeBytes: 1153433, // 1.1 MB
+      fileSizeFormatted: '1.1 MB',
+      nodeCount: 1420,
+      status: 'Parsed & Indexed',
+      modelUsed: 'DeepSeek-V3 (Doc QA Engine)',
+      summary: 'Machine-readable JSON schema defining state datacenter compute allocations, local model hosting requirements, and Indic language translation pipeline parameters for civil service portals.',
+      keyTakeaways: [
+        'Data Residency: 100% of biometric and citizen land records strictly confined within Guwahati tier-4 datacenter.',
+        'Security Protocol: AES-256 at rest, TLS 1.3 in transit with sovereign key management.',
+        'Model Routing: Primary reasoning assigned to local DeepSeek cluster; translation routed to Sarvam Indic gateway.',
+        'Latency SLA: 99.9% uptime with p95 response time under 450ms for citizen inquiries.'
+      ],
+      suggestedQuestions: [
+        'Which API endpoints have rate limits enabled?',
+        'How are non-English citizen queries routed according to the schema?',
+        'What are the backup datacenter failover procedures?'
+      ]
+    }
+  },
+  {
+    id: 'doc-silk-export-proposal-docx',
+    taskType: 'chatdoc',
+    title: 'Muga & Eri Silk Export Consortium Agreement (DOCX)',
+    description: 'DeepSeek legal & commercial agreement review detailing export pricing, GI tag certification, and arbitration.',
+    category: 'Trade & DOCX',
+    iconName: 'FileText',
+    tags: ['DOCX', 'Muga Silk', 'Export', 'Contract'],
+    promptSuggestion: 'Review this Muga & Eri Silk Consortium Agreement DOCX. What are the quality standards required for GI certification, payment milestones, and dispute resolution clauses?',
+    sampleOutput: {
+      fileName: 'Muga_Eri_Silk_Consortium_Agreement.docx',
+      fileType: 'docx',
+      fileSizeBytes: 2936012, // 2.8 MB
+      fileSizeFormatted: '2.8 MB',
+      wordCount: 14200,
+      status: 'Parsed & Indexed',
+      modelUsed: 'DeepSeek-V3 (Doc QA Engine)',
+      summary: 'Tripartite agreement between handloom weaving cooperatives in Sualkuchi, state export council, and international luxury apparel distributors for authentic GI-tagged Golden Muga silk.',
+      keyTakeaways: [
+        'GI Certification: 100% yarn purity verified through Central Silk Board spectroscopic assay before export sealing.',
+        'Payment Terms: 40% upfront deposit, 40% against bill of lading, 20% on destination customs clearance.',
+        'Dispute Resolution: Arbitration seated in Guwahati High Court with mediation by Assam Chamber of Commerce.',
+        'Sustainability Clause: Zero toxic chemical dyes; 100% organic sericulture and humane non-violent Eri (Ahimsa) silk.'
+      ],
+      suggestedQuestions: [
+        'What happens if a silk shipment fails the purity assay?',
+        'How are currency exchange fluctuations hedged in the contract?',
+        'What are the export minimum volume commitments for 2026-2027?'
+      ]
+    }
+  },
+  {
+    id: 'doc-bamboo-grid-deck-pptx',
+    taskType: 'chatdoc',
+    title: 'Bamboo Bio-Energy Grid Investor Deck (PPTX)',
+    description: 'DeepSeek extraction and slide-by-slide investor summary of the 20-slide biomass energy venture deck.',
+    category: 'Investor Deck & PPTX',
+    iconName: 'Presentation',
+    tags: ['PPTX', 'Bamboo', 'Clean Energy', 'Pitch Deck'],
+    promptSuggestion: 'Summarize the Bamboo Bio-Energy Grid PPTX presentation. Extract the unit economics, CAPEX requirements for power plants, and projected IRR for Series-A investors.',
+    sampleOutput: {
+      fileName: 'Bamboo_Bio_Energy_Grid_SeriesA.pptx',
+      fileType: 'pptx',
+      fileSizeBytes: 4718592, // 4.5 MB (< 5MB limit)
+      fileSizeFormatted: '4.5 MB',
+      slideCount: 20,
+      status: 'Parsed & Indexed',
+      modelUsed: 'DeepSeek-V3 (Doc QA Engine)',
+      summary: '20-slide venture deck pitching decentralized biomass micro-grids converting wild bamboo waste in Mizoram & Tripura into baseload 24/7 green power and biochar carbon credits.',
+      keyTakeaways: [
+        'Total Ask: $6.5M Series-A for deployment of 12 modular 1.5MW gasification plants.',
+        'Unit Economics: Electricity generated at ₹4.20/kWh with long-term PPA off-take at ₹6.80/kWh.',
+        'Carbon Offsets: Generates 85,000 verified carbon standard (VCS) biochar credits per annum.',
+        'Projected Financials: Projected $18M ARR by Year 3 with an estimated 28.5% IRR.'
+      ],
+      suggestedQuestions: [
+        'What is the payback period per 1.5MW biomass gasification module?',
+        'How is bamboo feedstock supply guaranteed during monsoon seasons?',
+        'Who are the strategic co-investors in the Series-A round?'
       ]
     }
   }

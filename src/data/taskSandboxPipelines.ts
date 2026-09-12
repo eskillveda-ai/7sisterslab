@@ -388,5 +388,77 @@ export const TASK_SANDBOX_PIPELINES: Record<TaskType, TaskPipeline> = {
         estimatedDurationMs: 600
       }
     ]
+  },
+  chatdoc: {
+    taskType: 'chatdoc',
+    title: 'Document Analysis & DeepSeek QA Pipeline',
+    description: 'Multi-stage parsing, 5MB security validation, and DeepSeek-V3 document reasoning for PPT, DOC, JSON, and PDF files.',
+    stages: [
+      {
+        step: 1,
+        name: 'File Verification & 5MB Ceiling Check',
+        shortDesc: 'Validating file format (.ppt, .doc, .json, .pdf) and enforcing 5MB limit.',
+        details: 'Performs strict binary inspection, verifies file extension, and confirms file size <= 5,242,880 bytes (5MB).',
+        logs: [
+          '[SECURITY_GUARD] Inspecting file headers and MIME boundary',
+          '[SIZE_VALIDATOR] Enforcing maximum 5MB size limit: Status PASS',
+          '[FORMAT_DETECTOR] Supported format confirmed: PPT / DOC / JSON / PDF'
+        ],
+        samplePayloadPreview: '{\n  "maxAllowedSizeBytes": 5242880,\n  "validation": "PASSED",\n  "formats": ["pdf", "doc", "docx", "ppt", "pptx", "json"]\n}',
+        estimatedDurationMs: 650
+      },
+      {
+        step: 2,
+        name: 'Document Parsing & Structure Extraction',
+        shortDesc: 'Extracting text streams, AST tables, slide titles, and JSON trees.',
+        details: 'Parses document hierarchy, isolates section headers, extracts tabular rows, and preserves semantic document outline.',
+        logs: [
+          '[PARSER_ENGINE] Unpacking text streams and vector glyphs',
+          '[TABLE_EXTRACTOR] Reconstructing nested data tables and lists',
+          '[METADATA_INDEXER] Extracting author, page count, and section markers'
+        ],
+        samplePayloadPreview: '{\n  "extractionStatus": "SUCCESS",\n  "chunksGenerated": 12,\n  "structure": "Hierarchical Outline"\n}',
+        estimatedDurationMs: 750
+      },
+      {
+        step: 3,
+        name: 'DeepSeek-V3 Context Framing & Chunking',
+        shortDesc: 'Building semantic context windows within token allowance.',
+        details: 'Organizes extracted text into optimized reasoning chunks and conditions DeepSeek prompt constraints to prevent token exhaustion.',
+        logs: [
+          '[TOKEN_BUDGET] Allocating DeepSeek-V3 token window (max 2,000 output tokens)',
+          '[SEMANTIC_CHUNKER] Building high-density summary context windows',
+          '[QA_INDEX] Mapping cross-references and citation coordinates'
+        ],
+        samplePayloadPreview: '{\n  "modelEngine": "DeepSeek-V3 Reasoning",\n  "tokenBudget": 2000,\n  "contextTokens": 1420\n}',
+        estimatedDurationMs: 850
+      },
+      {
+        step: 4,
+        name: 'Executive Synthesis & Insight Extraction',
+        shortDesc: 'DeepSeek generates executive abstract, key takeaways, and metrics.',
+        details: 'Distills complex documents into concise executive summaries, actionable insights, and suggested follow-up queries.',
+        logs: [
+          '[DEEPSEEK_REASONING] Generating executive abstract and critical takeaways',
+          '[NUMERICAL_ANALYSIS] Extracting quantitative metrics, dates, and SLA figures',
+          '[SUGGESTED_QA] Synthesizing intelligent follow-up questions'
+        ],
+        samplePayloadPreview: '{\n  "summaryReady": true,\n  "takeawaysCount": 4,\n  "suggestedQuestions": 3\n}',
+        estimatedDurationMs: 750
+      },
+      {
+        step: 5,
+        name: 'Doc Chat Mounting & Interactive QA',
+        shortDesc: 'Mounting interactive document viewer and activating chat queries.',
+        details: 'Renders verified document details, interactive tabbed insights, and connects the user prompt thread to DeepSeek document memory.',
+        logs: [
+          '[UI_MOUNT] Initializing <DocViewer /> component in message thread',
+          '[SESSION_PERSIST] Saving parsed document metadata to conversation state',
+          '[PIPELINE_COMPLETE] Document ready for multi-turn DeepSeek conversation'
+        ],
+        samplePayloadPreview: '{\n  "component": "<DocViewer />",\n  "status": "MOUNTED",\n  "deepSeekEngine": "ACTIVE"\n}',
+        estimatedDurationMs: 650
+      }
+    ]
   }
 };

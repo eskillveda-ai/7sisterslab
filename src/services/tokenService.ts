@@ -97,6 +97,8 @@ class TokenService {
         return 1600; // DeepSeek presentation outline
       case 'resume':
         return 1800; // DeepSeek full CV structure
+      case 'chatdoc':
+        return 2000; // DeepSeek document extraction & QA (max 5MB file parsing)
       case 'song':
         return 1000;
       case 'carousel':

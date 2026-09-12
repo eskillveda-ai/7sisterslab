@@ -25,11 +25,11 @@ export class TaskModelRouter {
   }
 
   public getModelNameForTask(taskType: TaskType): { name: string; provider: 'deepseek' | 'gemini'; badge: string } {
-    if (taskType === 'slide' || taskType === 'resume') {
+    if (taskType === 'slide' || taskType === 'resume' || taskType === 'chatdoc') {
       return {
         name: 'DeepSeek-V3 Reasoning',
         provider: 'deepseek',
-        badge: 'DeepSeek (Slides & Resume)'
+        badge: 'DeepSeek (Slides, Resume & Docs)'
       };
     }
 

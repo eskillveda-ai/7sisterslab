@@ -145,7 +145,7 @@ export interface MrBookingSession {
   updatedAt: string;
 }
 
-export type TaskType = 'general' | 'image' | 'song' | 'slide' | 'carousel' | 'poster' | 'resume';
+export type TaskType = 'general' | 'image' | 'song' | 'slide' | 'carousel' | 'poster' | 'resume' | 'chatdoc';
 
 export interface TaskTemplate {
   id: string;
