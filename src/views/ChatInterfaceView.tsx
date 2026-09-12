@@ -23,7 +23,9 @@ import {
   User,
   LogOut,
   Bot,
-  Cpu
+  Cpu,
+  Zap,
+  RotateCcw
 } from 'lucide-react';
 import type { TaskType, ChatStudioSession, ChatStudioMessage, UserProfile, TaskTemplate } from '../types';
 import { TASK_DEFINITIONS, SAMPLE_TASK_TEMPLATES, getTemplatesByTask } from '../data/taskTemplates';
@@ -31,6 +33,8 @@ import { TASK_SANDBOX_PIPELINES, type TaskPipeline } from '../data/taskSandboxPi
 import { ALL_SUPPORTED_LANGUAGES, sarvamService } from '../services/sarvamService';
 import { storageService } from '../services/storageService';
 import { authService } from '../services/authService';
+import { taskModelRouter } from '../services/taskModelRouter';
+import { tokenService, type TokenQuota } from '../services/tokenService';
 import { AuthModal } from '../components/AuthModal';
 
 import { ResumeViewer } from '../components/chat/ResumeViewer';
@@ -59,6 +63,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(authService.getCurrentUser());
+  const [tokenQuota, setTokenQuota] = useState<TokenQuota>(tokenService.getQuota());
 
   // Chat Sessions & Messages State
   const [sessions, setSessions] = useState<ChatStudioSession[]>([]);
@@ -83,6 +88,14 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   useEffect(() => {
     const unsubscribe = authService.subscribe((user) => {
       setCurrentUser(user);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Subscribe to Token Quota changes
+  useEffect(() => {
+    const unsubscribe = tokenService.subscribe((quota) => {
+      setTokenQuota(quota);
     });
     return unsubscribe;
   }, []);
@@ -242,6 +255,14 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     if (!inputPrompt.trim() || isLoading || !currentSession) return;
 
     const userText = inputPrompt.trim();
+
+    // 1. Token Quota Pre-flight Protection Check
+    const estInputTokens = tokenService.estimateTokens(userText) + 80;
+    if (!tokenService.canAfford(estInputTokens) || tokenQuota.isExhausted) {
+      alert(`Token quota reached! You have consumed your current allowance (${tokenQuota.usedTokens.toLocaleString()} / ${tokenQuota.totalLimit.toLocaleString()} tokens). Please click the Token Reset button to refill.`);
+      return;
+    }
+
     setInputPrompt('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -302,31 +323,67 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
 
       let creationData: any = matchingTemplate ? matchingTemplate.sampleOutput : null;
       let replyContent = '';
-      let modelUsed = 'Gemini 1.5 + Sarvam Indic';
+      let modelUsed = '';
 
-      // If user selected a specific task type and has no exact template match, generate structured or textual output
-      if (selectedTask === 'resume' && !creationData) {
-        // Fallback default resume structure
-        const defaultResume = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'resume-tech-engineer');
-        creationData = defaultResume?.sampleOutput;
-        replyContent = `Here is your ATS-optimized professional resume drafted with 7SistersLabs AI! You can customize sections directly or use the Print/PDF button above.`;
-      } else if (selectedTask === 'slide' && !creationData) {
-        const defaultSlide = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'slide-startup-pitch');
-        creationData = defaultSlide?.sampleOutput;
-        replyContent = `I have generated your presentation outline and slide deck! Use the navigation controls to flip through slides.`;
-      } else if (selectedTask === 'carousel' && !creationData) {
-        const defaultCar = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'car-7sisters-facts');
-        creationData = defaultCar?.sampleOutput;
-        replyContent = `Here is your high-engagement social media carousel cards pack. Ready for Instagram or LinkedIn!`;
-      } else if (selectedTask === 'song' && !creationData) {
-        const defaultSong = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'song-bihu-folk');
-        creationData = defaultSong?.sampleOutput;
-        replyContent = `Here are the lyrics and musical composition arranged in regional melodic tradition. You can click 'Play Chime Preview' to hear an audio melody.`;
-      } else if (selectedTask === 'poster' && !creationData) {
-        const defaultPoster = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'poster-hornbill-fest');
-        creationData = defaultPoster?.sampleOutput;
-        replyContent = `Here is your graphic event poster layout with themed typography and event highlights.`;
-      } else if (selectedTask === 'image' && !creationData) {
+      // MODEL ROUTING BASED ON TASKS:
+      // - Slides & Resume: DeepSeek Model (strictly token-budgeted)
+      // - Other Tasks (Images, Songs, Carousels, Posters, General): Gemini Model (multimodal & Indic)
+      if (selectedTask === 'resume') {
+        const defaultResume = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'resume-tech-engineer')?.sampleOutput;
+        creationData = defaultResume;
+
+        const deepseekRes = await taskModelRouter.executeTaskPrompt(
+          userText,
+          'resume',
+          'You are DeepSeek-V3 professional career strategist. Structure ATS-optimized resume sections, bullet points, and core competencies.'
+        );
+        replyContent = deepseekRes.text;
+        modelUsed = deepseekRes.modelUsed;
+      } else if (selectedTask === 'slide') {
+        const defaultSlide = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'slide-startup-pitch')?.sampleOutput;
+        creationData = defaultSlide;
+
+        const deepseekRes = await taskModelRouter.executeTaskPrompt(
+          userText,
+          'slide',
+          'You are DeepSeek-V3 presentation strategist. Outline high-impact slide titles, key narrative points, and executive presentation architecture.'
+        );
+        replyContent = deepseekRes.text;
+        modelUsed = deepseekRes.modelUsed;
+      } else if (selectedTask === 'carousel') {
+        const defaultCar = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'car-7sisters-facts')?.sampleOutput;
+        creationData = defaultCar;
+
+        const geminiRes = await taskModelRouter.executeTaskPrompt(
+          userText,
+          'carousel',
+          'You are 7SistersLabs Social Media Creative Director. Provide high-converting carousel cards, headline hooks, and engagement drivers.'
+        );
+        replyContent = geminiRes.text;
+        modelUsed = geminiRes.modelUsed;
+      } else if (selectedTask === 'song') {
+        const defaultSong = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'song-bihu-folk')?.sampleOutput;
+        creationData = defaultSong;
+
+        const geminiRes = await taskModelRouter.executeTaskPrompt(
+          userText,
+          'song',
+          'You are 7SistersLabs Folk Music Composer. Provide lyrical verses with traditional regional melodic chord progression.'
+        );
+        replyContent = geminiRes.text;
+        modelUsed = geminiRes.modelUsed;
+      } else if (selectedTask === 'poster') {
+        const defaultPoster = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'poster-hornbill-fest')?.sampleOutput;
+        creationData = defaultPoster;
+
+        const geminiRes = await taskModelRouter.executeTaskPrompt(
+          userText,
+          'poster',
+          'You are 7SistersLabs Graphic & Event Producer. Write punchy poster copy, highlights, date, venue, and ticketing info.'
+        );
+        replyContent = geminiRes.text;
+        modelUsed = geminiRes.modelUsed;
+      } else if (selectedTask === 'image') {
         creationData = {
           prompt: userText,
           aspectRatio: '16:9',
@@ -334,13 +391,27 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
           imageUrl: `https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80`,
           keywords: ['Northeast India', 'Photorealistic', '7Sisters AI']
         };
-        replyContent = `Synthesized visual artwork generated for prompt: "${userText}".`;
+
+        const geminiRes = await taskModelRouter.executeTaskPrompt(
+          userText,
+          'image',
+          'You are 7SistersLabs Visual Prompt Specialist. Describe visual lighting, composition, and authentic regional aesthetic motifs.'
+        );
+        replyContent = geminiRes.text;
+        modelUsed = geminiRes.modelUsed;
       } else {
         // General Chat & Translation
-        const taskInstruction = `Task Mode: ${selectedTask.toUpperCase()}. Provide comprehensive, accurate, and culturally grounded responses.`;
-        const genRes = await sarvamService.generateChatResponse(userText, activeLanguage, taskInstruction);
-        replyContent = genRes.text;
-        modelUsed = genRes.modelUsed;
+        if (activeLanguage !== 'en' && sarvamService.isSarvamConfigured()) {
+          const taskInstruction = `Task Mode: GENERAL. Provide culturally grounded responses in ${activeLanguage}.`;
+          const genRes = await sarvamService.generateChatResponse(userText, activeLanguage, taskInstruction);
+          replyContent = genRes.text;
+          modelUsed = genRes.modelUsed;
+          tokenService.consume(tokenService.estimateTokens(userText), tokenService.estimateTokens(genRes.text));
+        } else {
+          const geminiRes = await taskModelRouter.executeTaskPrompt(userText, 'general');
+          replyContent = geminiRes.text;
+          modelUsed = geminiRes.modelUsed;
+        }
       }
 
       // If translation requested for active language and output is English
@@ -374,7 +445,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
       const errorMsg: ChatStudioMessage = {
         id: `msg_err_${Date.now()}`,
         sender: 'assistant',
-        content: `I encountered an error connecting to the language model. Please verify your connection or try again. (${err.message})`,
+        content: `Encountered an issue generating response: ${err.message}. If tokens were exhausted, click 'Reset Quota' in the top bar.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         taskType: selectedTask
       };
@@ -581,6 +652,32 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
                 <span>{TASK_DEFINITIONS.find((t) => t.id === selectedTask)?.name || 'AI Chat'}</span>
               </span>
 
+              {/* Task-based Model Router Badge (DeepSeek for slides & resume, Gemini for others) */}
+              {(() => {
+                const model = taskModelRouter.getModelNameForTask(selectedTask);
+                const isDeepSeek = model.provider === 'deepseek';
+                return (
+                  <div
+                    className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-all ${
+                      isDeepSeek
+                        ? 'bg-purple-50 border-purple-200 text-purple-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                    title={
+                      isDeepSeek
+                        ? 'Active Model: DeepSeek-V3 (Specialized for Slides & Resume architecture)'
+                        : 'Active Model: Gemini 1.5 Flash (Specialized for Multimodal & Indic generation)'
+                    }
+                  >
+                    <span className={`w-2 h-2 rounded-full ${isDeepSeek ? 'bg-purple-600' : 'bg-emerald-500'} animate-pulse`}></span>
+                    <span className="font-bold">{isDeepSeek ? 'DeepSeek-V3' : 'Gemini 1.5'}</span>
+                    <span className="text-[10px] opacity-75 hidden lg:inline">
+                      ({isDeepSeek ? 'Slides & Resume' : 'General & Media'})
+                    </span>
+                  </div>
+                );
+              })()}
+
               {/* Sample Templates Modal Trigger */}
               <button
                 onClick={() => setIsTemplatesModalOpen(true)}
@@ -594,8 +691,49 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
             </div>
           </div>
 
-          {/* Right Top Actions: Language & Indic Powered Pill & Sandbox */}
+          {/* Right Top Actions: Token Quota, Language & Indic Powered Pill & Sandbox */}
           <div className="flex items-center gap-2">
+            
+            {/* Token Quota Guard Indicator */}
+            <div
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs shadow-xs ${
+                tokenQuota.isExhausted
+                  ? 'bg-red-50 border-red-200 text-red-700'
+                  : tokenQuota.remainingTokens < 3000
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-gray-50 border-gray-200 text-gray-700'
+              }`}
+              title={`Token Usage: ${tokenQuota.usedTokens.toLocaleString()} used of ${tokenQuota.totalLimit.toLocaleString()} token quota`}
+            >
+              <Zap
+                size={13}
+                className={
+                  tokenQuota.isExhausted
+                    ? 'text-red-500 fill-red-500'
+                    : tokenQuota.remainingTokens < 3000
+                    ? 'text-amber-500 fill-amber-500'
+                    : 'text-[#087E8B]'
+                }
+              />
+              <div className="flex items-center gap-1">
+                <span className="hidden sm:inline text-[11px] font-medium text-gray-500">Tokens:</span>
+                <span className={`text-[11px] font-bold ${tokenQuota.isExhausted ? 'text-red-600' : 'text-gray-900'}`}>
+                  {tokenQuota.remainingTokens.toLocaleString()}
+                </span>
+                <span className="text-[10px] text-gray-400">/ {(tokenQuota.totalLimit / 1000).toFixed(0)}k</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  tokenService.resetQuota();
+                  alert('Token allowance reset to 25,000 tokens!');
+                }}
+                className="p-1 hover:bg-gray-200 rounded text-gray-400 hover:text-gray-700 transition-colors ml-0.5 cursor-pointer"
+                title="Refill / Reset Token Allowance"
+              >
+                <RotateCcw size={11} />
+              </button>
+            </div>
             
             {/* Agent Sandbox Inspection Button */}
             <button
@@ -920,6 +1058,37 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
               })}
             </div>
 
+            {/* Token Limit Warning Banner if low or exhausted */}
+            {tokenQuota.remainingTokens < 3000 && (
+              <div
+                className={`p-2 px-3 rounded-xl text-xs flex items-center justify-between gap-2 border animate-fade-in ${
+                  tokenQuota.isExhausted
+                    ? 'bg-red-50 text-red-800 border-red-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                <div className="flex items-center gap-2 truncate">
+                  <Zap size={14} className={tokenQuota.isExhausted ? 'text-red-500 fill-red-500' : 'text-amber-500 fill-amber-500'} />
+                  <span className="font-medium">
+                    {tokenQuota.isExhausted
+                      ? `Token quota exhausted (${tokenQuota.usedTokens.toLocaleString()}/${tokenQuota.totalLimit.toLocaleString()})! Reset your allowance to continue chatting.`
+                      : `Token limit warning: Only ${tokenQuota.remainingTokens.toLocaleString()} tokens remaining.`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    tokenService.resetQuota();
+                    alert('Token quota successfully reset to 25,000 tokens!');
+                  }}
+                  className="px-2.5 py-1 bg-white hover:bg-gray-50 border border-gray-300 rounded-lg shadow-xs text-[11px] font-bold text-gray-700 cursor-pointer flex items-center gap-1 flex-shrink-0"
+                >
+                  <RotateCcw size={11} />
+                  <span>Reset Quota</span>
+                </button>
+              </div>
+            )}
+
             {/* Text Input Box */}
             <form onSubmit={handleSendMessage} className="relative flex items-end bg-gray-50 border border-gray-300 rounded-2xl p-2 focus-within:border-[#087E8B] focus-within:ring-1 focus-within:ring-[#087E8B] transition-all">
               <textarea
@@ -979,7 +1148,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
             </form>
 
             <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
-              <span>Supports 7 Northeast + 12 Indian languages powered by Sarvam AI</span>
+              <span>DeepSeek (Slides & Resume) • Gemini (Media & Indic) • Token Guard Active</span>
               <span>7SistersLabs AI Studio v2.4</span>
             </div>
           </div>

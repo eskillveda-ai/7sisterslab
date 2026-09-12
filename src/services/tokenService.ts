@@ -1,0 +1,150 @@
+import type { TaskType } from '../types';
+
+export interface TokenQuota {
+  usedTokens: number;
+  totalLimit: number;
+  remainingTokens: number;
+  percentageUsed: number;
+  isExhausted: boolean;
+  lastReset: string;
+}
+
+const STORAGE_KEY = '7sisters_token_quota_v1';
+const DEFAULT_LIMIT = 25000; // 25,000 token allowance per session/day
+
+type QuotaListener = (quota: TokenQuota) => void;
+
+class TokenService {
+  private quota: TokenQuota;
+  private listeners: QuotaListener[] = [];
+
+  constructor() {
+    this.quota = this.loadQuota();
+  }
+
+  private loadQuota(): TokenQuota {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Check if 24 hours have passed since last reset
+        const lastResetTime = new Date(parsed.lastReset || Date.now()).getTime();
+        const now = Date.now();
+        if (now - lastResetTime > 24 * 60 * 60 * 1000) {
+          return this.getDefaultQuota();
+        }
+        return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not load token quota:', e);
+    }
+    return this.getDefaultQuota();
+  }
+
+  private getDefaultQuota(): TokenQuota {
+    const quota: TokenQuota = {
+      usedTokens: 0,
+      totalLimit: DEFAULT_LIMIT,
+      remainingTokens: DEFAULT_LIMIT,
+      percentageUsed: 0,
+      isExhausted: false,
+      lastReset: new Date().toISOString()
+    };
+    this.saveQuota(quota);
+    return quota;
+  }
+
+  private saveQuota(quota: TokenQuota) {
+    this.quota = quota;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(quota));
+    } catch (e) {
+      console.warn('Could not save token quota:', e);
+    }
+    this.notify();
+  }
+
+  public subscribe(listener: QuotaListener): () => void {
+    this.listeners.push(listener);
+    listener(this.quota);
+    return () => {
+      this.listeners = this.listeners.filter(l => l !== listener);
+    };
+  }
+
+  private notify() {
+    this.listeners.forEach(l => l(this.quota));
+  }
+
+  public getQuota(): TokenQuota {
+    return this.quota;
+  }
+
+  /**
+   * Approximate tokens: 1 token ~= 4 characters in English, slightly more in Indic scripts
+   */
+  public estimateTokens(text: string): number {
+    if (!text) return 0;
+    return Math.ceil(text.length / 3.6);
+  }
+
+  /**
+   * Max token limits per task to protect from runaway costs
+   */
+  public getMaxOutputTokensForTask(taskType: TaskType): number {
+    switch (taskType) {
+      case 'slide':
+        return 1600; // DeepSeek presentation outline
+      case 'resume':
+        return 1800; // DeepSeek full CV structure
+      case 'song':
+        return 1000;
+      case 'carousel':
+        return 1100;
+      case 'poster':
+        return 800;
+      case 'image':
+        return 600;
+      default:
+        return 1200;
+    }
+  }
+
+  public canAfford(estimatedTokens: number): boolean {
+    return this.quota.remainingTokens >= estimatedTokens;
+  }
+
+  public consume(promptTokens: number, completionTokens: number): { success: boolean; exhausted: boolean } {
+    const totalConsumed = promptTokens + completionTokens;
+    const newUsed = this.quota.usedTokens + totalConsumed;
+    const remaining = Math.max(0, this.quota.totalLimit - newUsed);
+    const isExhausted = remaining <= 0;
+
+    const updated: TokenQuota = {
+      ...this.quota,
+      usedTokens: newUsed,
+      remainingTokens: remaining,
+      percentageUsed: Math.min(100, Math.round((newUsed / this.quota.totalLimit) * 100)),
+      isExhausted
+    };
+
+    this.saveQuota(updated);
+    return { success: !isExhausted, exhausted: isExhausted };
+  }
+
+  public resetQuota(customLimit?: number): TokenQuota {
+    const limit = customLimit || DEFAULT_LIMIT;
+    const reset: TokenQuota = {
+      usedTokens: 0,
+      totalLimit: limit,
+      remainingTokens: limit,
+      percentageUsed: 0,
+      isExhausted: false,
+      lastReset: new Date().toISOString()
+    };
+    this.saveQuota(reset);
+    return reset;
+  }
+}
+
+export const tokenService = new TokenService();
