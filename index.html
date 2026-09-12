@@ -6,6 +6,51 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>7SistersLabs — Ideas for a Brighter Northeast | AI Platform & Language R&D</title>
     <meta name="description" content="7SistersLabs: AI agents built for the languages and realities of Northeast India. Ideas for a brighter Northeast — People, Places, Possibilities." />
+    <script>
+      // Disable and remove Vercel Toolbar from Chat Interface and application
+      (function () {
+        try {
+          document.cookie = '_vercel_toolbar=0; path=/; max-age=0';
+          document.cookie = 'vercel_toolbar=0; path=/; max-age=0';
+          if (window.localStorage) {
+            window.localStorage.setItem('vercel-toolbar-disabled', 'true');
+          }
+        } catch (e) {}
+
+        function purgeVercelToolbar() {
+          const selectors = [
+            'vercel-live-feedback',
+            '#__vercel-toolbar',
+            '[data-vercel-toolbar]',
+            'iframe[src*="vercel.live"]',
+            'iframe[title*="Vercel"]',
+            'div[id^="__vercel"]',
+            'script[src*="vercel.live"]'
+          ];
+          selectors.forEach(function (sel) {
+            var items = document.querySelectorAll(sel);
+            for (var i = 0; i < items.length; i++) {
+              items[i].remove();
+            }
+          });
+        }
+
+        purgeVercelToolbar();
+
+        if (typeof MutationObserver !== 'undefined') {
+          var observer = new MutationObserver(function () {
+            purgeVercelToolbar();
+          });
+          observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true
+          });
+        }
+
+        window.addEventListener('DOMContentLoaded', purgeVercelToolbar);
+        window.addEventListener('load', purgeVercelToolbar);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

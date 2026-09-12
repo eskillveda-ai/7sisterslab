@@ -184,6 +184,27 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [sessions, currentSessionId, isLoading]);
 
+  // Ensure Vercel Toolbar is removed from Chat Interface view
+  useEffect(() => {
+    const purgeToolbar = () => {
+      const selectors = [
+        'vercel-live-feedback',
+        '#__vercel-toolbar',
+        '[data-vercel-toolbar]',
+        'iframe[src*="vercel.live"]',
+        'iframe[title*="Vercel"]',
+        'div[id^="__vercel"]'
+      ];
+      selectors.forEach((sel) => {
+        document.querySelectorAll(sel).forEach((el) => el.remove());
+      });
+    };
+
+    purgeToolbar();
+    const timer = setInterval(purgeToolbar, 500);
+    return () => clearInterval(timer);
+  }, []);
+
   const currentSession = sessions.find((s) => s.id === currentSessionId);
   const activeLangInfo = ALL_SUPPORTED_LANGUAGES.find((l) => l.code === activeLanguage) || ALL_SUPPORTED_LANGUAGES[0];
 
