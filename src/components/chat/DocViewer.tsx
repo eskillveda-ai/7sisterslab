@@ -106,7 +106,7 @@ export const DocViewer: React.FC<DocViewerProps> = ({ data, onAskQuestion }) => 
         <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5 text-cyan-200 text-[11px]">
             <Sparkles size={12} className="text-yellow-300" />
-            <span>Analyzed by {data.modelUsed || 'DeepSeek-V3 Reasoning'}</span>
+            <span>Analyzed by 7Sisters Document Intelligence Engine</span>
           </div>
 
           <div className="flex items-center gap-1 bg-black/20 p-0.5 rounded-lg">
@@ -133,7 +133,7 @@ export const DocViewer: React.FC<DocViewerProps> = ({ data, onAskQuestion }) => 
                   activeTab === 'qa' ? 'bg-white text-[#063B45] font-bold shadow-xs' : 'text-white/80 hover:text-white'
                 }`}
               >
-                DeepSeek QA
+                Document QA
               </button>
             )}
           </div>
@@ -146,7 +146,7 @@ export const DocViewer: React.FC<DocViewerProps> = ({ data, onAskQuestion }) => 
           <div className="space-y-2 animate-fade-in">
             <div className="flex items-center gap-1.5 font-bold text-gray-900 text-xs">
               <Sparkles size={14} className="text-[#087E8B]" />
-              <span>DeepSeek Executive Abstract</span>
+              <span>Sovereign Executive Abstract</span>
             </div>
             <p className="text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-200 leading-relaxed font-sans">
               {data.summary}
@@ -174,19 +174,19 @@ export const DocViewer: React.FC<DocViewerProps> = ({ data, onAskQuestion }) => 
         {activeTab === 'qa' && data.suggestedQuestions && (
           <div className="space-y-2 animate-fade-in">
             <div className="flex items-center gap-1.5 font-bold text-gray-900 text-xs">
-              <HelpCircle size={14} className="text-purple-600" />
-              <span>Suggested DeepSeek Follow-up Queries</span>
+              <HelpCircle size={14} className="text-[#087E8B]" />
+              <span>Suggested Follow-up Queries</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5 pt-1">
               {data.suggestedQuestions.map((q, idx) => (
                 <button
                   key={idx}
                   onClick={() => onAskQuestion && onAskQuestion(q)}
-                  className="w-full text-left p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-900 transition-all text-xs font-medium cursor-pointer flex items-center justify-between group"
+                  className="w-full text-left p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-cyan-50 hover:border-[#087E8B]/40 hover:text-[#063B45] transition-all text-xs font-medium cursor-pointer flex items-center justify-between group"
                 >
                   <span className="truncate pr-2">"{q}"</span>
-                  <span className="text-[10px] text-gray-400 group-hover:text-purple-600 uppercase font-bold flex-shrink-0">
-                    Ask DeepSeek →
+                  <span className="text-[10px] text-gray-400 group-hover:text-[#087E8B] uppercase font-bold flex-shrink-0">
+                    Ask AI →
                   </span>
                 </button>
               ))}
@@ -198,7 +198,7 @@ export const DocViewer: React.FC<DocViewerProps> = ({ data, onAskQuestion }) => 
       {/* 3. Footer info */}
       <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 text-[11px] text-gray-500 flex items-center justify-between">
         <span>File integrity & 5MB ceiling verified by 7Sisters Studio</span>
-        <span className="font-semibold text-[#087E8B]">DeepSeek Doc Processing Engine</span>
+        <span className="font-semibold text-[#087E8B]">7Sisters Cognitive Doc Engine</span>
       </div>
     </div>
   );

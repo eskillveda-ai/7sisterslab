@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import type { TabType } from '../types';
+import type { TabType, UserProfile } from '../types';
 import { Logo } from './Logo';
-import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Zap, Sparkles } from 'lucide-react';
+import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Sparkles, LogOut } from 'lucide-react';
 import { LANGUAGES } from '../data/mockData';
 import { translate } from '../utils/translations';
 
@@ -12,6 +12,9 @@ interface HeaderProps {
   setSelectedLanguage: (lang: string) => void;
   onOpenSearch: () => void;
   onOpenSubscription?: () => void;
+  onOpenAuth?: (mode?: 'signin' | 'signup') => void;
+  currentUser?: UserProfile | null;
+  onLogout?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -20,7 +23,9 @@ export const Header: React.FC<HeaderProps> = ({
   selectedLanguage,
   setSelectedLanguage,
   onOpenSearch,
-  onOpenSubscription
+  onOpenAuth,
+  currentUser,
+  onLogout
 }) => {
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -39,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#063B45]/10 transition-all shadow-sm">
-      {/* Row 1: Primary Brand, Navigation Links & Search */}
+      {/* Row 1: Primary Brand, Navigation Links with Search before Home, & Auth (Sign In / Sign Up) */}
       <div className="max-w-7xl mx-auto px-4 lg:px-8 py-2.5 flex items-center justify-between gap-4">
         
         {/* Official 7 Sisters Labs Logo */}
@@ -47,8 +52,18 @@ export const Header: React.FC<HeaderProps> = ({
           <Logo variant="header" size="md" showTagline={true} />
         </div>
 
-        {/* Desktop Navigation Bar */}
+        {/* Desktop Navigation Bar with Search before Home Tab */}
         <nav className="hidden lg:flex items-center gap-1 bg-[#F0F4F8] p-1.5 rounded-full border border-[#063B45]/10">
+          {/* Quick Search Button before Home Tab */}
+          <button 
+            onClick={onOpenSearch}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#526B74] hover:text-[#063B45] hover:bg-white/70 transition-all cursor-pointer border border-transparent hover:border-[#063B45]/10 mr-0.5"
+            title="Search agents, languages & papers"
+          >
+            <Search size={14} className="text-[#087E8B]" />
+            <span>Search</span>
+          </button>
+
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -73,19 +88,50 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Right Primary Actions: Search & Mobile Menu Toggle */}
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {/* Quick Search Button */}
-          <button 
-            onClick={onOpenSearch}
-            className="p-2 rounded-full text-[#526B74] hover:text-[#063B45] hover:bg-[#F0F4F8] transition-all flex items-center gap-2 border border-transparent hover:border-[#063B45]/10 text-xs font-medium cursor-pointer"
-            title="Search agents, languages & papers"
-          >
-            <Search size={16} />
-            <span className="hidden sm:inline text-xs text-[#526B74]">
-              {translate('btn.search', selectedLanguage)}
-            </span>
-          </button>
+        {/* Right Primary Actions: Sign In / Sign Up & Mobile Menu Toggle */}
+        <div className="flex items-center gap-2.5 flex-shrink-0">
+          {currentUser ? (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 shadow-2xs">
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="w-5 h-5 rounded-full border border-slate-300"
+                />
+                <span className="text-xs font-semibold text-slate-800 max-w-[110px] truncate">
+                  {currentUser.name}
+                </span>
+                <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-bold uppercase">
+                  {currentUser.plan}
+                </span>
+              </div>
+              {onLogout && (
+                <button
+                  onClick={onLogout}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+                  title="Sign Out"
+                >
+                  <LogOut size={15} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => onOpenAuth?.('signin')}
+                className="px-3.5 py-1.5 text-xs font-bold text-[#063B45] hover:text-[#087E8B] hover:bg-slate-100 rounded-full transition-all cursor-pointer"
+              >
+                Sign In
+              </button>
+              <button
+                onClick={() => onOpenAuth?.('signup')}
+                className="px-3.5 py-1.5 text-xs font-bold text-white bg-[#087E8B] hover:bg-[#063B45] shadow-xs rounded-full transition-all cursor-pointer flex items-center gap-1"
+              >
+                <Sparkles size={12} className="text-[#FFD166]" />
+                <span>Sign Up</span>
+              </button>
+            </div>
+          )}
 
           {/* Mobile Menu Toggle */}
           <button
@@ -97,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Row 2 (Next Line): Sovereign Indicator, LLM Plan & Global Language Selector */}
+      {/* Row 2 (Next Line): Sovereign Indicator & Global Language Selector (Hidden on Chat Tab to prevent collision) */}
       <div className="border-t border-[#063B45]/10 bg-slate-50/90 backdrop-blur-xs px-4 lg:px-8 py-1.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
           
@@ -115,22 +161,8 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </div>
 
-          {/* LLM Models & Language Dropdown Controls */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* LLM Models & Subscription Button */}
-            {onOpenSubscription && (
-              <button
-                onClick={onOpenSubscription}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-400/40 bg-amber-50 hover:bg-amber-100/80 text-xs font-bold text-amber-900 transition-all shadow-xs cursor-pointer"
-                title="View LLM Providers & Membership Plans"
-              >
-                <Zap size={13} className="text-amber-600 fill-amber-500" />
-                <span>LLM Models & Plans</span>
-                <span className="text-[9px] bg-amber-600 text-white px-1.5 py-0.2 rounded font-extrabold">Free</span>
-              </button>
-            )}
-
-            {/* Global Language Selector Dropdown */}
+          {/* Global Language Selector (Shown only when NOT on Chat tab to prevent duplication and collision) */}
+          {activeTab !== 'chat' ? (
             <div className="relative flex-shrink-0">
               <button
                 onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
@@ -200,7 +232,12 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#087E8B]"></span>
+              <span>Chat Studio Active • In-Session Language Controls</span>
+            </div>
+          )}
         </div>
       </div>
 

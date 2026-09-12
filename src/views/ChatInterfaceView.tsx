@@ -52,11 +52,13 @@ interface ChatInterfaceViewProps {
   onOpenAuth?: () => void;
   selectedLanguage?: string;
   onSelectLanguage?: (lang: string) => void;
+  onOpenSubscriptionModal?: () => void;
 }
 
 export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   selectedLanguage = 'as',
-  onSelectLanguage
+  onSelectLanguage,
+  onOpenSubscriptionModal
 }) => {
   // Navigation & UI State
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -77,6 +79,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [isListening, setIsListening] = useState<boolean>(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null);
+  const [translatingSlideId, setTranslatingSlideId] = useState<string | null>(null);
 
   // Agent Sandbox Execution State
   const [isSandboxOpen, setIsSandboxOpen] = useState<boolean>(false);
@@ -287,6 +290,71 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     }
   };
 
+  // Translate an entire slide deck into target Northeast or Indic language
+  const handleTranslateSlideDeck = async (msgId: string, slidesData: any, targetLangCode: string) => {
+    if (!slidesData || !slidesData.slides) return;
+    setTranslatingSlideId(msgId);
+    try {
+      // Translate main deck title & subtitle
+      const titleRes = await sarvamService.translate(slidesData.title || '', targetLangCode, 'en');
+      const subtitleRes = slidesData.subtitle
+        ? await sarvamService.translate(slidesData.subtitle, targetLangCode, 'en')
+        : null;
+
+      // Translate each slide's heading, subheading and bullet points
+      const translatedSlides = await Promise.all(
+        slidesData.slides.map(async (s: any) => {
+          const headingRes = await sarvamService.translate(s.heading || '', targetLangCode, 'en');
+          const subheadingRes = s.subheading
+            ? await sarvamService.translate(s.subheading, targetLangCode, 'en')
+            : null;
+
+          const translatedBullets = await Promise.all(
+            (s.bulletPoints || []).map(async (bp: string) => {
+              const bpRes = await sarvamService.translate(bp, targetLangCode, 'en');
+              return bpRes.translatedText || bp;
+            })
+          );
+
+          return {
+            ...s,
+            heading: headingRes.translatedText || s.heading,
+            subheading: subheadingRes?.translatedText || s.subheading,
+            bulletPoints: translatedBullets
+          };
+        })
+      );
+
+      const translatedDeck = {
+        ...slidesData,
+        title: titleRes.translatedText || slidesData.title,
+        subtitle: subtitleRes?.translatedText || slidesData.subtitle,
+        translatedLanguage: targetLangCode,
+        slides: translatedSlides
+      };
+
+      if (currentSession) {
+        const updatedMessages = currentSession.messages.map((m) => {
+          if (m.id === msgId) {
+            return {
+              ...m,
+              creationData: translatedDeck
+            };
+          }
+          return m;
+        });
+
+        const updatedSession = { ...currentSession, messages: updatedMessages };
+        storageService.saveSession(updatedSession);
+        setSessions((prev) => prev.map((s) => (s.id === updatedSession.id ? updatedSession : s)));
+      }
+    } catch (e) {
+      console.error('Slide deck translation error:', e);
+    } finally {
+      setTranslatingSlideId(null);
+    }
+  };
+
   // Apply a sample template
   const handleSelectTemplate = (template: TaskTemplate) => {
     setSelectedTask(template.taskType);
@@ -388,7 +456,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
           `Document File: "${fileInfo.name}" (${fileInfo.type.toUpperCase()}, ${fileInfo.formattedSize}, Verified <= 5MB).
 User Query: ${userText}`,
           'chatdoc',
-          `You are DeepSeek-V3 operating as the Sovereign Document Intelligence Engine for 7SistersLabs.
+          `You are the Sovereign Document Intelligence Engine for 7SistersLabs.
 File Limits: Max 5MB file ceiling strictly verified.
 Task: Deep structure analysis, executive summary, extracted metrics, and answers.
 Provide an analytical, high-precision answer followed by key bulleted takeaways.`
@@ -409,7 +477,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
               summary: deepseekRes.text.slice(0, 280) + (deepseekRes.text.length > 280 ? '...' : ''),
               keyTakeaways: [
                 `File verified under 5MB size limit (${fileInfo.formattedSize}).`,
-                `DeepSeek-V3 analyzed syntax & semantic layout for ${fileInfo.type.toUpperCase()}.`,
+                `7Sisters Cognitive Engine analyzed syntax & semantic layout for ${fileInfo.type.toUpperCase()}.`,
                 `Answered query: "${userText}".`,
                 `Citations and metrics indexed for follow-up questions.`
               ],
@@ -428,7 +496,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         const deepseekRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'resume',
-          'You are DeepSeek-V3 professional career strategist. Structure ATS-optimized resume sections, bullet points, and core competencies.'
+          'You are 7SistersLabs professional career strategist. Structure ATS-optimized resume sections, bullet points, and core competencies.'
         );
         replyContent = deepseekRes.text;
         modelUsed = deepseekRes.modelUsed;
@@ -439,7 +507,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         const deepseekRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'slide',
-          'You are DeepSeek-V3 presentation strategist. Outline high-impact slide titles, key narrative points, and executive presentation architecture.'
+          'You are 7SistersLabs presentation strategist. Outline high-impact slide titles, key narrative points, and executive presentation architecture.'
         );
         replyContent = deepseekRes.text;
         modelUsed = deepseekRes.modelUsed;
@@ -573,7 +641,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
             </div>
             <div>
               <h2 className="text-sm font-bold tracking-tight text-slate-900">7Sisters Studio</h2>
-              <p className="text-[10px] text-[#087E8B] font-semibold">DeepSeek & Gemini AI</p>
+              <p className="text-[10px] text-[#087E8B] font-semibold">Sovereign AI Studio</p>
             </div>
           </div>
 
@@ -749,31 +817,17 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                 <span>{TASK_DEFINITIONS.find((t) => t.id === selectedTask)?.name || 'AI Chat'}</span>
               </span>
 
-              {/* Task-based Model Router Badge (DeepSeek for slides & resume, Gemini for others) */}
-              {(() => {
-                const model = taskModelRouter.getModelNameForTask(selectedTask);
-                const isDeepSeek = model.provider === 'deepseek';
-                return (
-                  <div
-                    className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-all ${
-                      isDeepSeek
-                        ? 'bg-purple-50 border-purple-200 text-purple-800'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    }`}
-                    title={
-                      isDeepSeek
-                        ? 'Active Model: DeepSeek-V3 (Specialized for Slides, Resume & Document QA)'
-                        : 'Active Model: Gemini 3.6 Flash (Specialized for Multimodal & Indic generation)'
-                    }
-                  >
-                    <span className={`w-2 h-2 rounded-full ${isDeepSeek ? 'bg-purple-600' : 'bg-emerald-500'} animate-pulse`}></span>
-                    <span className="font-bold">{isDeepSeek ? 'DeepSeek-V3' : 'Gemini 3.6'}</span>
-                    <span className="text-[10px] opacity-75 hidden lg:inline">
-                      ({isDeepSeek ? 'Slides, Resume & Docs' : 'General & Media'})
-                    </span>
-                  </div>
-                );
-              })()}
+              {/* 7Sisters Sovereign Cognitive Engine Badge */}
+              <div
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 transition-all shadow-2xs"
+                title="7SistersLabs Sovereign Cognitive Engine & Multimodal Studio"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="font-bold">7Sisters Cognitive Engine</span>
+                <span className="text-[10px] opacity-75 hidden lg:inline">
+                  ({selectedTask === 'slide' || selectedTask === 'resume' || selectedTask === 'chatdoc' ? 'Structured Docs & Strategy' : 'Creative Media & Indic'})
+                </span>
+              </div>
 
               {/* Sample Templates Modal Trigger */}
               <button
@@ -1005,7 +1059,53 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                         <ResumeViewer data={message.creationData} />
                       )}
                       {message.creationData && message.taskType === 'slide' && (
-                        <SlideViewer data={message.creationData} />
+                        <div>
+                          <SlideViewer data={message.creationData} />
+
+                          {/* Post-task Agent Slide Deck Language Translation Prompt */}
+                          <div className="mt-3 p-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 text-xs shadow-2xs">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5 text-amber-900 font-bold">
+                                <Globe size={14} className="text-orange-600" />
+                                <span>Translate this Slide Deck into Northeast & Indic Languages:</span>
+                              </div>
+                              {translatingSlideId === message.id && (
+                                <span className="text-[10px] text-orange-700 animate-pulse font-medium">
+                                  Translating entire presentation...
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                { code: 'as', name: 'অসমীয়া (Assamese)' },
+                                { code: 'brx', name: "বর' (Bodo)" },
+                                { code: 'mni', name: 'মৈতৈলোন্ (Manipuri)' },
+                                { code: 'kha', name: 'Khasi' },
+                                { code: 'grx', name: 'Garo' },
+                                { code: 'lus', name: 'Mizo' },
+                                { code: 'trp', name: 'Kokborok' },
+                                { code: 'nag', name: 'Nagamese' },
+                                { code: 'hi', name: 'हिन्दी (Hindi)' },
+                                { code: 'bn', name: 'বাংলা (Bengali)' },
+                              ].map((targetLang) => (
+                                <button
+                                  key={targetLang.code}
+                                  type="button"
+                                  disabled={translatingSlideId === message.id}
+                                  onClick={() => handleTranslateSlideDeck(message.id, message.creationData, targetLang.code)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                                    message.creationData?.translatedLanguage === targetLang.code
+                                      ? 'bg-[#063B45] text-white border-[#063B45] shadow-xs'
+                                      : 'bg-white hover:bg-amber-100/70 text-amber-950 border-amber-300/70 shadow-2xs'
+                                  }`}
+                                >
+                                  {targetLang.name}
+                                  {message.creationData?.translatedLanguage === targetLang.code && ' ✓'}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
                       )}
                       {message.creationData && message.taskType === 'carousel' && (
                         <CarouselViewer data={message.creationData} />
@@ -1027,6 +1127,34 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                             if (textareaRef.current) textareaRef.current.focus();
                           }}
                         />
+                      )}
+
+                      {/* Post-task general Indic / Northeast translation bar for text responses */}
+                      {!message.creationData && (
+                        <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 mr-1 flex items-center gap-1">
+                            <Globe size={11} className="text-[#087E8B]" /> Convert to:
+                          </span>
+                          {[
+                            { code: 'as', label: 'অসমীয়া' },
+                            { code: 'brx', label: "বর'" },
+                            { code: 'mni', label: 'মৈতৈলোন্' },
+                            { code: 'kha', label: 'Khasi' },
+                            { code: 'lus', label: 'Mizo' },
+                            { code: 'hi', label: 'हिन्दी' },
+                            { code: 'bn', label: 'বাংলা' },
+                          ].map((l) => (
+                            <button
+                              key={l.code}
+                              type="button"
+                              disabled={translatingMsgId === message.id}
+                              onClick={() => handleTranslateMessage(message.id, message.content, l.code)}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 hover:bg-[#087E8B]/10 hover:text-[#063B45] text-slate-700 transition-colors cursor-pointer border border-slate-200"
+                            >
+                              {l.label}
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
 
@@ -1087,8 +1215,8 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                         </button>
 
                         {message.modelUsed && (
-                          <span className="text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-                            {message.modelUsed}
+                          <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-medium">
+                            7Sisters AI
                           </span>
                         )}
                       </div>
@@ -1154,7 +1282,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                               : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           }`}
                         >
-                          {isDeepSeek ? 'DeepSeek-V3' : 'Gemini 3+'}
+                          {isDeepSeek ? 'Reasoning Engine' : 'Cognitive Engine'}
                         </span>
                       </div>
 
@@ -1240,7 +1368,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                             <span className="truncate">{task.name}</span>
                           </div>
                           <span className="text-[10px] text-slate-400 uppercase font-mono">
-                            {task.id === 'slide' || task.id === 'resume' || task.id === 'chatdoc' ? 'DeepSeek' : 'Gemini'}
+                            {task.id === 'slide' || task.id === 'resume' || task.id === 'chatdoc' ? 'Reasoning' : 'Cognitive'}
                           </span>
                         </button>
                       );
@@ -1264,7 +1392,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <span className="text-[10px] font-bold bg-violet-200 text-violet-800 px-2 py-0.5 rounded-full uppercase">
-                    DeepSeek Doc QA
+                    7Sisters Doc Intelligence
                   </span>
                   <button
                     type="button"
@@ -1291,21 +1419,33 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                   <Zap size={14} className={tokenQuota.isExhausted ? 'text-red-500 fill-red-500' : 'text-amber-500 fill-amber-500'} />
                   <span className="font-medium">
                     {tokenQuota.isExhausted
-                      ? `Token quota exhausted (${tokenQuota.usedTokens.toLocaleString()}/${tokenQuota.totalLimit.toLocaleString()})! Reset your allowance to continue chatting.`
+                      ? `Token quota exhausted (${tokenQuota.usedTokens.toLocaleString()}/${tokenQuota.totalLimit.toLocaleString()})! Upgrade your plan or reset allowance.`
                       : `Token limit warning: Only ${tokenQuota.remainingTokens.toLocaleString()} tokens remaining.`}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    tokenService.resetQuota();
-                    alert('Token quota successfully reset to 25,000 tokens!');
-                  }}
-                  className="px-2.5 py-1 bg-white hover:bg-gray-50 border border-gray-300 rounded-lg shadow-xs text-[11px] font-bold text-gray-700 cursor-pointer flex items-center gap-1 flex-shrink-0"
-                >
-                  <RotateCcw size={11} />
-                  <span>Reset Quota</span>
-                </button>
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  {onOpenSubscriptionModal && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenSubscriptionModal()}
+                      className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg shadow-xs text-[11px] cursor-pointer flex items-center gap-1"
+                    >
+                      <Sparkles size={11} />
+                      <span>Upgrade Plan</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      tokenService.resetQuota();
+                      alert('Token quota successfully reset to 25,000 tokens!');
+                    }}
+                    className="px-2.5 py-1 bg-white hover:bg-gray-50 border border-gray-300 rounded-lg shadow-xs text-[11px] font-bold text-gray-700 cursor-pointer flex items-center gap-1"
+                  >
+                    <RotateCcw size={11} />
+                    <span>Reset Quota</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1393,7 +1533,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
             </form>
 
             <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
-              <span>DeepSeek (Slides, Resume & Docs &lt; 5MB) • Gemini 3+ (Media & Indic) • Token Guard Active</span>
+              <span>7Sisters Reasoning Engine (Docs, Slides & Career) • 7Sisters Cognitive Engine (Multimodal & Indic) • Token Guard Active</span>
               <span>7SistersLabs AI Studio v2.4</span>
             </div>
           </div>

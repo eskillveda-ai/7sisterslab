@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
-import type { TabType, Agent } from './types';
+import type { TabType, Agent, UserProfile } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { SearchModal } from './components/SearchModal';
 import { SubscriptionModal } from './components/SubscriptionModal';
+import { AuthModal } from './components/AuthModal';
+import { authService } from './services/authService';
 import { HomeView } from './views/HomeView';
 import { ExploreView } from './views/ExploreView';
 import { PlaygroundView } from './views/PlaygroundView';
@@ -25,10 +27,21 @@ export function App() {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isDedicatedBookingLanding, setIsDedicatedBookingLanding] = useState<boolean>(false);
   
+  // Auth state for header and app
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(authService.getCurrentUser());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
+
   // LLM Model Provider & Subscription State
   const [selectedModelId, setSelectedModelId] = useState<string>('gemini-3.6-flash'); // Default Active
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState<boolean>(false);
   const [targetSubscriptionModel, setTargetSubscriptionModel] = useState<LLMModelSpec | null>(null);
+
+  // Subscribe to auth updates
+  useEffect(() => {
+    const unsub = authService.subscribe((user) => setCurrentUser(user));
+    return unsub;
+  }, []);
 
   // Auto-detect dedicated Anam Cara Facebook Book Now URL and /chat route
   useEffect(() => {
@@ -88,7 +101,12 @@ export function App() {
         selectedLanguage={selectedLanguage}
         setSelectedLanguage={setSelectedLanguage}
         onOpenSearch={() => setIsSearchOpen(true)}
-        onOpenSubscription={() => handleOpenSubscription()}
+        currentUser={currentUser}
+        onOpenAuth={(mode = 'signin') => {
+          setAuthModalMode(mode);
+          setIsAuthModalOpen(true);
+        }}
+        onLogout={() => authService.logout()}
       />
 
       {/* Main Content Surfaces Switch */}
@@ -138,6 +156,7 @@ export function App() {
           <ChatInterfaceView
             selectedLanguage={selectedLanguage}
             onSelectLanguage={setSelectedLanguage}
+            onOpenSubscriptionModal={handleOpenSubscription}
           />
         )}
 
@@ -175,6 +194,14 @@ export function App() {
         isOpen={isSubscriptionOpen}
         onClose={() => setIsSubscriptionOpen(false)}
         targetModel={targetSubscriptionModel}
+      />
+
+      {/* Auth Modal (Sign In / Sign Up) */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={(user) => setCurrentUser(user)}
       />
 
       {/* Floating Website AI Agent Widget (Bottom Right) */}

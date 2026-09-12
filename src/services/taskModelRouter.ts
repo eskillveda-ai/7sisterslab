@@ -27,16 +27,16 @@ export class TaskModelRouter {
   public getModelNameForTask(taskType: TaskType): { name: string; provider: 'deepseek' | 'gemini'; badge: string } {
     if (taskType === 'slide' || taskType === 'resume' || taskType === 'chatdoc') {
       return {
-        name: 'DeepSeek-V3 Reasoning',
+        name: '7Sisters Reasoning Engine',
         provider: 'deepseek',
-        badge: 'DeepSeek (Slides, Resume & Docs)'
+        badge: '7Sisters Reasoning Engine'
       };
     }
 
     return {
-      name: 'Gemini 3.6 Flash',
+      name: '7Sisters Cognitive Engine',
       provider: 'gemini',
-      badge: 'Gemini 3+ (Multimodal & Indic)'
+      badge: '7Sisters Cognitive Engine'
     };
   }
 
@@ -140,7 +140,7 @@ export class TaskModelRouter {
                 role: 'system',
                 content:
                   systemPrompt ||
-                  `You are DeepSeek-V3 specialized in ${taskType.toUpperCase()} structuring for 7SistersLabs. Keep outputs concise, professional, and within ${maxOutputLimit} tokens.`
+                  `You are 7Sisters Reasoning Engine specialized in ${taskType.toUpperCase()} structuring. Keep outputs concise, professional, and within ${maxOutputLimit} tokens.`
               },
               { role: 'user', content: prompt }
             ],
@@ -158,21 +158,21 @@ export class TaskModelRouter {
 
           return {
             text: content,
-            modelUsed: 'DeepSeek-V3 (Direct API)',
+            modelUsed: '7Sisters Reasoning Engine',
             promptTokens,
             completionTokens: compTokens,
             totalTokensUsed: promptTokens + compTokens
           };
         }
       } catch (e) {
-        console.warn('DeepSeek direct API call failed, falling back to DeepSeek-tuned Gemini:', e);
+        console.warn('Reasoning API call failed, falling back to cognitive pipeline:', e);
       }
     }
 
-    // DeepSeek-tuned execution via Google Gemini 3+ with DeepSeek system conditioning and strict token ceiling
+    // Sovereign reasoning execution with strict token ceiling
     const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-    const deepseekConditioning = `[Engine: DeepSeek-V3 Reasoning & Structured Architecture]
-You are DeepSeek-V3 operating within 7SistersLabs AI Studio.
+    const deepseekConditioning = `[Engine: 7Sisters Reasoning Engine]
+You are 7Sisters Reasoning Engine operating within 7SistersLabs AI Studio.
 Specialization: High-precision ${taskType.toUpperCase()} architecture.
 Rule: Output must be clean, structured, and strictly constrained under ${maxOutputLimit} tokens.
 ${systemPrompt || ''}
@@ -187,7 +187,7 @@ ${prompt}`;
 
     return {
       text,
-      modelUsed: 'DeepSeek-V3 (Reasoning Engine)',
+      modelUsed: '7Sisters Reasoning Engine',
       promptTokens,
       completionTokens,
       totalTokensUsed: promptTokens + completionTokens
@@ -202,9 +202,9 @@ ${prompt}`;
     systemPrompt?: string
   ): Promise<ModelExecutionResult> {
     const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-    const fullPrompt = `${systemPrompt || `You are 7SistersLabs Multimodal AI. Task: ${taskType.toUpperCase()}. Keep within ${maxOutputLimit} tokens.`}\n\n${prompt}`;
+    const fullPrompt = `${systemPrompt || `You are 7Sisters Cognitive Engine. Task: ${taskType.toUpperCase()}. Keep within ${maxOutputLimit} tokens.`}\n\n${prompt}`;
 
-    const { text, modelName } = await this.generateWithGeminiCandidateModels(
+    const { text } = await this.generateWithGeminiCandidateModels(
       genAI,
       fullPrompt,
       maxOutputLimit,
@@ -216,7 +216,7 @@ ${prompt}`;
 
     return {
       text,
-      modelUsed: `${modelName} (Multimodal)`,
+      modelUsed: '7Sisters Cognitive Engine',
       promptTokens,
       completionTokens,
       totalTokensUsed: promptTokens + completionTokens

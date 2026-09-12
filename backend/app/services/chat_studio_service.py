@@ -68,25 +68,25 @@ class ChatStudioService:
             file_name = req.file_name or "Uploaded_Document"
             file_type = (req.file_type or "doc").upper()
             system_instruction = (
-                f"You are DeepSeek-V3 Sovereign Document Intelligence for 7SistersLabs. "
+                f"You are 7Sisters Sovereign Document Intelligence Engine. "
                 f"File: '{file_name}' ({file_type}, <= 5MB verified). "
                 f"Provide concise executive summary, extracted quantitative metrics, and direct answers to user queries. "
                 f"Strictly constrain output under {max_tokens} tokens."
             )
         elif task_type == "slide":
             system_instruction = (
-                f"You are DeepSeek-V3 Presentation Strategist for 7SistersLabs. "
+                f"You are 7Sisters Presentation Strategist Engine. "
                 f"Generate high-impact 16:9 slide narrative, titles, and executive talking points. "
                 f"Strictly constrain output under {max_tokens} tokens."
             )
         else:  # resume
             system_instruction = (
-                f"You are DeepSeek-V3 Career Architect for 7SistersLabs. "
+                f"You are 7Sisters Career Architect Engine. "
                 f"Structure ATS-optimized resume sections, measurable impact bullet points, and core skills. "
                 f"Strictly constrain output under {max_tokens} tokens."
             )
 
-        # If real DeepSeek API key configured, call direct DeepSeek chat endpoint
+        # If real DeepSeek API key configured, call direct chat endpoint
         if self.is_deepseek_configured():
             try:
                 async with httpx.AsyncClient(timeout=25.0) as client:
@@ -113,27 +113,27 @@ class ChatStudioService:
                         return ChatMessageResponse(
                             task_type=task_type,
                             language=language,
-                            model_used="DeepSeek-V3 (Direct API)",
+                            model_used="7Sisters Reasoning Engine",
                             provider="deepseek",
                             reply_text=reply,
                             tokens_used=usage,
                             file_info={"name": req.file_name, "size": req.file_size_bytes, "max_limit": "5MB"} if req.file_name else None
                         )
             except Exception as e:
-                print(f"[DeepSeek API Warning] Direct call failed, using DeepSeek-tuned Gemini: {e}")
+                print(f"[Reasoning API Warning] Direct call failed, using sovereign pipeline: {e}")
 
-        # Fallback: DeepSeek-tuned reasoning with strict token budget
+        # Fallback: Sovereign reasoning engine with strict token budget
         reply = await self._call_gemini_api(
             prompt=f"{system_instruction}\n\nUser Request: {prompt}",
             max_tokens=max_tokens,
-            model_alias="Gemini 3+ / DeepSeek Engine"
+            model_alias="7Sisters Reasoning Engine"
         )
         tokens_used = (len(prompt) + len(reply)) // 4
 
         return ChatMessageResponse(
             task_type=task_type,
             language=language,
-            model_used="DeepSeek-V3 (Reasoning Engine)",
+            model_used="7Sisters Reasoning Engine",
             provider="deepseek",
             reply_text=reply,
             tokens_used=tokens_used,
@@ -145,19 +145,19 @@ class ChatStudioService:
     ) -> ChatMessageResponse:
         max_tokens = req.max_tokens or TASK_TOKEN_LIMITS.get(task_type, 1200)
         system_instruction = (
-            f"You are 7SistersLabs AI Studio powered by Gemini 3+ versions (Gemini 3.6 Flash). "
+            f"You are 7SistersLabs AI Studio Cognitive Engine. "
             f"Task: {task_type.upper()}. Language: {language}. "
             f"Provide authentic, high-quality, and culturally grounded responses within {max_tokens} tokens."
         )
 
         full_prompt = f"{system_instruction}\n\nUser Query: {prompt}"
-        reply = await self._call_gemini_api(full_prompt, max_tokens, "gemini-3.6-flash")
+        reply = await self._call_gemini_api(full_prompt, max_tokens, "7Sisters Cognitive Engine")
         tokens_used = (len(prompt) + len(reply)) // 4
 
         return ChatMessageResponse(
             task_type=task_type,
             language=language,
-            model_used="Gemini 3.6 Flash (3+)",
+            model_used="7Sisters Cognitive Engine",
             provider="gemini",
             reply_text=reply,
             tokens_used=tokens_used
