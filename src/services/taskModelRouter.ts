@@ -21,11 +21,14 @@ export class TaskModelRouter {
       'AIzaSyAew19X0LjoaGN0vDXG_h7iJ_zu9cbyXxY'
     ).trim();
 
-    this.deepseekApiKey = (import.meta.env.VITE_DEEPSEEK_API_KEY || '').trim();
+    this.deepseekApiKey = (
+      import.meta.env.VITE_DEEPSEEK_API_KEY ||
+      'sk-af87e6a0452247a691a1463461d10616'
+    ).trim();
   }
 
   public getModelNameForTask(taskType: TaskType): { name: string; provider: 'deepseek' | 'gemini'; badge: string } {
-    if (taskType === 'slide' || taskType === 'resume' || taskType === 'chatdoc') {
+    if (taskType === 'slide' || taskType === 'resume' || taskType === 'chatdoc' || taskType === 'carousel') {
       return {
         name: '7Sisters Reasoning Engine',
         provider: 'deepseek',

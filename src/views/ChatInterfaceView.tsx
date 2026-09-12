@@ -38,6 +38,7 @@ import { storageService } from '../services/storageService';
 import { authService } from '../services/authService';
 import { taskModelRouter } from '../services/taskModelRouter';
 import { tokenService, type TokenQuota } from '../services/tokenService';
+import { tavilySearchService } from '../services/tavilySearchService';
 import { AuthModal } from '../components/AuthModal';
 
 import { ResumeViewer } from '../components/chat/ResumeViewer';
@@ -63,7 +64,6 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   onOpenAuth,
   onLogout,
   selectedLanguage = 'as',
-  onSelectLanguage,
   onOpenSubscriptionModal
 }) => {
   // Navigation & UI State (Mobile responsive: collapsed by default on small screens)
@@ -71,8 +71,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const [selectedTask, setSelectedTask] = useState<TaskType>('general');
-  const [activeLanguage, setActiveLanguage] = useState<string>(selectedLanguage);
-  const [isLangDropdownOpen, setIsLangDropdownOpen] = useState<boolean>(false);
+  const activeLanguage = selectedLanguage;
   const [isTaskSelectorOpen, setIsTaskSelectorOpen] = useState<boolean>(false);
   const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
@@ -96,6 +95,8 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null);
   const [translatingSlideId, setTranslatingSlideId] = useState<string | null>(null);
+  const [translatingCarouselId, setTranslatingCarouselId] = useState<string | null>(null);
+  const [translatingResumeId, setTranslatingResumeId] = useState<string | null>(null);
 
   // Agent Sandbox Execution State
   const [isSandboxOpen, setIsSandboxOpen] = useState<boolean>(false);
@@ -371,6 +372,99 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     }
   };
 
+  // Translate an entire carousel into target Northeast or Indic language
+  const handleTranslateCarousel = async (msgId: string, carouselData: any, targetLangCode: string) => {
+    if (!carouselData || !carouselData.cards) return;
+    setTranslatingCarouselId(msgId);
+    try {
+      const titleRes = await sarvamService.translate(carouselData.title || '', targetLangCode, 'en');
+      const captionRes = carouselData.caption
+        ? await sarvamService.translate(carouselData.caption, targetLangCode, 'en')
+        : null;
+
+      const translatedCards = await Promise.all(
+        carouselData.cards.map(async (c: any) => {
+          const cardTitleRes = await sarvamService.translate(c.title || '', targetLangCode, 'en');
+          const cardBodyRes = await sarvamService.translate(c.body || '', targetLangCode, 'en');
+          return {
+            ...c,
+            title: cardTitleRes.translatedText || c.title,
+            body: cardBodyRes.translatedText || c.body
+          };
+        })
+      );
+
+      const translatedCarousel = {
+        ...carouselData,
+        title: titleRes.translatedText || carouselData.title,
+        caption: captionRes?.translatedText || carouselData.caption,
+        translatedLanguage: targetLangCode,
+        cards: translatedCards
+      };
+
+      if (currentSession) {
+        const updatedMessages = currentSession.messages.map((m) => {
+          if (m.id === msgId) {
+            return {
+              ...m,
+              creationData: translatedCarousel
+            };
+          }
+          return m;
+        });
+
+        const updatedSession = { ...currentSession, messages: updatedMessages };
+        storageService.saveSession(updatedSession);
+        setSessions((prev) => prev.map((s) => (s.id === updatedSession.id ? updatedSession : s)));
+      }
+    } catch (e) {
+      console.error('Carousel translation error:', e);
+    } finally {
+      setTranslatingCarouselId(null);
+    }
+  };
+
+  // Translate an entire resume into target Northeast or Indic language
+  const handleTranslateResume = async (msgId: string, resumeData: any, targetLangCode: string) => {
+    if (!resumeData) return;
+    setTranslatingResumeId(msgId);
+    try {
+      const nameRes = await sarvamService.translate(resumeData.fullName || '', targetLangCode, 'en');
+      const titleRes = await sarvamService.translate(resumeData.jobTitle || '', targetLangCode, 'en');
+      const summaryRes = resumeData.summary
+        ? await sarvamService.translate(resumeData.summary, targetLangCode, 'en')
+        : null;
+
+      const translatedResume = {
+        ...resumeData,
+        fullName: nameRes.translatedText || resumeData.fullName,
+        jobTitle: titleRes.translatedText || resumeData.jobTitle,
+        summary: summaryRes?.translatedText || resumeData.summary,
+        translatedLanguage: targetLangCode
+      };
+
+      if (currentSession) {
+        const updatedMessages = currentSession.messages.map((m) => {
+          if (m.id === msgId) {
+            return {
+              ...m,
+              creationData: translatedResume
+            };
+          }
+          return m;
+        });
+
+        const updatedSession = { ...currentSession, messages: updatedMessages };
+        storageService.saveSession(updatedSession);
+        setSessions((prev) => prev.map((s) => (s.id === updatedSession.id ? updatedSession : s)));
+      }
+    } catch (e) {
+      console.error('Resume translation error:', e);
+    } finally {
+      setTranslatingResumeId(null);
+    }
+  };
+
   // Apply a sample template
   const handleSelectTemplate = (template: TaskTemplate) => {
     if (!currentUser) {
@@ -540,16 +634,133 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         replyContent = deepseekRes.text;
         modelUsed = deepseekRes.modelUsed;
       } else if (selectedTask === 'carousel') {
-        const defaultCar = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'car-7sisters-facts')?.sampleOutput;
-        creationData = defaultCar;
+        // 1. Gather web intelligence and regional facts via Tavily search service
+        const tavilyInfo = await tavilySearchService.searchTopic(userText);
 
-        const geminiRes = await taskModelRouter.executeTaskPrompt(
-          userText,
+        // 2. Craft high-fidelity DeepSeek Reasoning prompt with Tavily knowledge context
+        const carouselPrompt = `You are 7SistersLabs Social Media Creative Director and visual storytelling expert.
+User Topic: "${userText}"
+Verified Research & Fact Context:
+${tavilyInfo.summary}
+
+Task:
+Generate a 5-card viral, high-converting social media carousel strictly on the topic "${userText}".
+Return a JSON object wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "title": "A punchy, attractive title for this carousel",
+  "platform": "Instagram / LinkedIn (1080x1350 Portrait)",
+  "caption": "Captivating Instagram caption with emojis, value summary, and 5 hashtags",
+  "cards": [
+    {
+      "cardNumber": 1,
+      "title": "Card 1 Title Hook",
+      "body": "2-3 concise sentences packed with value and authentic details",
+      "visualPrompt": "Visual art direction cue for scenic photography or high-res render"
+    },
+    {
+      "cardNumber": 2,
+      "title": "Card 2 Title",
+      "body": "2-3 concise sentences packed with value",
+      "visualPrompt": "Visual art direction cue"
+    },
+    {
+      "cardNumber": 3,
+      "title": "Card 3 Title",
+      "body": "2-3 concise sentences packed with value",
+      "visualPrompt": "Visual art direction cue"
+    },
+    {
+      "cardNumber": 4,
+      "title": "Card 4 Title",
+      "body": "2-3 concise sentences packed with value",
+      "visualPrompt": "Visual art direction cue"
+    },
+    {
+      "cardNumber": 5,
+      "title": "Card 5 Conclusion / CTA",
+      "body": "Key summary with invitation to save, share, and comment",
+      "visualPrompt": "Visual art direction cue"
+    }
+  ]
+}
+
+After the JSON code block, write a strategic social media summary explaining why these 5 cards drive high engagement.`;
+
+        const deepseekRes = await taskModelRouter.executeTaskPrompt(
+          carouselPrompt,
           'carousel',
-          'You are 7SistersLabs Social Media Creative Director. Provide high-converting carousel cards, headline hooks, and engagement drivers.'
+          'You are 7SistersLabs Social Media Creative Director. Always output the structured JSON carousel block with exactly 5 cards customized to the user topic.'
         );
-        replyContent = geminiRes.text;
-        modelUsed = geminiRes.modelUsed;
+
+        modelUsed = deepseekRes.modelUsed;
+        replyContent = deepseekRes.text;
+
+        // 3. Parse JSON from DeepSeek response
+        try {
+          const jsonMatch = deepseekRes.text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+          let parsed: any = null;
+          if (jsonMatch && jsonMatch[1]) {
+            parsed = JSON.parse(jsonMatch[1].trim());
+          } else {
+            const rawBrace = deepseekRes.text.match(/\{[\s\S]*\}/);
+            if (rawBrace) {
+              parsed = JSON.parse(rawBrace[0]);
+            }
+          }
+
+          if (parsed && Array.isArray(parsed.cards) && parsed.cards.length >= 3) {
+            creationData = {
+              title: parsed.title || userText,
+              platform: parsed.platform || 'Instagram / LinkedIn (1080x1350 Portrait)',
+              caption: parsed.caption || `Top insights on ${userText}. Save this post for your next trip! #7Sisters #Northeast`,
+              cards: parsed.cards
+            };
+          }
+        } catch (jsonErr) {
+          console.warn('Could not parse JSON from model output, generating synthesized cards:', jsonErr);
+        }
+
+        // 4. Fallback if JSON parse was not fulfilled: build 5 customized cards from Tavily facts
+        if (!creationData) {
+          const facts = tavilyInfo.results.map((r) => r.content).filter(Boolean);
+          creationData = {
+            title: userText,
+            platform: 'Instagram / LinkedIn (1080x1350 Portrait)',
+            caption: `Explore the wonders of ${userText}! 🌿 Swipe through to discover hidden gems and unique cultural marvels. #7SistersLabs #NortheastIndia #Travel`,
+            cards: [
+              {
+                cardNumber: 1,
+                title: userText,
+                body: facts[0] || `Discover the most extraordinary highlights of ${userText}. Swipe through for authentic details! 👉`,
+                visualPrompt: `Scenic wide-angle visual showcasing ${userText}`
+              },
+              {
+                cardNumber: 2,
+                title: 'Key Natural Wonder',
+                body: facts[1] || `A breathtaking destination featuring pristine turquoise waters, lush green canopies, and living biodiversity.`,
+                visualPrompt: `Close-up landscape photography with warm natural sunlight`
+              },
+              {
+                cardNumber: 3,
+                title: 'Indigenous Heritage & Lore',
+                body: facts[2] || `Preserved by regional communities with sustainable indigenous practices passed down across generations.`,
+                visualPrompt: `Traditional pathway with indigenous natural elements`
+              },
+              {
+                cardNumber: 4,
+                title: 'Traveler Tip & Best Season',
+                body: facts[3] || `Visit during the post-monsoon and winter months for crystal-clear emerald pools and panoramic views.`,
+                visualPrompt: `Atmospheric morning mist over regional mountain ridge`
+              },
+              {
+                cardNumber: 5,
+                title: 'Preserve & Share the Wonder',
+                body: `Support local ecotourism homestays and community guides. Save this carousel for your future travel plans!`,
+                visualPrompt: `Vibrant sunset illuminating scenic Northeast landscape`
+              }
+            ]
+          };
+        }
       } else if (selectedTask === 'song') {
         const defaultSong = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'song-bihu-folk')?.sampleOutput;
         creationData = defaultSong;
@@ -950,49 +1161,6 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
               <span>Sarvam API Indic Support</span>
             </div>
 
-            {/* Language Selector Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 shadow-sm transition-all cursor-pointer"
-              >
-                <Globe size={14} className="text-[#087E8B]" />
-                <span>{activeLangInfo.name}</span>
-                <ChevronDown size={14} className="text-gray-400" />
-              </button>
-
-              {isLangDropdownOpen && (
-                <div className="absolute right-0 mt-1 w-64 max-h-80 overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200 py-2 z-30 animate-fade-in">
-                  <div className="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                    Northeast & Indic Languages
-                  </div>
-                  {ALL_SUPPORTED_LANGUAGES.map((lang) => (
-                    <button
-                      key={lang.code}
-                      onClick={() => {
-                        setActiveLanguage(lang.code);
-                        if (onSelectLanguage) onSelectLanguage(lang.code);
-                        setIsLangDropdownOpen(false);
-                      }}
-                      className={`w-full px-3 py-2 text-xs flex items-center justify-between text-left hover:bg-gray-50 cursor-pointer ${
-                        activeLanguage === lang.code ? 'bg-[#087E8B]/10 text-[#063B45] font-bold' : 'text-gray-700'
-                      }`}
-                    >
-                      <div>
-                        <span>{lang.name}</span>
-                        <span className="text-[10px] text-gray-400 ml-1.5 font-normal">({lang.nativeName})</span>
-                      </div>
-                      {lang.isNortheast && (
-                        <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-semibold">
-                          NE
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
             {/* Sign in quick trigger with icon in Chat Interface */}
             {currentUser ? (
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs shadow-2xs">
@@ -1114,7 +1282,53 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
 
                       {/* Render Task Studio Visual Component if available */}
                       {message.creationData && message.taskType === 'resume' && (
-                        <ResumeViewer data={message.creationData} />
+                        <div>
+                          <ResumeViewer data={message.creationData} />
+
+                          {/* Post-task Resume Language Translation Prompt */}
+                          <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-r from-cyan-50 to-blue-50 border border-cyan-200/80 text-xs shadow-2xs">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5 text-cyan-950 font-bold">
+                                <Globe size={14} className="text-[#087E8B]" />
+                                <span>Translate this Resume into Northeast & Indic Languages:</span>
+                              </div>
+                              {translatingResumeId === message.id && (
+                                <span className="text-[10px] text-cyan-700 animate-pulse font-medium">
+                                  Translating resume sections...
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                { code: 'as', name: 'অসমীয়া (Assamese)' },
+                                { code: 'brx', name: "বর' (Bodo)" },
+                                { code: 'mni', name: 'মৈতৈলোন্ (Manipuri)' },
+                                { code: 'kha', name: 'Khasi' },
+                                { code: 'grx', name: 'Garo' },
+                                { code: 'lus', name: 'Mizo' },
+                                { code: 'trp', name: 'Kokborok' },
+                                { code: 'nag', name: 'Nagamese' },
+                                { code: 'hi', name: 'हिन्दी (Hindi)' },
+                                { code: 'bn', name: 'বাংলা (Bengali)' },
+                              ].map((targetLang) => (
+                                <button
+                                  key={targetLang.code}
+                                  type="button"
+                                  disabled={translatingResumeId === message.id}
+                                  onClick={() => handleTranslateResume(message.id, message.creationData, targetLang.code)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                                    message.creationData?.translatedLanguage === targetLang.code
+                                      ? 'bg-[#063B45] text-white border-[#063B45] shadow-xs'
+                                      : 'bg-white hover:bg-cyan-100/70 text-cyan-950 border-cyan-200/70 shadow-2xs'
+                                  }`}
+                                >
+                                  {targetLang.name}
+                                  {message.creationData?.translatedLanguage === targetLang.code && ' ✓'}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
                       )}
                       {message.creationData && message.taskType === 'slide' && (
                         <div>
@@ -1166,7 +1380,53 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                         </div>
                       )}
                       {message.creationData && message.taskType === 'carousel' && (
-                        <CarouselViewer data={message.creationData} />
+                        <div>
+                          <CarouselViewer data={message.creationData} />
+
+                          {/* Post-task Carousel Language Translation Prompt */}
+                          <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-r from-pink-50 via-purple-50 to-indigo-50 border border-pink-200/80 text-xs shadow-2xs">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5 text-purple-950 font-bold">
+                                <Globe size={14} className="text-pink-600" />
+                                <span>Translate this Carousel into Northeast & Indic Languages:</span>
+                              </div>
+                              {translatingCarouselId === message.id && (
+                                <span className="text-[10px] text-pink-700 animate-pulse font-medium">
+                                  Translating carousel cards...
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                { code: 'as', name: 'অসমীয়া (Assamese)' },
+                                { code: 'brx', name: "বর' (Bodo)" },
+                                { code: 'mni', name: 'মৈতৈলোন্ (Manipuri)' },
+                                { code: 'kha', name: 'Khasi' },
+                                { code: 'grx', name: 'Garo' },
+                                { code: 'lus', name: 'Mizo' },
+                                { code: 'trp', name: 'Kokborok' },
+                                { code: 'nag', name: 'Nagamese' },
+                                { code: 'hi', name: 'हिन्दी (Hindi)' },
+                                { code: 'bn', name: 'বাংলা (Bengali)' },
+                              ].map((targetLang) => (
+                                <button
+                                  key={targetLang.code}
+                                  type="button"
+                                  disabled={translatingCarouselId === message.id}
+                                  onClick={() => handleTranslateCarousel(message.id, message.creationData, targetLang.code)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                                    message.creationData?.translatedLanguage === targetLang.code
+                                      ? 'bg-purple-900 text-white border-purple-900 shadow-xs'
+                                      : 'bg-white hover:bg-pink-100/70 text-purple-950 border-purple-200/70 shadow-2xs'
+                                  }`}
+                                >
+                                  {targetLang.name}
+                                  {message.creationData?.translatedLanguage === targetLang.code && ' ✓'}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
                       )}
                       {message.creationData && message.taskType === 'song' && (
                         <SongViewer data={message.creationData} />

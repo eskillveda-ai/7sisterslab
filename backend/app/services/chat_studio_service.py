@@ -51,9 +51,9 @@ class ChatStudioService:
         prompt = req.prompt.strip()
 
         # 2. Model Routing based on Task:
-        # - Slides, Resume, and Chat with Docs: DeepSeek-V3
-        # - Images, Songs, Carousel, Poster, General: Gemini 3+
-        if task_type in ["slide", "resume", "chatdoc"]:
+        # - Slides, Resume, Carousel, and Chat with Docs: DeepSeek-V3
+        # - Images, Songs, Poster, General: Gemini 3+
+        if task_type in ["slide", "resume", "chatdoc", "carousel"]:
             return await self._execute_deepseek_task(req, task_type, prompt, language)
         else:
             return await self._execute_gemini_task(req, task_type, prompt, language)
