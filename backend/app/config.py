@@ -1,8 +1,34 @@
 import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Search and load .env from current directory or parent project root
+env_paths = [
+    Path(__file__).resolve().parent.parent / ".env",
+    Path(__file__).resolve().parent.parent.parent / ".env",
+    Path(".env")
+]
+for p in env_paths:
+    if p.exists():
+        load_dotenv(dotenv_path=p)
+        break
 
 class Settings:
-    APP_NAME: str = "Anam Cara - Dr. Dinesh Agarwal Clinic Agent (Python Backend)"
-    VERSION: str = "1.0.0"
+    APP_NAME: str = "7SistersLabs AI Studio & Clinic Agent (Python Backend)"
+    VERSION: str = "1.1.0"
+    
+    # Vercel Postgres / Neon Database Configuration
+    POSTGRES_URL: str = (
+        os.getenv("POSTGRES_URL") or
+        os.getenv("DATABASE_URL") or
+        os.getenv("VITE_POSTGRES_URL") or
+        os.getenv("VITE_NEON_DATABASE_URL") or
+        ""
+    )
+    
+    # Social OAuth Configuration
+    GOOGLE_CLIENT_ID: str = os.getenv("VITE_GOOGLE_CLIENT_ID") or os.getenv("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
     
     # Target Google Calendar account for testing
     DEFAULT_CALENDAR_ACCOUNT: str = os.getenv("CALENDAR_ACCOUNT", "sujeetpandey502@gmail.com")
@@ -45,3 +71,4 @@ class Settings:
     ]
 
 settings = Settings()
+

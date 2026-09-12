@@ -53,13 +53,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleGuestLogin = () => {
-    const user = authService.guestLogin();
-    if (onSuccess) onSuccess(user);
-    onClose();
-  };
-
   return (
+
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#063B45]/15 overflow-hidden transition-all">
         
@@ -220,14 +215,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={async () => {
                 setLoading(true);
                 try {
-                  const user = await authService.loginWithSocial('google');
+                  const user = await authService.signInWithGoogle();
                   if (onSuccess) onSuccess(user);
                   onClose();
+                } catch (err: any) {
+                  setError(err.message || 'Google authentication failed');
                 } finally {
                   setLoading(false);
                 }
               }}
               className="flex items-center justify-center p-2.5 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-all cursor-pointer group shadow-sm"
+
               title="Sign in with Google"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -327,16 +325,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
           </div>
 
-          {/* Quick Demo Access */}
-          <button
-            type="button"
-            onClick={handleGuestLogin}
-            className="w-full py-2 px-3 rounded-lg border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <ShieldCheck size={16} className="text-emerald-600" />
-            <span>Instant Guest Demo (No Password Needed)</span>
-          </button>
+          {/* Real Authenticated Account Policy */}
+          <div className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 text-xs text-emerald-800 flex items-center justify-center gap-2 shadow-xs">
+            <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
+            <span className="font-semibold">Verified Real User Authentication & Vercel DB Sync</span>
+          </div>
         </div>
+
 
         {/* Footer info */}
         <div className="bg-gray-50 px-6 py-3 border-t border-gray-100 text-center text-[11px] text-gray-500">

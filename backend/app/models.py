@@ -102,3 +102,39 @@ class ChatMessageResponse(BaseModel):
     tokens_used: int
     creation_data: Optional[Dict[str, Any]] = None
     file_info: Optional[Dict[str, Any]] = None
+
+class SocialLoginRequest(BaseModel):
+    provider: str = "google" # google, facebook, github, linkedin
+    token: Optional[str] = None
+    email: str
+    full_name: str
+    avatar_url: Optional[str] = None
+    user_id: Optional[str] = None
+    preferred_language: Optional[str] = "as"
+
+class UserProfileResponse(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    avatar_url: Optional[str] = None
+    provider: str
+    plan: str = "pro"
+    preferred_language: str = "as"
+    created_at: Optional[Any] = None
+    updated_at: Optional[Any] = None
+
+class SaveLastChatRequest(BaseModel):
+    user_id: str
+    user_prompt: str
+    reply_text: str
+    task_type: Optional[str] = "general"
+    language: Optional[str] = "as"
+    model_used: Optional[str] = "gemini-3.6-flash"
+    creation_data: Optional[Dict[str, Any]] = None
+
+class LastChatResponse(BaseModel):
+    status: str = "success"
+    user_id: str
+    session: Optional[Dict[str, Any]] = None
+    messages: Optional[List[Dict[str, Any]]] = None
+

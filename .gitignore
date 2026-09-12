@@ -25,8 +25,12 @@ dist-ssr
 
 # Environment & Scratch
 .env
+.env.*
+client_secret*.json
+*.json.secret
 .vercel
 test_gemini.js
+
 
 # Python cache
 __pycache__/

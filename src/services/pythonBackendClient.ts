@@ -207,3 +207,92 @@ export async function sendChatMessageToPythonBackend(
   return null;
 }
 
+/**
+ * Persist social login user data directly to Vercel Postgres via Python backend
+ */
+export async function syncSocialLoginWithBackend(userData: {
+  provider: string;
+  email: string;
+  fullName: string;
+  avatarUrl?: string;
+  userId?: string;
+  preferredLanguage?: string;
+  token?: string;
+}): Promise<any> {
+  try {
+    const res = await fetch(`${PYTHON_BACKEND_URL}/api/auth/social-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: userData.provider,
+        email: userData.email,
+        full_name: userData.fullName,
+        avatar_url: userData.avatarUrl,
+        user_id: userData.userId,
+        preferred_language: userData.preferredLanguage || 'as',
+        token: userData.token
+      })
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Failed to sync social user with Python Vercel DB backend:', err);
+  }
+  return null;
+}
+
+/**
+ * Save ONLY the last chat turn (prompt + reply) in Vercel Postgres via Python backend
+ */
+export async function saveLastChatTurnToBackend(payload: {
+  userId: string;
+  userPrompt: string;
+  replyText: string;
+  taskType?: string;
+  language?: string;
+  modelUsed?: string;
+  creationData?: any;
+}): Promise<any> {
+  try {
+    const res = await fetch(`${PYTHON_BACKEND_URL}/api/chat/save-last`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: payload.userId,
+        user_prompt: payload.userPrompt,
+        reply_text: payload.replyText,
+        task_type: payload.taskType || 'general',
+        language: payload.language || 'as',
+        model_used: payload.modelUsed || 'gemini-3.6-flash',
+        creation_data: payload.creationData
+      })
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Could not persist last chat turn to Vercel DB backend:', err);
+  }
+  return null;
+}
+
+/**
+ * Retrieve ONLY the last chat history from Vercel Postgres for the authenticated user
+ */
+export async function getLastChatTurnFromBackend(userId: string): Promise<any> {
+  try {
+    const res = await fetch(`${PYTHON_BACKEND_URL}/api/chat/last/${encodeURIComponent(userId)}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Could not retrieve last chat turn from Vercel DB backend:', err);
+  }
+  return null;
+}
+
+

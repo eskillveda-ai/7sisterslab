@@ -5,13 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.models import (
     McpConfigRequest, McpConfigResponse, AgentStepRequest, AgentStepResponse,
-    MrBookingSessionState, ChatMessageRequest, ChatMessageResponse
+    MrBookingSessionState, ChatMessageRequest, ChatMessageResponse,
+    SocialLoginRequest, UserProfileResponse, SaveLastChatRequest, LastChatResponse
 )
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
 from app.services.email_service import email_service
 from app.services.google_sheets import google_sheets_service
 from app.services.chat_studio_service import chat_studio_service
+from app.services.db import db_service
+
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -31,6 +34,11 @@ app.add_middleware(
 # In-memory sessions cache
 ACTIVE_SESSIONS: dict = {}
 
+@app.on_event("startup")
+async def startup_db_client():
+    if db_service.is_configured():
+        await db_service.get_pool()
+
 @app.get("/")
 @app.get("/api/health")
 def health_check():
@@ -38,10 +46,16 @@ def health_check():
         "status": "healthy",
         "service": settings.APP_NAME,
         "version": settings.VERSION,
+        "database": {
+            "configured": db_service.is_configured(),
+            "provider": "Vercel Postgres (Neon)",
+            "retention": "only_last_chat_turn"
+        },
         "calendar_target": settings.DEFAULT_CALENDAR_ACCOUNT,
         "timezone": settings.TIMEZONE,
         "mcp_tools": mcp_service.get_available_tools()
     }
+
 
 # 7SistersLabs AI Studio /chat Endpoints (ChatGPT, Gemini 3+ & DeepSeek Backend)
 @app.get("/chat")
@@ -269,4 +283,96 @@ async def save_booking_to_sheets_api(request: Request):
         status=payload.get("status", "CONFIRMED")
     )
     return result
+
+# 8. Vercel Postgres Social Authentication & User Profile Endpoints
+@app.post("/api/auth/social-login", response_model=UserProfileResponse)
+async def handle_social_login(payload: SocialLoginRequest):
+    """
+    Saves or updates user profile in Vercel Postgres upon real-time social login.
+    """
+    clean_email = payload.email.strip().lower()
+    user_id = payload.user_id or f"{payload.provider}_{clean_email.replace('@', '_').replace('.', '_')}"
+    user = await db_service.upsert_user(
+        user_id=user_id,
+        email=clean_email,
+        full_name=payload.full_name,
+        avatar_url=payload.avatar_url,
+        provider=payload.provider,
+        preferred_language=payload.preferred_language or "as"
+    )
+    return UserProfileResponse(
+        id=user["id"],
+        email=user["email"],
+        full_name=user["full_name"],
+        avatar_url=user.get("avatar_url"),
+        provider=user.get("provider", payload.provider),
+        plan=user.get("plan", "pro"),
+        preferred_language=user.get("preferred_language", "as"),
+        created_at=str(user.get("created_at")) if user.get("created_at") else None,
+        updated_at=str(user.get("updated_at")) if user.get("updated_at") else None
+    )
+
+@app.get("/api/user/{user_id}", response_model=UserProfileResponse)
+async def get_user_profile(user_id: str):
+    """
+    Retrieves user profile from Vercel Postgres database.
+    """
+    user = await db_service.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found in database")
+    return UserProfileResponse(
+        id=user["id"],
+        email=user["email"],
+        full_name=user["full_name"],
+        avatar_url=user.get("avatar_url"),
+        provider=user.get("provider", "social"),
+        plan=user.get("plan", "pro"),
+        preferred_language=user.get("preferred_language", "as"),
+        created_at=str(user.get("created_at")) if user.get("created_at") else None,
+        updated_at=str(user.get("updated_at")) if user.get("updated_at") else None
+    )
+
+# 9. Save Only Last Chat History Endpoints
+@app.post("/api/chat/save-last")
+async def save_last_chat_turn(req: SaveLastChatRequest):
+    """
+    Persists ONLY the last conversation turn (prompt + reply) in Vercel Postgres.
+    Clears previous chat messages for this user to enforce strictly saving only the last history.
+    """
+    result = await db_service.save_last_chat_turn(
+        user_id=req.user_id,
+        user_prompt=req.user_prompt,
+        reply_text=req.reply_text,
+        task_type=req.task_type or "general",
+        language=req.language or "as",
+        model_used=req.model_used or "gemini-3.6-flash",
+        creation_data=req.creation_data
+    )
+    return result
+
+@app.get("/api/chat/last/{user_id}", response_model=LastChatResponse)
+async def get_last_chat_history(user_id: str):
+    """
+    Retrieves only the last chat turn for the specified user from Vercel Postgres.
+    """
+    last_turn = await db_service.get_last_chat_turn(user_id)
+    if not last_turn:
+        return LastChatResponse(status="empty", user_id=user_id, session=None, messages=[])
+    return LastChatResponse(
+        status="success",
+        user_id=user_id,
+        session=last_turn.get("session"),
+        messages=last_turn.get("messages", [])
+    )
+
+@app.get("/api/db/status")
+def get_database_status():
+    return {
+        "status": "configured" if db_service.is_configured() else "unconfigured",
+        "provider": "Vercel Postgres (Neon)",
+        "configured": db_service.is_configured(),
+        "schema_tables": ["users", "chat_sessions", "chat_messages", "saved_creations"],
+        "retention_policy": "only_last_chat_history"
+    }
+
 
