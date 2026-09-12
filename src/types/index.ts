@@ -165,6 +165,8 @@ export interface UserProfile {
   email: string;
   name: string;
   avatar?: string;
+  provider?: 'email' | 'google' | 'facebook' | 'linkedin' | 'github' | 'instagram' | 'guest';
+  providerUsername?: string;
   plan: 'free' | 'pro' | 'enterprise';
   preferredLanguage: string;
   createdAt: string;

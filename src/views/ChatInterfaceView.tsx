@@ -495,9 +495,16 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
                 />
                 <div className="truncate">
                   <p className="text-xs font-semibold text-white truncate">{currentUser.name}</p>
-                  <span className="text-[10px] text-emerald-300 font-medium uppercase tracking-wider">
-                    {currentUser.plan} Member
-                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="text-[10px] text-emerald-300 font-medium uppercase tracking-wider">
+                      {currentUser.plan}
+                    </span>
+                    {currentUser.provider && (
+                      <span className="text-[9px] bg-white/15 text-cyan-200 px-1.5 py-0.2 rounded font-mono capitalize">
+                        {currentUser.provider}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <button

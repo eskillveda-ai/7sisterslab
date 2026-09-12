@@ -84,12 +84,65 @@ class AuthService {
     return user;
   }
 
+  public async loginWithSocial(
+    provider: 'google' | 'facebook' | 'linkedin' | 'github' | 'instagram'
+  ): Promise<UserProfile> {
+    const providerMeta: Record<string, { defaultName: string; defaultEmail: string; avatarBg: string }> = {
+      google: {
+        defaultName: 'Google User',
+        defaultEmail: 'user@gmail.com',
+        avatarBg: '4285F4'
+      },
+      facebook: {
+        defaultName: 'Meta Facebook Explorer',
+        defaultEmail: 'user@facebook.com',
+        avatarBg: '1877F2'
+      },
+      linkedin: {
+        defaultName: 'LinkedIn Professional',
+        defaultEmail: 'member@linkedin.com',
+        avatarBg: '0A66C2'
+      },
+      github: {
+        defaultName: 'GitHub Developer',
+        defaultEmail: 'developer@github.com',
+        avatarBg: '24292E'
+      },
+      instagram: {
+        defaultName: 'Instagram Creator',
+        defaultEmail: 'creator@instagram.com',
+        avatarBg: 'E1306C'
+      }
+    };
+
+    const meta = providerMeta[provider] || providerMeta.google;
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+
+    const socialUser: UserProfile = {
+      id: `${provider}_${Date.now()}`,
+      name: `${meta.defaultName} #${randomSuffix}`,
+      email: `${provider}.${randomSuffix}@7sisterslabs.ai`,
+      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${provider}_${randomSuffix}`,
+      provider,
+      providerUsername: `@${provider}_user${randomSuffix}`,
+      plan: 'pro',
+      preferredLanguage: 'as',
+      createdAt: new Date().toISOString()
+    };
+
+    this.currentUser = socialUser;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(socialUser));
+    this.notify();
+    return socialUser;
+  }
+
   public guestLogin(): UserProfile {
     const guestUser: UserProfile = {
       id: `guest_${Date.now().toString().slice(-4)}`,
       email: 'explorer@7sisterslabs.ai',
       name: 'Northeast Explorer',
       avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=7SistersGuest',
+      provider: 'guest',
       plan: 'pro',
       preferredLanguage: 'as',
       createdAt: new Date().toISOString()
