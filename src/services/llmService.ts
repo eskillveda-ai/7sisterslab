@@ -156,13 +156,13 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
       const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLabs for ${agent.state}. Speak fluently in ${languageName} and English.`;
       
       const candidateModels = Array.from(new Set([
-        modelSpec.id,
+        modelSpec.id === 'gemini-3.6' ? 'gemini-3.6-flash' : modelSpec.id,
         'gemini-3.6-flash',
-        'gemini-3.6',
-        'gemini-3.0-flash',
-        'gemini-2.0-flash',
-        'gemini-1.5-flash'
-      ]));
+        'gemini-3.7-flash',
+        'gemini-2.5-flash',
+        'gemini-flash-latest',
+        'gemini-2.5-flash-lite'
+      ])).filter(m => m !== 'gemini-1.5-flash' && m !== 'gemini-2.0-flash' && m !== 'gemini-3.6');
 
       for (const modelId of candidateModels) {
         try {

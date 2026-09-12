@@ -42,15 +42,21 @@ export interface TranslationResult {
 
 class SarvamService {
   private sarvamApiKey: string;
-  private geminiApiKey: string;
 
-  constructor() {
-    this.sarvamApiKey = (import.meta.env.VITE_SARVAM_API_KEY || '').trim();
-    this.geminiApiKey = (
+  public getActiveGeminiApiKey(): string {
+    const userApiKey = typeof window !== 'undefined' ? localStorage.getItem('7s_gemini_api_key') : null;
+    if (userApiKey && userApiKey.trim().length > 10 && !userApiKey.includes('YOUR_')) {
+      return userApiKey.trim();
+    }
+    return (
       import.meta.env.VITE_GEMINI_API_KEY ||
       import.meta.env.VITE_DEFAULT_API_KEY ||
       'AIzaSyAew19X0LjoaGN0vDXG_h7iJ_zu9cbyXxY'
     ).trim();
+  }
+
+  constructor() {
+    this.sarvamApiKey = (import.meta.env.VITE_SARVAM_API_KEY || '').trim();
   }
 
   public isSarvamConfigured(): boolean {
@@ -117,7 +123,7 @@ class SarvamService {
 
     // Attempt 2: Gemini 3+ Multilingual Translation (Supports all Northeast & Indic languages)
     try {
-      const genAI = new GoogleGenerativeAI(this.geminiApiKey);
+      const genAI = new GoogleGenerativeAI(this.getActiveGeminiApiKey());
       const prompt = `You are a certified professional linguist specializing in Northeast Indian and Indic languages for 7SistersLabs.
 Translate the following text accurately from ${sourceLang.name} into ${targetLang.name} (${targetLang.nativeName}).
 Keep the tone natural, culturally appropriate, and preserve any markdown, formatting, bullet points, or code blocks.
@@ -126,7 +132,13 @@ Output ONLY the final translated text without commentary or quotation marks.
 Text to translate:
 ${text}`;
 
-      const candidateModels = ['gemini-3.6-flash', 'gemini-3.6', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      const candidateModels = [
+        'gemini-3.6-flash',
+        'gemini-3.7-flash',
+        'gemini-2.5-flash',
+        'gemini-flash-latest',
+        'gemini-2.5-flash-lite'
+      ];
       for (const modelId of candidateModels) {
         try {
           const model = genAI.getGenerativeModel({ model: modelId });
@@ -170,15 +182,21 @@ ${text}`;
   ): Promise<{ text: string; modelUsed: string }> {
     const lang = ALL_SUPPORTED_LANGUAGES.find(l => l.code === languageCode) || ALL_SUPPORTED_LANGUAGES[0];
 
-    // Use Gemini 3+ for multimodal generation with regional language prompt conditioning
-    const genAI = new GoogleGenerativeAI(this.geminiApiKey);
+    // Use Gemini 3.6+ for multimodal generation with regional language prompt conditioning
+    const genAI = new GoogleGenerativeAI(this.getActiveGeminiApiKey());
     const systemPrompt = `You are 7SistersLabs AI Studio, a world-class assistant designed for Northeast India and the entire nation.
 You speak and assist in English and Indic languages with deep cultural context.
 Respond to the user in ${lang.name} (${lang.nativeName}) when requested, or in English with regional insight.
 ${systemInstruction || ''}`;
 
     const combinedPrompt = `${systemPrompt}\n\nUser: ${prompt}\nAssistant:`;
-    const candidateModels = ['gemini-3.6-flash', 'gemini-3.6', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const candidateModels = [
+      'gemini-3.6-flash',
+      'gemini-3.7-flash',
+      'gemini-2.5-flash',
+      'gemini-flash-latest',
+      'gemini-2.5-flash-lite'
+    ];
 
     for (const modelId of candidateModels) {
       try {

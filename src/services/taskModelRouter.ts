@@ -11,16 +11,21 @@ export interface ModelExecutionResult {
 }
 
 export class TaskModelRouter {
-  private geminiApiKey: string;
   private deepseekApiKey: string;
 
-  constructor() {
-    this.geminiApiKey = (
+  public getActiveGeminiApiKey(): string {
+    const userApiKey = typeof window !== 'undefined' ? localStorage.getItem('7s_gemini_api_key') : null;
+    if (userApiKey && userApiKey.trim().length > 10 && !userApiKey.includes('YOUR_')) {
+      return userApiKey.trim();
+    }
+    return (
       import.meta.env.VITE_GEMINI_API_KEY ||
       import.meta.env.VITE_DEFAULT_API_KEY ||
       'AIzaSyAew19X0LjoaGN0vDXG_h7iJ_zu9cbyXxY'
     ).trim();
+  }
 
+  constructor() {
     this.deepseekApiKey = (
       import.meta.env.VITE_DEEPSEEK_API_KEY ||
       'sk-af87e6a0452247a691a1463461d10616'
@@ -52,7 +57,7 @@ export class TaskModelRouter {
   }
 
   /**
-   * Safe helper to execute Gemini 3+ models with resilient fallbacks
+   * Safe helper to execute Gemini 3.6+ models with resilient fallbacks across active endpoints
    */
   private async generateWithGeminiCandidateModels(
     genAI: GoogleGenerativeAI,
@@ -60,7 +65,13 @@ export class TaskModelRouter {
     maxTokens: number,
     temperature: number
   ): Promise<{ text: string; modelName: string }> {
-    const candidateModels = ['gemini-3.6-flash', 'gemini-3.6', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const candidateModels = [
+      'gemini-3.6-flash',
+      'gemini-3.7-flash',
+      'gemini-2.5-flash',
+      'gemini-flash-latest',
+      'gemini-2.5-flash-lite'
+    ];
     let lastError: any = null;
 
     for (const modelId of candidateModels) {
@@ -77,17 +88,16 @@ export class TaskModelRouter {
         if (text) {
           return {
             text,
-            modelName: modelId.startsWith('gemini-3') ? 'Gemini 3.6 Flash' : 'Gemini 3+ Flash'
+            modelName: modelId === 'gemini-3.6-flash' ? 'Gemini 3.6 Flash' : `Gemini 3.6 (${modelId})`
           };
         }
       } catch (err: any) {
         lastError = err;
-        // Continue to next candidate if model not found in this region/key tier
         console.warn(`Model candidate ${modelId} failed:`, err?.message || err);
       }
     }
 
-    throw lastError || new Error('Failed to generate response across Gemini 3+ candidate models.');
+    throw lastError || new Error('Failed to generate response across Gemini 3.6+ candidate models.');
   }
 
   /**
@@ -173,7 +183,7 @@ export class TaskModelRouter {
     }
 
     // Sovereign reasoning execution with strict token ceiling
-    const genAI = new GoogleGenerativeAI(this.geminiApiKey);
+    const genAI = new GoogleGenerativeAI(this.getActiveGeminiApiKey());
     const deepseekConditioning = `[Engine: 7Sisters Reasoning Engine]
 You are 7Sisters Reasoning Engine operating within 7SistersLabs AI Studio.
 Specialization: High-precision ${taskType.toUpperCase()} architecture.
@@ -204,10 +214,11 @@ ${prompt}`;
     maxOutputLimit: number,
     systemPrompt?: string
   ): Promise<ModelExecutionResult> {
-    const genAI = new GoogleGenerativeAI(this.geminiApiKey);
+    const apiKey = this.getActiveGeminiApiKey();
+    const genAI = new GoogleGenerativeAI(apiKey);
     const fullPrompt = `${systemPrompt || `You are 7Sisters Cognitive Engine. Task: ${taskType.toUpperCase()}. Keep within ${maxOutputLimit} tokens.`}\n\n${prompt}`;
 
-    const { text } = await this.generateWithGeminiCandidateModels(
+    const { text, modelName } = await this.generateWithGeminiCandidateModels(
       genAI,
       fullPrompt,
       maxOutputLimit,
@@ -219,7 +230,7 @@ ${prompt}`;
 
     return {
       text,
-      modelUsed: '7Sisters Cognitive Engine',
+      modelUsed: modelName || '7Sisters Cognitive Engine',
       promptTokens,
       completionTokens,
       totalTokensUsed: promptTokens + completionTokens
