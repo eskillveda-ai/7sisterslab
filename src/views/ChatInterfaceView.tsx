@@ -22,10 +22,12 @@ import {
   ChevronDown,
   User,
   LogOut,
-  Bot
+  Bot,
+  Cpu
 } from 'lucide-react';
 import type { TaskType, ChatStudioSession, ChatStudioMessage, UserProfile, TaskTemplate } from '../types';
 import { TASK_DEFINITIONS, SAMPLE_TASK_TEMPLATES, getTemplatesByTask } from '../data/taskTemplates';
+import { TASK_SANDBOX_PIPELINES, type TaskPipeline } from '../data/taskSandboxPipelines';
 import { ALL_SUPPORTED_LANGUAGES, sarvamService } from '../services/sarvamService';
 import { storageService } from '../services/storageService';
 import { authService } from '../services/authService';
@@ -37,6 +39,7 @@ import { CarouselViewer } from '../components/chat/CarouselViewer';
 import { SongViewer } from '../components/chat/SongViewer';
 import { PosterPreview } from '../components/chat/PosterPreview';
 import { ImageViewer } from '../components/chat/ImageViewer';
+import { AgentSandboxWindow } from '../components/chat/AgentSandboxWindow';
 
 interface ChatInterfaceViewProps {
   onOpenAuth?: () => void;
@@ -65,6 +68,13 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [isListening, setIsListening] = useState<boolean>(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null);
+
+  // Agent Sandbox Execution State
+  const [isSandboxOpen, setIsSandboxOpen] = useState<boolean>(false);
+  const [isSandboxExecuting, setIsSandboxExecuting] = useState<boolean>(false);
+  const [sandboxStep, setSandboxStep] = useState<number>(1);
+  const [sandboxLogs, setSandboxLogs] = useState<string[]>([]);
+  const [sandboxPipeline, setSandboxPipeline] = useState<TaskPipeline | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -263,6 +273,24 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     setSessions((prev) => prev.map((s) => (s.id === sessionWithUser.id ? sessionWithUser : s)));
     setIsLoading(true);
 
+    // Initialize Agent Sandbox Window & Pipeline Execution
+    const pipeline = TASK_SANDBOX_PIPELINES[selectedTask] || TASK_SANDBOX_PIPELINES.general;
+    setSandboxPipeline(pipeline);
+    setIsSandboxOpen(true);
+    setIsSandboxExecuting(true);
+    setSandboxStep(1);
+    setSandboxLogs([...pipeline.stages[0].logs]);
+
+    // Live Sandbox Stage Runner (Smoothly streams stages while task is in progress)
+    const runSandboxSimulation = async () => {
+      for (let i = 0; i < pipeline.stages.length; i++) {
+        setSandboxStep(i + 1);
+        setSandboxLogs((prev) => [...prev, ...pipeline.stages[i].logs]);
+        await new Promise((resolve) => setTimeout(resolve, Math.min(650, pipeline.stages[i].estimatedDurationMs)));
+      }
+    };
+    const sandboxPromise = runSandboxSimulation();
+
     try {
       // Check if prompt matches a rich template sample
       const matchingTemplate = SAMPLE_TASK_TEMPLATES.find(
@@ -357,6 +385,9 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
       storageService.saveSession(finalSession);
       setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
     } finally {
+      await sandboxPromise;
+      setSandboxStep(pipeline.stages.length + 1);
+      setIsSandboxExecuting(false);
       setIsLoading(false);
     }
   };
@@ -563,9 +594,31 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
             </div>
           </div>
 
-          {/* Right Top Actions: Language & Indic Powered Pill */}
+          {/* Right Top Actions: Language & Indic Powered Pill & Sandbox */}
           <div className="flex items-center gap-2">
             
+            {/* Agent Sandbox Inspection Button */}
+            <button
+              onClick={() => {
+                if (!sandboxPipeline) {
+                  const p = TASK_SANDBOX_PIPELINES[selectedTask] || TASK_SANDBOX_PIPELINES.general;
+                  setSandboxPipeline(p);
+                  setSandboxStep(p.stages.length + 1);
+                  setSandboxLogs(p.stages.flatMap(s => s.logs));
+                }
+                setIsSandboxOpen(!isSandboxOpen);
+              }}
+              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                isSandboxOpen
+                  ? 'bg-[#063B45] text-white border-[#063B45] shadow-sm'
+                  : 'border-cyan-500/30 bg-cyan-50 text-cyan-900 hover:bg-cyan-100/80'
+              }`}
+              title="Inspect Agent Sandbox Pipeline"
+            >
+              <Cpu size={13} className={isSandboxExecuting ? 'animate-spin text-cyan-400' : 'text-[#087E8B]'} />
+              <span>Sandbox Pipeline</span>
+            </button>
+
             {/* Sarvam Indic Badge */}
             <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-semibold">
               <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
@@ -631,6 +684,19 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
         {/* Message Thread Area */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           
+          {/* Agent Sandbox Window Panel */}
+          {isSandboxOpen && sandboxPipeline && (
+            <div className="max-w-3xl mx-auto w-full animate-fade-in">
+              <AgentSandboxWindow
+                pipeline={sandboxPipeline}
+                currentStep={sandboxStep}
+                isExecuting={isSandboxExecuting}
+                logs={sandboxLogs}
+                onClose={() => setIsSandboxOpen(false)}
+              />
+            </div>
+          )}
+
           {/* Welcome Screen if empty */}
           {(!currentSession || currentSession.messages.length === 0) && (
             <div className="max-w-2xl mx-auto my-8 text-center space-y-6 animate-fade-in">
@@ -769,6 +835,23 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
                           <span className="text-[10px]">
                             {translatingMsgId === message.id ? 'Translating...' : `Translate (${activeLangInfo.name})`}
                           </span>
+                        </button>
+
+                        {/* Inspect Sandbox Pipeline */}
+                        <button
+                          onClick={() => {
+                            const p = TASK_SANDBOX_PIPELINES[message.taskType || 'general'] || TASK_SANDBOX_PIPELINES.general;
+                            setSandboxPipeline(p);
+                            setSandboxStep(p.stages.length + 1);
+                            setIsSandboxExecuting(false);
+                            setSandboxLogs(p.stages.flatMap((s) => s.logs));
+                            setIsSandboxOpen(true);
+                          }}
+                          className="hover:text-cyan-700 flex items-center gap-1 cursor-pointer text-cyan-600 font-semibold"
+                          title="Inspect step-by-step agent execution pipeline"
+                        >
+                          <Cpu size={12} />
+                          <span className="text-[10px]">Sandbox Pipeline</span>
                         </button>
 
                         {message.modelUsed && (
