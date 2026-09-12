@@ -63,6 +63,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [selectedTask, setSelectedTask] = useState<TaskType>('general');
   const [activeLanguage, setActiveLanguage] = useState<string>(selectedLanguage);
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState<boolean>(false);
+  const [isTaskSelectorOpen, setIsTaskSelectorOpen] = useState<boolean>(false);
   const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(authService.getCurrentUser());
@@ -556,29 +557,29 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
   };
 
   return (
-    <div className="flex h-[calc(100vh-65px)] bg-[#F8FAFC] text-[#0B252C] overflow-hidden font-sans">
+    <div className="flex h-[calc(100vh-80px)] bg-slate-50 text-slate-800 overflow-hidden font-sans">
       
-      {/* 1. Left Sidebar (Collapsible) */}
+      {/* 1. Left Sidebar (Light Mode) */}
       <aside
         className={`${
           isSidebarOpen ? 'w-72' : 'w-0 -translate-x-full'
-        } transition-all duration-300 ease-in-out bg-[#063B45] text-white flex flex-col border-r border-[#087E8B]/20 flex-shrink-0 z-20 overflow-hidden select-none`}
+        } transition-all duration-300 ease-in-out bg-white text-slate-800 flex flex-col border-r border-slate-200 flex-shrink-0 z-20 overflow-hidden select-none shadow-xs`}
       >
         {/* Sidebar Header */}
-        <div className="p-4 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#087E8B] to-[#00F2FE] flex items-center justify-center shadow-md">
-              <Sparkles size={18} className="text-white" />
+        <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#087E8B] to-[#063B45] flex items-center justify-center shadow-xs">
+              <Sparkles size={16} className="text-[#FFD166]" />
             </div>
             <div>
-              <h2 className="text-sm font-bold tracking-tight">7Sisters Studio</h2>
-              <p className="text-[10px] text-cyan-200">ChatGPT & Gemini AI</p>
+              <h2 className="text-sm font-bold tracking-tight text-slate-900">7Sisters Studio</h2>
+              <p className="text-[10px] text-[#087E8B] font-semibold">DeepSeek & Gemini AI</p>
             </div>
           </div>
 
           <button
             onClick={() => setIsSidebarOpen(false)}
-            className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 lg:hidden"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 lg:hidden cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -588,20 +589,20 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         <div className="p-3">
           <button
             onClick={() => createNewChat(selectedTask)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#087E8B] to-[#0a9ca6] hover:opacity-95 text-white text-xs font-bold shadow-md transition-all cursor-pointer group"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#087E8B] hover:bg-[#063B45] text-white text-xs font-bold shadow-xs transition-all cursor-pointer group"
           >
             <Plus size={16} className="transition-transform group-hover:rotate-90" />
             <span>New Chat & Task</span>
           </button>
         </div>
 
-        {/* Task Quick Filters */}
-        <div className="px-3 py-2 border-b border-white/10">
+        {/* Task Quick Filters / Creative Studios */}
+        <div className="px-3 py-2 border-b border-slate-200">
           <div className="flex items-center justify-between mb-1.5 px-1">
-            <span className="text-[10px] uppercase tracking-wider font-bold text-cyan-200">Creative Studios</span>
+            <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Creative Studios</span>
             <button
               onClick={() => setIsTemplatesModalOpen(true)}
-              className="text-[10px] text-[#FFD166] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-[10px] text-[#087E8B] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>Templates</span>
             </button>
@@ -619,18 +620,18 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                   }}
                   className={`flex items-center gap-1.5 p-2 rounded-lg text-[11px] font-medium transition-all text-left truncate cursor-pointer ${
                     isSelected
-                      ? 'bg-white/20 text-white font-bold ring-1 ring-white/30'
-                      : 'text-white/70 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#087E8B]/10 text-[#063B45] font-bold border border-[#087E8B]/40 shadow-xs'
+                      : 'bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  {task.id === 'image' && <ImageIcon size={13} className="text-purple-300 flex-shrink-0" />}
-                  {task.id === 'song' && <Music size={13} className="text-rose-300 flex-shrink-0" />}
-                  {task.id === 'slide' && <Presentation size={13} className="text-blue-300 flex-shrink-0" />}
-                  {task.id === 'carousel' && <Layers size={13} className="text-pink-300 flex-shrink-0" />}
-                  {task.id === 'poster' && <FileText size={13} className="text-emerald-300 flex-shrink-0" />}
-                  {task.id === 'resume' && <Briefcase size={13} className="text-cyan-300 flex-shrink-0" />}
-                  {task.id === 'chatdoc' && <FileSearch size={13} className="text-violet-300 flex-shrink-0" />}
-                  {task.id === 'general' && <MessageSquare size={13} className="text-amber-300 flex-shrink-0" />}
+                  {task.id === 'image' && <ImageIcon size={13} className="text-purple-600 flex-shrink-0" />}
+                  {task.id === 'song' && <Music size={13} className="text-rose-600 flex-shrink-0" />}
+                  {task.id === 'slide' && <Presentation size={13} className="text-blue-600 flex-shrink-0" />}
+                  {task.id === 'carousel' && <Layers size={13} className="text-pink-600 flex-shrink-0" />}
+                  {task.id === 'poster' && <FileText size={13} className="text-emerald-600 flex-shrink-0" />}
+                  {task.id === 'resume' && <Briefcase size={13} className="text-cyan-600 flex-shrink-0" />}
+                  {task.id === 'chatdoc' && <FileSearch size={13} className="text-violet-600 flex-shrink-0" />}
+                  {task.id === 'general' && <MessageSquare size={13} className="text-amber-600 flex-shrink-0" />}
                   <span className="truncate">{task.name}</span>
                 </button>
               );
@@ -640,11 +641,11 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
 
         {/* Chat History List */}
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-          <span className="px-1 text-[10px] uppercase tracking-wider font-bold text-white/50 block mb-1">
+          <span className="px-1 text-[10px] uppercase tracking-wider font-bold text-slate-400 block mb-1">
             Recent Conversations
           </span>
           {sessions.length === 0 ? (
-            <div className="text-center py-6 text-xs text-white/40">No conversations yet</div>
+            <div className="text-center py-6 text-xs text-slate-400">No conversations yet</div>
           ) : (
             sessions.map((session) => {
               const isActive = session.id === currentSessionId;
@@ -657,17 +658,17 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                   }}
                   className={`group flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-white/15 text-white font-semibold'
-                      : 'text-white/70 hover:bg-white/5 hover:text-white'
+                      ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-200 shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   <div className="flex items-center gap-2 truncate pr-1">
-                    <MessageSquare size={13} className="text-cyan-300 flex-shrink-0" />
+                    <MessageSquare size={13} className={isActive ? 'text-[#087E8B]' : 'text-slate-400'} />
                     <span className="truncate">{session.title}</span>
                   </div>
                   <button
                     onClick={(e) => deleteChat(e, session.id)}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-white/40 hover:text-red-300 transition-opacity"
+                    className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-600 transition-opacity cursor-pointer"
                     title="Delete Chat"
                   >
                     <Trash2 size={13} />
@@ -679,23 +680,23 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         </div>
 
         {/* User Account / Profile status */}
-        <div className="p-3 border-t border-white/10 bg-[#04262d]">
+        <div className="p-3 border-t border-slate-200 bg-slate-50/70">
           {currentUser ? (
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 truncate">
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.name}
-                  className="w-8 h-8 rounded-full border border-white/20 bg-white/10"
+                  className="w-8 h-8 rounded-full border border-slate-200 bg-white"
                 />
                 <div className="truncate">
-                  <p className="text-xs font-semibold text-white truncate">{currentUser.name}</p>
+                  <p className="text-xs font-semibold text-slate-900 truncate">{currentUser.name}</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[10px] text-emerald-300 font-medium uppercase tracking-wider">
+                    <span className="text-[10px] text-emerald-800 bg-emerald-100/80 px-1.5 py-0.2 rounded font-bold uppercase tracking-wider">
                       {currentUser.plan}
                     </span>
                     {currentUser.provider && (
-                      <span className="text-[9px] bg-white/15 text-cyan-200 px-1.5 py-0.2 rounded font-mono capitalize">
+                      <span className="text-[9px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-mono capitalize">
                         {currentUser.provider}
                       </span>
                     )}
@@ -704,7 +705,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
               </div>
               <button
                 onClick={() => authService.logout()}
-                className="p-1.5 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
                 title="Sign Out"
               >
                 <LogOut size={15} />
@@ -713,7 +714,7 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
           ) : (
             <button
               onClick={() => setIsAuthModalOpen(true)}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-all cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#087E8B]/10 hover:bg-[#087E8B]/20 text-[#063B45] text-xs font-semibold transition-all border border-[#087E8B]/30 cursor-pointer"
             >
               <User size={15} />
               <span>Sign In / Sign Up</span>
@@ -722,11 +723,14 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         </div>
       </aside>
 
-      {/* 2. Main Chat Surface Area */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+      {/* 2. Main Workspace Layout (Center: Chat Column, Right: Sandbox Drawer) */}
+      <div className="flex-1 flex h-full overflow-hidden relative">
         
-        {/* Top Control Bar */}
-        <div className="h-14 border-b border-gray-200 bg-white px-4 flex items-center justify-between gap-3 flex-shrink-0 shadow-sm z-10">
+        {/* Chat Column */}
+        <main className="flex-1 flex flex-col h-full overflow-hidden relative bg-white">
+          
+          {/* Top Control Bar (Light Mode) */}
+          <div className="h-14 border-b border-slate-200 bg-white px-4 flex items-center justify-between gap-3 flex-shrink-0 shadow-xs z-10">
           <div className="flex items-center gap-3">
             {!isSidebarOpen && (
               <button
@@ -912,21 +916,8 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
           </div>
         </div>
 
-        {/* Message Thread Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          
-          {/* Agent Sandbox Window Panel */}
-          {isSandboxOpen && sandboxPipeline && (
-            <div className="max-w-3xl mx-auto w-full animate-fade-in">
-              <AgentSandboxWindow
-                pipeline={sandboxPipeline}
-                currentStep={sandboxStep}
-                isExecuting={isSandboxExecuting}
-                logs={sandboxLogs}
-                onClose={() => setIsSandboxOpen(false)}
-              />
-            </div>
-          )}
+        {/* Message Thread Area (Light Mode) */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50/50">
 
           {/* Welcome Screen if empty */}
           {(!currentSession || currentSession.messages.length === 0) && (
@@ -1127,39 +1118,136 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
           <div ref={messagesEndRef} />
         </div>
 
-        {/* 3. Bottom Prompt Composer */}
-        <div className="p-4 bg-white border-t border-gray-200 shadow-md">
+        {/* 3. Bottom Prompt Composer (Light Mode) */}
+        <div className="p-4 bg-white border-t border-slate-200 shadow-md">
           <div className="max-w-3xl mx-auto space-y-2">
             
-            {/* Task Quick Switcher Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex-shrink-0 mr-1">
-                Task Mode:
-              </span>
-              {TASK_DEFINITIONS.map((task) => {
-                const isActive = selectedTask === task.id;
-                return (
-                  <button
-                    key={task.id}
-                    onClick={() => setSelectedTask(task.id)}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-[#063B45] text-white shadow-sm'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900'
-                    }`}
-                  >
-                    {task.id === 'image' && <ImageIcon size={12} />}
-                    {task.id === 'song' && <Music size={12} />}
-                    {task.id === 'slide' && <Presentation size={12} />}
-                    {task.id === 'carousel' && <Layers size={12} />}
-                    {task.id === 'poster' && <FileText size={12} />}
-                    {task.id === 'resume' && <Briefcase size={12} />}
-                    {task.id === 'chatdoc' && <FileSearch size={12} />}
-                    {task.id === 'general' && <MessageSquare size={12} />}
-                    <span>{task.name}</span>
-                  </button>
-                );
-              })}
+            {/* Task Mode: Shows ONLY the Selected Task */}
+            <div className="relative flex items-center justify-between pb-1 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex-shrink-0">
+                  Task Mode:
+                </span>
+
+                {(() => {
+                  const currentTaskDef = TASK_DEFINITIONS.find((t) => t.id === selectedTask) || TASK_DEFINITIONS[0];
+                  const modelInfo = taskModelRouter.getModelNameForTask(selectedTask);
+                  const isDeepSeek = modelInfo.provider === 'deepseek';
+
+                  return (
+                    <div className="flex items-center gap-2">
+                      {/* Only Selected Task is Displayed */}
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#087E8B]/10 text-[#063B45] border border-[#087E8B]/25 shadow-2xs">
+                        {currentTaskDef.id === 'image' && <ImageIcon size={13} className="text-purple-600" />}
+                        {currentTaskDef.id === 'song' && <Music size={13} className="text-rose-600" />}
+                        {currentTaskDef.id === 'slide' && <Presentation size={13} className="text-blue-600" />}
+                        {currentTaskDef.id === 'carousel' && <Layers size={13} className="text-pink-600" />}
+                        {currentTaskDef.id === 'poster' && <FileText size={13} className="text-emerald-600" />}
+                        {currentTaskDef.id === 'resume' && <Briefcase size={13} className="text-cyan-600" />}
+                        {currentTaskDef.id === 'chatdoc' && <FileSearch size={13} className="text-violet-600" />}
+                        {currentTaskDef.id === 'general' && <MessageSquare size={13} className="text-amber-600" />}
+                        <span>{currentTaskDef.name}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono border ${
+                            isDeepSeek
+                              ? 'bg-purple-50 text-purple-700 border-purple-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {isDeepSeek ? 'DeepSeek-V3' : 'Gemini 3+'}
+                        </span>
+                      </div>
+
+                      {/* Switch Task Dropdown Trigger */}
+                      <button
+                        type="button"
+                        onClick={() => setIsTaskSelectorOpen(!isTaskSelectorOpen)}
+                        className="flex items-center gap-1 text-[11px] font-semibold text-[#087E8B] hover:text-[#063B45] bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                        title="Change active task mode"
+                      >
+                        <span>Change</span>
+                        <ChevronDown size={12} className={`transition-transform ${isTaskSelectorOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Right-side Sandbox Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!sandboxPipeline) {
+                      const p = TASK_SANDBOX_PIPELINES[selectedTask] || TASK_SANDBOX_PIPELINES.general;
+                      setSandboxPipeline(p);
+                      setSandboxStep(p.stages.length + 1);
+                      setSandboxLogs(p.stages.flatMap((s) => s.logs));
+                    }
+                    setIsSandboxOpen(!isSandboxOpen);
+                  }}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    isSandboxOpen
+                      ? 'bg-[#087E8B] text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                  title="Toggle Sandbox Pipeline side panel"
+                >
+                  <Cpu size={12} className={isSandboxExecuting ? 'animate-spin text-white' : 'text-[#087E8B]'} />
+                  <span>{isSandboxOpen ? 'Hide Sandbox' : 'View Sandbox'}</span>
+                </button>
+              </div>
+
+              {/* Task Selection Popover (Shown only when clicking Change) */}
+              {isTaskSelectorOpen && (
+                <div className="absolute bottom-full left-0 mb-2 w-72 bg-white rounded-xl shadow-2xl border border-slate-200 p-2 z-40 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                  <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex justify-between items-center">
+                    <span>Select Task Mode</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsTaskSelectorOpen(false)}
+                      className="text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1 pt-1.5 max-h-60 overflow-y-auto">
+                    {TASK_DEFINITIONS.map((task) => {
+                      const isSelected = selectedTask === task.id;
+                      return (
+                        <button
+                          key={task.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTask(task.id);
+                            setIsTaskSelectorOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#087E8B]/10 text-[#063B45] font-bold border border-[#087E8B]/30'
+                              : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            {task.id === 'image' && <ImageIcon size={13} className="text-purple-600 flex-shrink-0" />}
+                            {task.id === 'song' && <Music size={13} className="text-rose-600 flex-shrink-0" />}
+                            {task.id === 'slide' && <Presentation size={13} className="text-blue-600 flex-shrink-0" />}
+                            {task.id === 'carousel' && <Layers size={13} className="text-pink-600 flex-shrink-0" />}
+                            {task.id === 'poster' && <FileText size={13} className="text-emerald-600 flex-shrink-0" />}
+                            {task.id === 'resume' && <Briefcase size={13} className="text-cyan-600 flex-shrink-0" />}
+                            {task.id === 'chatdoc' && <FileSearch size={13} className="text-violet-600 flex-shrink-0" />}
+                            {task.id === 'general' && <MessageSquare size={13} className="text-amber-600 flex-shrink-0" />}
+                            <span className="truncate">{task.name}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 uppercase font-mono">
+                            {task.id === 'slide' || task.id === 'resume' || task.id === 'chatdoc' ? 'DeepSeek' : 'Gemini'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Attached Document Pill (Strict 5MB enforcement) */}
@@ -1311,6 +1399,20 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
           </div>
         </div>
       </main>
+
+      {/* Right-Side Dedicated Sandbox Drawer */}
+      {isSandboxOpen && sandboxPipeline && (
+        <aside className="w-80 md:w-96 lg:w-[420px] xl:w-[460px] h-full border-l border-slate-200 bg-white flex flex-col shadow-xl z-20 flex-shrink-0 animate-fade-in overflow-hidden">
+          <AgentSandboxWindow
+            pipeline={sandboxPipeline}
+            currentStep={sandboxStep}
+            isExecuting={isSandboxExecuting}
+            logs={sandboxLogs}
+            onClose={() => setIsSandboxOpen(false)}
+          />
+        </aside>
+      )}
+    </div>
 
       {/* 4. Sample Templates Modal */}
       {isTemplatesModalOpen && (

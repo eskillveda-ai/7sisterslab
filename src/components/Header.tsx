@@ -38,11 +38,12 @@ export const Header: React.FC<HeaderProps> = ({
   const currentLang = LANGUAGES[selectedLanguage] || LANGUAGES.as;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#063B45]/10 px-4 lg:px-8 py-3 transition-all shadow-sm">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#063B45]/10 transition-all shadow-sm">
+      {/* Row 1: Primary Brand, Navigation Links & Search */}
+      <div className="max-w-7xl mx-auto px-4 lg:px-8 py-2.5 flex items-center justify-between gap-4">
         
         {/* Official 7 Sisters Labs Logo */}
-        <div onClick={() => setActiveTab('home')} className="flex-shrink-0">
+        <div onClick={() => setActiveTab('home')} className="flex-shrink-0 cursor-pointer">
           <Logo variant="header" size="md" showTagline={true} />
         </div>
 
@@ -54,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isActive
                     ? 'bg-[#063B45] text-white shadow-md'
                     : 'text-[#526B74] hover:text-[#063B45] hover:bg-white/60'
@@ -72,112 +73,134 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Right Action Controls */}
-        <div className="flex items-center gap-2.5 flex-shrink-0">
-          
+        {/* Right Primary Actions: Search & Mobile Menu Toggle */}
+        <div className="flex items-center gap-2 flex-shrink-0">
           {/* Quick Search Button */}
           <button 
             onClick={onOpenSearch}
-            className="p-2.5 rounded-full text-[#526B74] hover:text-[#063B45] hover:bg-[#F0F4F8] transition-all flex items-center gap-2 border border-transparent hover:border-[#063B45]/10 text-xs font-medium"
+            className="p-2 rounded-full text-[#526B74] hover:text-[#063B45] hover:bg-[#F0F4F8] transition-all flex items-center gap-2 border border-transparent hover:border-[#063B45]/10 text-xs font-medium cursor-pointer"
             title="Search agents, languages & papers"
           >
-            <Search size={17} />
-            <span className="hidden xl:inline text-xs text-[#526B74]">
+            <Search size={16} />
+            <span className="hidden sm:inline text-xs text-[#526B74]">
               {translate('btn.search', selectedLanguage)}
             </span>
           </button>
 
-          {/* LLM Models & Subscription Button */}
-          {onOpenSubscription && (
-            <button
-              onClick={onOpenSubscription}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-amber-400/40 bg-amber-50 hover:bg-amber-100/70 text-xs font-bold text-amber-900 transition-all shadow-sm"
-              title="View LLM Providers & Membership Plans"
-            >
-              <Zap size={14} className="text-amber-600 fill-amber-500" />
-              <span className="hidden sm:inline">LLM Models & Plans</span>
-              <span className="text-[10px] bg-amber-600 text-white px-1.5 py-0.2 rounded font-extrabold">Free</span>
-            </button>
-          )}
-
-          {/* Global Language Selector Dropdown */}
-          <div className="relative flex-shrink-0">
-            <button
-              onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#087E8B]/30 bg-[#087E8B]/5 hover:bg-[#087E8B]/10 text-xs font-semibold text-[#063B45] transition-all"
-            >
-              <Globe size={15} className="text-[#087E8B]" />
-              <span className="hidden sm:inline text-xs">{currentLang.name}</span>
-              <span className="text-[10px] bg-[#087E8B] text-white px-1.5 py-0.5 rounded font-medium">
-                {currentLang.nativeName}
-              </span>
-              <ChevronDown size={14} className="text-[#526B74]" />
-            </button>
-
-            {isLangDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-[#063B45]/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="px-4 py-2 border-b border-[#E1E9EC] flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase text-[#526B74] tracking-wider">
-                    Select Active Language
-                  </p>
-                  <span className="text-[9px] bg-[#063B45]/10 text-[#063B45] px-1.5 py-0.5 rounded font-mono">
-                    Auto-Translate
-                  </span>
-                </div>
-                <div className="max-h-72 overflow-y-auto py-1">
-                  {Object.values(LANGUAGES).map((lang) => {
-                    const isSupported = lang.translationSupported !== false;
-                    const isSelected = selectedLanguage === lang.code;
-
-                    return (
-                      <button
-                        key={lang.code}
-                        disabled={!isSupported}
-                        onClick={() => {
-                          if (isSupported) {
-                            setSelectedLanguage(lang.code);
-                            setIsLangDropdownOpen(false);
-                          }
-                        }}
-                        className={`w-full text-left px-4 py-2.5 text-xs flex items-center justify-between transition-colors ${
-                          !isSupported
-                            ? 'opacity-40 cursor-not-allowed bg-gray-50/80'
-                            : isSelected
-                              ? 'bg-[#087E8B]/10 text-[#063B45] font-bold'
-                              : 'text-[#526B74] hover:bg-[#F0F4F8]'
-                        }`}
-                        title={!isSupported ? 'Full UI Translation coming soon for this language. Defaulting to English interface.' : `Switch page UI language to ${lang.name}`}
-                      >
-                        <div>
-                          <div className="font-semibold text-sm flex items-center gap-1.5">
-                            <span>{lang.name}</span>
-                            {!isSupported && (
-                              <span className="text-[9px] bg-amber-100 text-amber-800 border border-amber-300/60 px-1.5 py-0.2 rounded font-normal">
-                                Disabled
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[10px] text-[#526B74]">{lang.state}</div>
-                        </div>
-                        <span className="text-xs px-2 py-0.5 rounded bg-gray-100 font-medium">
-                          {lang.nativeName}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="lg:hidden p-2 text-[#063B45] hover:bg-[#F0F4F8] rounded-lg"
+            className="lg:hidden p-2 text-[#063B45] hover:bg-[#F0F4F8] rounded-lg cursor-pointer"
           >
-            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
+        </div>
+      </div>
 
+      {/* Row 2 (Next Line): Sovereign Indicator, LLM Plan & Global Language Selector */}
+      <div className="border-t border-[#063B45]/10 bg-slate-50/90 backdrop-blur-xs px-4 lg:px-8 py-1.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
+          
+          {/* Sovereign Engine Notice */}
+          <div className="flex items-center gap-2 truncate">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 text-[10px] font-bold uppercase tracking-wider flex-shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live
+            </span>
+            <span className="hidden sm:inline text-slate-600 font-medium truncate">
+              7Sisters Sovereign AI Lab • Multilingual Indic & Creative Intelligence
+            </span>
+            <span className="sm:hidden text-slate-600 font-medium truncate">
+              Sovereign Indic AI Lab
+            </span>
+          </div>
+
+          {/* LLM Models & Language Dropdown Controls */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {/* LLM Models & Subscription Button */}
+            {onOpenSubscription && (
+              <button
+                onClick={onOpenSubscription}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-400/40 bg-amber-50 hover:bg-amber-100/80 text-xs font-bold text-amber-900 transition-all shadow-xs cursor-pointer"
+                title="View LLM Providers & Membership Plans"
+              >
+                <Zap size={13} className="text-amber-600 fill-amber-500" />
+                <span>LLM Models & Plans</span>
+                <span className="text-[9px] bg-amber-600 text-white px-1.5 py-0.2 rounded font-extrabold">Free</span>
+              </button>
+            )}
+
+            {/* Global Language Selector Dropdown */}
+            <div className="relative flex-shrink-0">
+              <button
+                onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#087E8B]/30 bg-white hover:bg-[#087E8B]/10 text-xs font-semibold text-[#063B45] shadow-xs transition-all cursor-pointer"
+                title="Change active interface language"
+              >
+                <Globe size={13} className="text-[#087E8B]" />
+                <span className="text-xs">{currentLang.name}</span>
+                <span className="text-[10px] bg-[#087E8B] text-white px-1.5 py-0.2 rounded font-medium">
+                  {currentLang.nativeName}
+                </span>
+                <ChevronDown size={13} className="text-[#526B74]" />
+              </button>
+
+              {isLangDropdownOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-[#063B45]/15 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div className="px-4 py-2 border-b border-[#E1E9EC] flex items-center justify-between">
+                    <p className="text-[11px] font-bold uppercase text-[#526B74] tracking-wider">
+                      Select Active Language
+                    </p>
+                    <span className="text-[9px] bg-[#063B45]/10 text-[#063B45] px-1.5 py-0.5 rounded font-mono">
+                      Auto-Translate
+                    </span>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto py-1">
+                    {Object.values(LANGUAGES).map((lang) => {
+                      const isSupported = lang.translationSupported !== false;
+                      const isSelected = selectedLanguage === lang.code;
+
+                      return (
+                        <button
+                          key={lang.code}
+                          disabled={!isSupported}
+                          onClick={() => {
+                            if (isSupported) {
+                              setSelectedLanguage(lang.code);
+                              setIsLangDropdownOpen(false);
+                            }
+                          }}
+                          className={`w-full text-left px-4 py-2 text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                            !isSupported
+                              ? 'opacity-40 cursor-not-allowed bg-gray-50/80'
+                              : isSelected
+                                ? 'bg-[#087E8B]/10 text-[#063B45] font-bold'
+                                : 'text-[#526B74] hover:bg-[#F0F4F8]'
+                          }`}
+                          title={!isSupported ? 'Full UI Translation coming soon for this language. Defaulting to English interface.' : `Switch page UI language to ${lang.name}`}
+                        >
+                          <div>
+                            <div className="font-semibold text-sm flex items-center gap-1.5">
+                              <span>{lang.name}</span>
+                              {!isSupported && (
+                                <span className="text-[9px] bg-amber-100 text-amber-800 border border-amber-300/60 px-1.5 py-0.2 rounded font-normal">
+                                  Disabled
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-[#526B74]">{lang.state}</div>
+                          </div>
+                          <span className="text-xs px-2 py-0.5 rounded bg-gray-100 font-medium">
+                            {lang.nativeName}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
