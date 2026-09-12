@@ -212,7 +212,11 @@ class AuthService {
             callback: async (tokenResponse: any) => {
               if (tokenResponse.error) {
                 console.warn('Google OAuth token error:', tokenResponse.error);
-                reject(new Error(tokenResponse.error_description || tokenResponse.error));
+                const desc = tokenResponse.error_description || tokenResponse.error;
+                reject(new Error(desc === 'invalid_client' 
+                  ? 'Error 401 (invalid_client): Origin http://localhost:5173 is not added to Authorized JavaScript origins in Google Cloud Console.'
+                  : desc
+                ));
                 return;
               }
               try {
@@ -234,13 +238,21 @@ class AuthService {
               } catch (err: any) {
                 reject(err);
               }
+            },
+            error_callback: (err: any) => {
+              console.warn('GIS TokenClient error_callback:', err);
+              reject(new Error(
+                err?.message ||
+                'Google OAuth 401 error: http://localhost:5173 is not authorized in Google Cloud Console Credentials.'
+              ));
             }
           });
 
           client.requestAccessToken({ prompt: 'select_account' });
           return;
-        } catch (err) {
+        } catch (err: any) {
           console.warn('GIS oauth2 tokenClient error, trying fallback:', err);
+          reject(err);
         }
       });
     }

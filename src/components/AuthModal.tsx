@@ -159,8 +159,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Modal Body */}
         <div className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
-              <span className="font-bold">Notice:</span> {error}
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs space-y-2 animate-fade-in">
+              <div className="flex items-start gap-2">
+                <span className="font-bold text-amber-700 shrink-0">Google OAuth Note:</span>
+                <span>{error}</span>
+              </div>
+              {error.toLowerCase().includes('origin') || error.toLowerCase().includes('invalid_client') || error.toLowerCase().includes('401') ? (
+                <div className="p-2.5 bg-white/80 rounded-lg border border-amber-200 text-[11px] text-gray-700 space-y-1.5">
+                  <p className="font-semibold text-gray-900">How to fix in Google Cloud Console (project: eskillveda):</p>
+                  <ol className="list-decimal list-inside space-y-1 text-gray-600">
+                    <li>Open <strong>APIs & Services &gt; Credentials</strong></li>
+                    <li>Click your OAuth 2.0 Web Client ID</li>
+                    <li>Under <strong>Authorized JavaScript origins</strong>, add: <code className="bg-gray-100 px-1 py-0.5 rounded text-[#063B45] font-mono">http://localhost:5173</code> and <code className="bg-gray-100 px-1 py-0.5 rounded text-[#063B45] font-mono">http://localhost</code></li>
+                    <li>Under <strong>Authorized redirect URIs</strong>, add: <code className="bg-gray-100 px-1 py-0.5 rounded text-[#063B45] font-mono">http://localhost:5173</code></li>
+                    <li>Click <strong>Save</strong></li>
+                  </ol>
+                  <div className="pt-1 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText('http://localhost:5173');
+                        alert('Copied "http://localhost:5173" to clipboard! Paste it into Google Cloud Console.');
+                      }}
+                      className="px-2.5 py-1 rounded bg-[#063B45] text-white font-medium hover:bg-[#087E8B] transition-colors cursor-pointer text-[11px]"
+                    >
+                      Copy Origin (http://localhost:5173)
+                    </button>
+                    <a
+                      href="https://console.cloud.google.com/apis/credentials?project=eskillveda"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-colors inline-flex items-center gap-1 text-[11px]"
+                    >
+                      Open Google Console &rarr;
+                    </a>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
 
