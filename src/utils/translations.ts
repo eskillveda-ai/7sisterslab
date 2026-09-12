@@ -17,6 +17,7 @@ export const TRANSLATIONS: TranslationDict = {
   'nav.home': { en: 'Home', as: 'গৃহ' },
   'nav.explore': { en: 'Explore AI Agents', as: 'AI এজেন্ট অন্বেষণ' },
   'nav.builder': { en: 'Build (Studio)', as: 'নিৰ্মাণ ষ্টুডিঅ\'' },
+  'nav.chat': { en: 'AI Studio (/chat)', as: 'AI ষ্টুডিঅ\' (/chat)' },
   'nav.languages': { en: 'Languages Lab', as: 'ভাষা লেব' },
   'nav.research': { en: 'Research', as: 'গৱেষণা' },
   'nav.developers': { en: 'Developers API', as: 'ডেভেলপাৰ API' },

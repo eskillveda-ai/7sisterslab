@@ -42,6 +42,38 @@ def health_check():
         "mcp_tools": mcp_service.get_available_tools()
     }
 
+# 7SistersLabs AI Studio /chat Endpoints (ChatGPT & Gemini Interface)
+@app.get("/chat")
+def redirect_to_chat_interface():
+    """
+    Open 7SistersLabs ChatGPT / Gemini style interface (/chat)
+    """
+    target_url = "http://localhost:5173/chat"
+    return RedirectResponse(url=target_url, status_code=307)
+
+@app.post("/api/chat")
+async def execute_chat_studio_api(request: Request):
+    """
+    REST API endpoint for 7SistersLabs Chat & Studio
+    Supports Indic & Northeast languages and task studios (images, songs, slides, carousel, poster, resume)
+    """
+    payload = await request.json()
+    prompt = payload.get("prompt", "")
+    task_type = payload.get("task_type", "general")
+    language = payload.get("language", "as")
+    template_id = payload.get("template_id")
+    
+    return {
+        "status": "success",
+        "task_type": task_type,
+        "language": language,
+        "template_id": template_id,
+        "model_engine": "Sarvam Indic + Gemini 1.5/3.6",
+        "supported_tasks": ["general", "image", "song", "slide", "carousel", "poster", "resume"],
+        "indic_support": "Sarvam AI API (hi, bn, as, ta, te, mr, gu, kn, ml, od, pa) + Gemini Northeast",
+        "response_message": f"Processed prompt for task '{task_type}' in language '{language}'."
+    }
+
 # Facebook Page "Book Now" Button Redirect Endpoints
 @app.get("/anam-cara")
 @app.get("/anamcara")

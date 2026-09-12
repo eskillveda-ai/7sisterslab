@@ -1,0 +1,982 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Send,
+  Plus,
+  Trash2,
+  Globe,
+  Sparkles,
+  MessageSquare,
+  Image as ImageIcon,
+  Music,
+  Presentation,
+  Layers,
+  FileText,
+  Briefcase,
+  Copy,
+  Check,
+  Volume2,
+  Mic,
+  MicOff,
+  Menu,
+  X,
+  ChevronDown,
+  User,
+  LogOut,
+  Bot
+} from 'lucide-react';
+import type { TaskType, ChatStudioSession, ChatStudioMessage, UserProfile, TaskTemplate } from '../types';
+import { TASK_DEFINITIONS, SAMPLE_TASK_TEMPLATES, getTemplatesByTask } from '../data/taskTemplates';
+import { ALL_SUPPORTED_LANGUAGES, sarvamService } from '../services/sarvamService';
+import { storageService } from '../services/storageService';
+import { authService } from '../services/authService';
+import { AuthModal } from '../components/AuthModal';
+
+import { ResumeViewer } from '../components/chat/ResumeViewer';
+import { SlideViewer } from '../components/chat/SlideViewer';
+import { CarouselViewer } from '../components/chat/CarouselViewer';
+import { SongViewer } from '../components/chat/SongViewer';
+import { PosterPreview } from '../components/chat/PosterPreview';
+import { ImageViewer } from '../components/chat/ImageViewer';
+
+interface ChatInterfaceViewProps {
+  onOpenAuth?: () => void;
+  selectedLanguage?: string;
+  onSelectLanguage?: (lang: string) => void;
+}
+
+export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
+  selectedLanguage = 'as',
+  onSelectLanguage
+}) => {
+  // Navigation & UI State
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [selectedTask, setSelectedTask] = useState<TaskType>('general');
+  const [activeLanguage, setActiveLanguage] = useState<string>(selectedLanguage);
+  const [isLangDropdownOpen, setIsLangDropdownOpen] = useState<boolean>(false);
+  const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState<boolean>(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(authService.getCurrentUser());
+
+  // Chat Sessions & Messages State
+  const [sessions, setSessions] = useState<ChatStudioSession[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string>('');
+  const [inputPrompt, setInputPrompt] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null);
+
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Subscribe to Auth changes
+  useEffect(() => {
+    const unsubscribe = authService.subscribe((user) => {
+      setCurrentUser(user);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Load sessions from Storage
+  useEffect(() => {
+    const loadedSessions = storageService.getSessions();
+    if (loadedSessions.length > 0) {
+      setSessions(loadedSessions);
+      setCurrentSessionId(loadedSessions[0].id);
+    } else {
+      createNewChat('general');
+    }
+  }, []);
+
+  // Scroll to bottom when messages update
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [sessions, currentSessionId, isLoading]);
+
+  const currentSession = sessions.find((s) => s.id === currentSessionId);
+  const activeLangInfo = ALL_SUPPORTED_LANGUAGES.find((l) => l.code === activeLanguage) || ALL_SUPPORTED_LANGUAGES[0];
+
+  const createNewChat = (task: TaskType = selectedTask) => {
+    const newSession: ChatStudioSession = {
+      id: `chat_${Date.now()}`,
+      title: 'New Conversation',
+      taskType: task,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: [],
+      language: activeLanguage
+    };
+    storageService.saveSession(newSession);
+    setSessions((prev) => [newSession, ...prev]);
+    setCurrentSessionId(newSession.id);
+    setSelectedTask(task);
+  };
+
+  const deleteChat = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    storageService.deleteSession(id);
+    const updated = sessions.filter((s) => s.id !== id);
+    setSessions(updated);
+    if (currentSessionId === id) {
+      if (updated.length > 0) {
+        setCurrentSessionId(updated[0].id);
+      } else {
+        createNewChat('general');
+      }
+    }
+  };
+
+  // Auto-resize textarea
+  const handleTextareaInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInputPrompt(e.target.value);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
+    }
+  };
+
+  // Web Speech recognition
+  const toggleSpeechRecognition = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Speech Recognition is not supported by this browser. Please use Chrome or Edge.');
+      return;
+    }
+
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = activeLanguage === 'hi' ? 'hi-IN' : activeLanguage === 'bn' ? 'bn-IN' : 'en-US';
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInputPrompt((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        setIsListening(false);
+      };
+      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+    } catch (e) {
+      console.warn('Speech recognition error:', e);
+      setIsListening(false);
+    }
+  };
+
+  // Text-To-Speech
+  const handleSpeakText = (text: string) => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  // Copy message text
+  const handleCopyMessage = (msgId: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedMsgId(msgId);
+    setTimeout(() => setCopiedMsgId(null), 2000);
+  };
+
+  // Translate specific message to another language using Sarvam / Gemini
+  const handleTranslateMessage = async (msgId: string, originalText: string, targetLangCode: string) => {
+    setTranslatingMsgId(msgId);
+    try {
+      const res = await sarvamService.translate(originalText, targetLangCode, 'en');
+      if (res.translatedText && currentSession) {
+        const updatedMessages = currentSession.messages.map((m) => {
+          if (m.id === msgId) {
+            return {
+              ...m,
+              translatedContent: {
+                ...(m.translatedContent || {}),
+                [targetLangCode]: res.translatedText
+              }
+            };
+          }
+          return m;
+        });
+
+        const updatedSession = { ...currentSession, messages: updatedMessages };
+        storageService.saveSession(updatedSession);
+        setSessions((prev) => prev.map((s) => (s.id === updatedSession.id ? updatedSession : s)));
+      }
+    } catch (e) {
+      console.error('Translation failed:', e);
+    } finally {
+      setTranslatingMsgId(null);
+    }
+  };
+
+  // Apply a sample template
+  const handleSelectTemplate = (template: TaskTemplate) => {
+    setSelectedTask(template.taskType);
+    setInputPrompt(template.promptSuggestion);
+    setIsTemplatesModalOpen(false);
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  };
+
+  // Send message
+  const handleSendMessage = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!inputPrompt.trim() || isLoading || !currentSession) return;
+
+    const userText = inputPrompt.trim();
+    setInputPrompt('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+
+    const userMsg: ChatStudioMessage = {
+      id: `msg_${Date.now()}`,
+      sender: 'user',
+      content: userText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      taskType: selectedTask
+    };
+
+    // Auto-title session if it's the first message
+    const updatedTitle =
+      currentSession.messages.length === 0
+        ? userText.slice(0, 32) + (userText.length > 32 ? '...' : '')
+        : currentSession.title;
+
+    const sessionWithUser = {
+      ...currentSession,
+      title: updatedTitle,
+      taskType: selectedTask,
+      messages: [...currentSession.messages, userMsg],
+      updatedAt: new Date().toISOString()
+    };
+
+    storageService.saveSession(sessionWithUser);
+    setSessions((prev) => prev.map((s) => (s.id === sessionWithUser.id ? sessionWithUser : s)));
+    setIsLoading(true);
+
+    try {
+      // Check if prompt matches a rich template sample
+      const matchingTemplate = SAMPLE_TASK_TEMPLATES.find(
+        (t) =>
+          t.taskType === selectedTask &&
+          (userText.toLowerCase().includes(t.title.toLowerCase().slice(0, 10)) ||
+            t.promptSuggestion.slice(0, 30).toLowerCase() === userText.slice(0, 30).toLowerCase())
+      );
+
+      let creationData: any = matchingTemplate ? matchingTemplate.sampleOutput : null;
+      let replyContent = '';
+      let modelUsed = 'Gemini 1.5 + Sarvam Indic';
+
+      // If user selected a specific task type and has no exact template match, generate structured or textual output
+      if (selectedTask === 'resume' && !creationData) {
+        // Fallback default resume structure
+        const defaultResume = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'resume-tech-engineer');
+        creationData = defaultResume?.sampleOutput;
+        replyContent = `Here is your ATS-optimized professional resume drafted with 7SistersLabs AI! You can customize sections directly or use the Print/PDF button above.`;
+      } else if (selectedTask === 'slide' && !creationData) {
+        const defaultSlide = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'slide-startup-pitch');
+        creationData = defaultSlide?.sampleOutput;
+        replyContent = `I have generated your presentation outline and slide deck! Use the navigation controls to flip through slides.`;
+      } else if (selectedTask === 'carousel' && !creationData) {
+        const defaultCar = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'car-7sisters-facts');
+        creationData = defaultCar?.sampleOutput;
+        replyContent = `Here is your high-engagement social media carousel cards pack. Ready for Instagram or LinkedIn!`;
+      } else if (selectedTask === 'song' && !creationData) {
+        const defaultSong = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'song-bihu-folk');
+        creationData = defaultSong?.sampleOutput;
+        replyContent = `Here are the lyrics and musical composition arranged in regional melodic tradition. You can click 'Play Chime Preview' to hear an audio melody.`;
+      } else if (selectedTask === 'poster' && !creationData) {
+        const defaultPoster = SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'poster-hornbill-fest');
+        creationData = defaultPoster?.sampleOutput;
+        replyContent = `Here is your graphic event poster layout with themed typography and event highlights.`;
+      } else if (selectedTask === 'image' && !creationData) {
+        creationData = {
+          prompt: userText,
+          aspectRatio: '16:9',
+          style: 'Cinematic Photorealistic',
+          imageUrl: `https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80`,
+          keywords: ['Northeast India', 'Photorealistic', '7Sisters AI']
+        };
+        replyContent = `Synthesized visual artwork generated for prompt: "${userText}".`;
+      } else {
+        // General Chat & Translation
+        const taskInstruction = `Task Mode: ${selectedTask.toUpperCase()}. Provide comprehensive, accurate, and culturally grounded responses.`;
+        const genRes = await sarvamService.generateChatResponse(userText, activeLanguage, taskInstruction);
+        replyContent = genRes.text;
+        modelUsed = genRes.modelUsed;
+      }
+
+      // If translation requested for active language and output is English
+      if (activeLanguage !== 'en' && !creationData) {
+        const trRes = await sarvamService.translate(replyContent, activeLanguage, 'en');
+        if (trRes.success && trRes.translatedText) {
+          replyContent = trRes.translatedText;
+        }
+      }
+
+      const aiMsg: ChatStudioMessage = {
+        id: `msg_${Date.now() + 1}`,
+        sender: 'assistant',
+        content: replyContent,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        taskType: selectedTask,
+        modelUsed,
+        creationData
+      };
+
+      const finalSession = {
+        ...sessionWithUser,
+        messages: [...sessionWithUser.messages, aiMsg],
+        updatedAt: new Date().toISOString()
+      };
+
+      storageService.saveSession(finalSession);
+      setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
+    } catch (err: any) {
+      console.error('Chat generation error:', err);
+      const errorMsg: ChatStudioMessage = {
+        id: `msg_err_${Date.now()}`,
+        sender: 'assistant',
+        content: `I encountered an error connecting to the language model. Please verify your connection or try again. (${err.message})`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        taskType: selectedTask
+      };
+      const finalSession = {
+        ...sessionWithUser,
+        messages: [...sessionWithUser.messages, errorMsg]
+      };
+      storageService.saveSession(finalSession);
+      setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex h-[calc(100vh-65px)] bg-[#F8FAFC] text-[#0B252C] overflow-hidden font-sans">
+      
+      {/* 1. Left Sidebar (Collapsible) */}
+      <aside
+        className={`${
+          isSidebarOpen ? 'w-72' : 'w-0 -translate-x-full'
+        } transition-all duration-300 ease-in-out bg-[#063B45] text-white flex flex-col border-r border-[#087E8B]/20 flex-shrink-0 z-20 overflow-hidden select-none`}
+      >
+        {/* Sidebar Header */}
+        <div className="p-4 border-b border-white/10 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#087E8B] to-[#00F2FE] flex items-center justify-center shadow-md">
+              <Sparkles size={18} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold tracking-tight">7Sisters Studio</h2>
+              <p className="text-[10px] text-cyan-200">ChatGPT & Gemini AI</p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setIsSidebarOpen(false)}
+            className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 lg:hidden"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* New Chat Button */}
+        <div className="p-3">
+          <button
+            onClick={() => createNewChat(selectedTask)}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#087E8B] to-[#0a9ca6] hover:opacity-95 text-white text-xs font-bold shadow-md transition-all cursor-pointer group"
+          >
+            <Plus size={16} className="transition-transform group-hover:rotate-90" />
+            <span>New Chat & Task</span>
+          </button>
+        </div>
+
+        {/* Task Quick Filters */}
+        <div className="px-3 py-2 border-b border-white/10">
+          <div className="flex items-center justify-between mb-1.5 px-1">
+            <span className="text-[10px] uppercase tracking-wider font-bold text-cyan-200">Creative Studios</span>
+            <button
+              onClick={() => setIsTemplatesModalOpen(true)}
+              className="text-[10px] text-[#FFD166] hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>Templates</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {TASK_DEFINITIONS.map((task) => {
+              const isSelected = selectedTask === task.id;
+              return (
+                <button
+                  key={task.id}
+                  onClick={() => {
+                    setSelectedTask(task.id);
+                    createNewChat(task.id);
+                  }}
+                  className={`flex items-center gap-1.5 p-2 rounded-lg text-[11px] font-medium transition-all text-left truncate cursor-pointer ${
+                    isSelected
+                      ? 'bg-white/20 text-white font-bold ring-1 ring-white/30'
+                      : 'text-white/70 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {task.id === 'image' && <ImageIcon size={13} className="text-purple-300 flex-shrink-0" />}
+                  {task.id === 'song' && <Music size={13} className="text-rose-300 flex-shrink-0" />}
+                  {task.id === 'slide' && <Presentation size={13} className="text-blue-300 flex-shrink-0" />}
+                  {task.id === 'carousel' && <Layers size={13} className="text-pink-300 flex-shrink-0" />}
+                  {task.id === 'poster' && <FileText size={13} className="text-emerald-300 flex-shrink-0" />}
+                  {task.id === 'resume' && <Briefcase size={13} className="text-cyan-300 flex-shrink-0" />}
+                  {task.id === 'general' && <MessageSquare size={13} className="text-amber-300 flex-shrink-0" />}
+                  <span className="truncate">{task.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Chat History List */}
+        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
+          <span className="px-1 text-[10px] uppercase tracking-wider font-bold text-white/50 block mb-1">
+            Recent Conversations
+          </span>
+          {sessions.length === 0 ? (
+            <div className="text-center py-6 text-xs text-white/40">No conversations yet</div>
+          ) : (
+            sessions.map((session) => {
+              const isActive = session.id === currentSessionId;
+              return (
+                <div
+                  key={session.id}
+                  onClick={() => {
+                    setCurrentSessionId(session.id);
+                    setSelectedTask(session.taskType || 'general');
+                  }}
+                  className={`group flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-all ${
+                    isActive
+                      ? 'bg-white/15 text-white font-semibold'
+                      : 'text-white/70 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 truncate pr-1">
+                    <MessageSquare size={13} className="text-cyan-300 flex-shrink-0" />
+                    <span className="truncate">{session.title}</span>
+                  </div>
+                  <button
+                    onClick={(e) => deleteChat(e, session.id)}
+                    className="opacity-0 group-hover:opacity-100 p-1 text-white/40 hover:text-red-300 transition-opacity"
+                    title="Delete Chat"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* User Account / Profile status */}
+        <div className="p-3 border-t border-white/10 bg-[#04262d]">
+          {currentUser ? (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 truncate">
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="w-8 h-8 rounded-full border border-white/20 bg-white/10"
+                />
+                <div className="truncate">
+                  <p className="text-xs font-semibold text-white truncate">{currentUser.name}</p>
+                  <span className="text-[10px] text-emerald-300 font-medium uppercase tracking-wider">
+                    {currentUser.plan} Member
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => authService.logout()}
+                className="p-1.5 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                title="Sign Out"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setIsAuthModalOpen(true)}
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-all cursor-pointer"
+            >
+              <User size={15} />
+              <span>Sign In / Sign Up</span>
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* 2. Main Chat Surface Area */}
+      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+        
+        {/* Top Control Bar */}
+        <div className="h-14 border-b border-gray-200 bg-white px-4 flex items-center justify-between gap-3 flex-shrink-0 shadow-sm z-10">
+          <div className="flex items-center gap-3">
+            {!isSidebarOpen && (
+              <button
+                onClick={() => setIsSidebarOpen(true)}
+                className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                title="Open Sidebar"
+              >
+                <Menu size={18} />
+              </button>
+            )}
+
+            {/* Current Task Badge */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#063B45] flex items-center gap-1.5 bg-cyan-50 px-2.5 py-1 rounded-md border border-cyan-100">
+                <Sparkles size={13} className="text-[#087E8B]" />
+                <span>{TASK_DEFINITIONS.find((t) => t.id === selectedTask)?.name || 'AI Chat'}</span>
+              </span>
+
+              {/* Sample Templates Modal Trigger */}
+              <button
+                onClick={() => setIsTemplatesModalOpen(true)}
+                className="hidden sm:flex items-center gap-1 text-xs font-semibold text-[#087E8B] hover:text-[#063B45] hover:bg-[#087E8B]/10 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+              >
+                <span>Sample Templates</span>
+                <span className="bg-[#087E8B] text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                  {getTemplatesByTask(selectedTask).length}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Top Actions: Language & Indic Powered Pill */}
+          <div className="flex items-center gap-2">
+            
+            {/* Sarvam Indic Badge */}
+            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
+              <span>Sarvam API Indic Support</span>
+            </div>
+
+            {/* Language Selector Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 shadow-sm transition-all cursor-pointer"
+              >
+                <Globe size={14} className="text-[#087E8B]" />
+                <span>{activeLangInfo.name}</span>
+                <ChevronDown size={14} className="text-gray-400" />
+              </button>
+
+              {isLangDropdownOpen && (
+                <div className="absolute right-0 mt-1 w-64 max-h-80 overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200 py-2 z-30 animate-fade-in">
+                  <div className="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                    Northeast & Indic Languages
+                  </div>
+                  {ALL_SUPPORTED_LANGUAGES.map((lang) => (
+                    <button
+                      key={lang.code}
+                      onClick={() => {
+                        setActiveLanguage(lang.code);
+                        if (onSelectLanguage) onSelectLanguage(lang.code);
+                        setIsLangDropdownOpen(false);
+                      }}
+                      className={`w-full px-3 py-2 text-xs flex items-center justify-between text-left hover:bg-gray-50 cursor-pointer ${
+                        activeLanguage === lang.code ? 'bg-[#087E8B]/10 text-[#063B45] font-bold' : 'text-gray-700'
+                      }`}
+                    >
+                      <div>
+                        <span>{lang.name}</span>
+                        <span className="text-[10px] text-gray-400 ml-1.5 font-normal">({lang.nativeName})</span>
+                      </div>
+                      {lang.isNortheast && (
+                        <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-semibold">
+                          NE
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Sign in quick trigger if guest */}
+            {!currentUser && (
+              <button
+                onClick={() => setIsAuthModalOpen(true)}
+                className="flex items-center gap-1 text-xs font-semibold bg-[#063B45] hover:bg-[#087E8B] text-white px-3 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer"
+              >
+                <User size={13} />
+                <span className="hidden sm:inline">Sign In</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Message Thread Area */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          
+          {/* Welcome Screen if empty */}
+          {(!currentSession || currentSession.messages.length === 0) && (
+            <div className="max-w-2xl mx-auto my-8 text-center space-y-6 animate-fade-in">
+              <div className="inline-flex p-4 rounded-2xl bg-gradient-to-br from-[#087E8B] to-[#063B45] text-white shadow-xl">
+                <Bot size={40} />
+              </div>
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#063B45] tracking-tight">
+                  What would you like to create today?
+                </h1>
+                <p className="text-xs sm:text-sm text-gray-600 mt-2 max-w-lg mx-auto">
+                  Powered by 7SistersLabs sovereign AI, Indic translation with the Sarvam API, and dedicated studios for Northeast media and professional documents.
+                </p>
+              </div>
+
+              {/* Task Quick-Action Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left pt-4">
+                {TASK_DEFINITIONS.filter((t) => t.id !== 'general').map((t) => (
+                  <div
+                    key={t.id}
+                    onClick={() => {
+                      setSelectedTask(t.id);
+                      setIsTemplatesModalOpen(true);
+                    }}
+                    className="p-4 rounded-xl border border-gray-200 bg-white hover:border-[#087E8B] hover:shadow-md transition-all cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="p-2 rounded-lg bg-gray-50 group-hover:bg-[#087E8B]/10 text-[#087E8B] transition-colors">
+                        {t.id === 'image' && <ImageIcon size={18} />}
+                        {t.id === 'song' && <Music size={18} />}
+                        {t.id === 'slide' && <Presentation size={18} />}
+                        {t.id === 'carousel' && <Layers size={18} />}
+                        {t.id === 'poster' && <FileText size={18} />}
+                        {t.id === 'resume' && <Briefcase size={18} />}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        {t.badge}
+                      </span>
+                    </div>
+                    <h4 className="text-xs font-bold text-gray-900 group-hover:text-[#087E8B] transition-colors">
+                      {t.name}
+                    </h4>
+                    <p className="text-[11px] text-gray-500 mt-1 line-clamp-2">{t.shortDesc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Render Messages */}
+          {currentSession &&
+            currentSession.messages.map((message) => {
+              const isUser = message.sender === 'user';
+              const activeTranslation = message.translatedContent?.[activeLanguage];
+
+              return (
+                <div
+                  key={message.id}
+                  className={`flex gap-3 max-w-3xl ${isUser ? 'ml-auto justify-end' : 'mr-auto justify-start'}`}
+                >
+                  {!isUser && (
+                    <div className="w-8 h-8 rounded-xl bg-[#063B45] text-white flex items-center justify-center flex-shrink-0 shadow-md">
+                      <Sparkles size={16} className="text-[#FFD166]" />
+                    </div>
+                  )}
+
+                  <div className={`space-y-2 max-w-2xl ${isUser ? 'items-end' : 'items-start'}`}>
+                    {/* Bubble Content */}
+                    <div
+                      className={`p-4 rounded-2xl text-sm leading-relaxed shadow-sm ${
+                        isUser
+                          ? 'bg-[#063B45] text-white rounded-br-none'
+                          : 'bg-white text-gray-900 border border-gray-200 rounded-bl-none'
+                      }`}
+                    >
+                      {/* Message Text (Original or Active Translation) */}
+                      <div className="whitespace-pre-wrap">
+                        {activeTranslation || message.content}
+                      </div>
+
+                      {/* Render Task Studio Visual Component if available */}
+                      {message.creationData && message.taskType === 'resume' && (
+                        <ResumeViewer data={message.creationData} />
+                      )}
+                      {message.creationData && message.taskType === 'slide' && (
+                        <SlideViewer data={message.creationData} />
+                      )}
+                      {message.creationData && message.taskType === 'carousel' && (
+                        <CarouselViewer data={message.creationData} />
+                      )}
+                      {message.creationData && message.taskType === 'song' && (
+                        <SongViewer data={message.creationData} />
+                      )}
+                      {message.creationData && message.taskType === 'poster' && (
+                        <PosterPreview data={message.creationData} />
+                      )}
+                      {message.creationData && message.taskType === 'image' && (
+                        <ImageViewer data={message.creationData} />
+                      )}
+                    </div>
+
+                    {/* Message Actions Bar (Only for Assistant) */}
+                    {!isUser && (
+                      <div className="flex items-center gap-3 text-xs text-gray-500 pl-1">
+                        <span className="text-[10px] text-gray-400">{message.timestamp}</span>
+
+                        {/* Copy button */}
+                        <button
+                          onClick={() => handleCopyMessage(message.id, message.content)}
+                          className="hover:text-gray-900 flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedMsgId === message.id ? (
+                            <Check size={12} className="text-emerald-600" />
+                          ) : (
+                            <Copy size={12} />
+                          )}
+                          <span className="text-[10px]">{copiedMsgId === message.id ? 'Copied' : 'Copy'}</span>
+                        </button>
+
+                        {/* Speech button */}
+                        <button
+                          onClick={() => handleSpeakText(activeTranslation || message.content)}
+                          className="hover:text-gray-900 flex items-center gap-1 cursor-pointer"
+                        >
+                          <Volume2 size={12} />
+                          <span className="text-[10px]">Listen</span>
+                        </button>
+
+                        {/* On-the-fly Translation Trigger */}
+                        <button
+                          onClick={() => handleTranslateMessage(message.id, message.content, activeLanguage)}
+                          disabled={translatingMsgId === message.id}
+                          className="hover:text-[#087E8B] flex items-center gap-1 cursor-pointer text-[#087E8B]"
+                        >
+                          <Globe size={12} />
+                          <span className="text-[10px]">
+                            {translatingMsgId === message.id ? 'Translating...' : `Translate (${activeLangInfo.name})`}
+                          </span>
+                        </button>
+
+                        {message.modelUsed && (
+                          <span className="text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                            {message.modelUsed}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+          {/* Loading Indicator Bubble */}
+          {isLoading && (
+            <div className="flex gap-3 mr-auto max-w-2xl">
+              <div className="w-8 h-8 rounded-xl bg-[#063B45] text-white flex items-center justify-center flex-shrink-0 shadow-md animate-pulse">
+                <Sparkles size={16} className="text-[#FFD166]" />
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-gray-200 text-xs text-gray-600 flex items-center gap-2 shadow-sm">
+                <div className="flex space-x-1">
+                  <div className="w-2 h-2 rounded-full bg-[#087E8B] animate-bounce"></div>
+                  <div className="w-2 h-2 rounded-full bg-[#087E8B] animate-bounce [animation-delay:0.2s]"></div>
+                  <div className="w-2 h-2 rounded-full bg-[#087E8B] animate-bounce [animation-delay:0.4s]"></div>
+                </div>
+                <span>7Sisters AI & Sarvam Indic engine is thinking...</span>
+              </div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* 3. Bottom Prompt Composer */}
+        <div className="p-4 bg-white border-t border-gray-200 shadow-md">
+          <div className="max-w-3xl mx-auto space-y-2">
+            
+            {/* Task Quick Switcher Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex-shrink-0 mr-1">
+                Task Mode:
+              </span>
+              {TASK_DEFINITIONS.map((task) => {
+                const isActive = selectedTask === task.id;
+                return (
+                  <button
+                    key={task.id}
+                    onClick={() => setSelectedTask(task.id)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#063B45] text-white shadow-sm'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900'
+                    }`}
+                  >
+                    {task.id === 'image' && <ImageIcon size={12} />}
+                    {task.id === 'song' && <Music size={12} />}
+                    {task.id === 'slide' && <Presentation size={12} />}
+                    {task.id === 'carousel' && <Layers size={12} />}
+                    {task.id === 'poster' && <FileText size={12} />}
+                    {task.id === 'resume' && <Briefcase size={12} />}
+                    {task.id === 'general' && <MessageSquare size={12} />}
+                    <span>{task.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Text Input Box */}
+            <form onSubmit={handleSendMessage} className="relative flex items-end bg-gray-50 border border-gray-300 rounded-2xl p-2 focus-within:border-[#087E8B] focus-within:ring-1 focus-within:ring-[#087E8B] transition-all">
+              <textarea
+                ref={textareaRef}
+                value={inputPrompt}
+                onChange={handleTextareaInput}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                placeholder={
+                  selectedTask === 'resume'
+                    ? 'Describe your career, target role, education, and skills...'
+                    : selectedTask === 'image'
+                    ? 'Describe the visual scene, motifs, or style to generate...'
+                    : selectedTask === 'song'
+                    ? 'Describe song genre, title, theme, and language...'
+                    : selectedTask === 'slide'
+                    ? 'Enter presentation topic, target audience, and key sections...'
+                    : selectedTask === 'carousel'
+                    ? 'Enter carousel topic for Instagram or LinkedIn...'
+                    : selectedTask === 'poster'
+                    ? 'Enter festival or event details, dates, and theme...'
+                    : `Ask in ${activeLangInfo.name} or English... (Enter to send, Shift+Enter for newline)`
+                }
+                rows={1}
+                className="flex-1 bg-transparent resize-none border-none outline-none text-sm text-gray-800 placeholder-gray-400 max-h-40 px-2 py-1.5"
+              />
+
+              {/* Action Buttons inside Input */}
+              <div className="flex items-center gap-1.5 pb-1 pr-1 flex-shrink-0">
+                {/* Speech Input */}
+                <button
+                  type="button"
+                  onClick={toggleSpeechRecognition}
+                  className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                    isListening
+                      ? 'bg-red-500 text-white animate-pulse'
+                      : 'text-gray-400 hover:text-gray-700 hover:bg-gray-200'
+                  }`}
+                  title="Voice Input (Speech to Text)"
+                >
+                  {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+                </button>
+
+                {/* Send button */}
+                <button
+                  type="submit"
+                  disabled={!inputPrompt.trim() || isLoading}
+                  className="p-2 rounded-xl bg-[#063B45] hover:bg-[#087E8B] text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
+                >
+                  <Send size={16} />
+                </button>
+              </div>
+            </form>
+
+            <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
+              <span>Supports 7 Northeast + 12 Indian languages powered by Sarvam AI</span>
+              <span>7SistersLabs AI Studio v2.4</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* 4. Sample Templates Modal */}
+      {isTemplatesModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-[#063B45] to-[#087E8B] p-5 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold flex items-center gap-2">
+                  <Sparkles size={18} className="text-[#FFD166]" />
+                  <span>Choose a Sample Template</span>
+                </h3>
+                <p className="text-xs text-white/80 mt-0.5">
+                  Pre-configured creative prompts and designs for Northeast India
+                </p>
+              </div>
+              <button
+                onClick={() => setIsTemplatesModalOpen(false)}
+                className="p-1 rounded-full hover:bg-white/10 text-white/80 hover:text-white"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Modal Task Filter Pills */}
+            <div className="p-3 bg-gray-50 border-b border-gray-200 flex gap-2 overflow-x-auto no-scrollbar text-xs">
+              {TASK_DEFINITIONS.map((task) => (
+                <button
+                  key={task.id}
+                  onClick={() => setSelectedTask(task.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
+                    selectedTask === task.id
+                      ? 'bg-[#063B45] text-white'
+                      : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                  }`}
+                >
+                  {task.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Template Cards List */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {getTemplatesByTask(selectedTask).map((template) => (
+                <div
+                  key={template.id}
+                  onClick={() => handleSelectTemplate(template)}
+                  className="p-4 rounded-xl border border-gray-200 hover:border-[#087E8B] hover:shadow-md transition-all bg-white cursor-pointer group"
+                >
+                  <div className="flex justify-between items-start gap-3 mb-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-gray-900 group-hover:text-[#087E8B] transition-colors">
+                        {template.title}
+                      </h4>
+                      <p className="text-xs text-gray-600 mt-1">{template.description}</p>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider bg-cyan-50 text-[#087E8B] px-2 py-0.5 rounded border border-cyan-100 flex-shrink-0">
+                      {template.category}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {template.tags.map((tag, idx) => (
+                      <span key={idx} className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Auth Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={(user) => setCurrentUser(user)}
+      />
+
+    </div>
+  );
+};

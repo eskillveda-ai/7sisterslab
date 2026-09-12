@@ -12,6 +12,7 @@ import { LanguagesView } from './views/LanguagesView';
 import { ResearchView } from './views/ResearchView';
 import { DevelopersView } from './views/DevelopersView';
 import { AnamCaraLandingPage } from './views/AnamCaraLandingPage';
+import { ChatInterfaceView } from './views/ChatInterfaceView';
 import { FEATURED_AGENTS } from './data/mockData';
 import type { LLMModelSpec } from './services/llmService';
 
@@ -29,10 +30,15 @@ export function App() {
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState<boolean>(false);
   const [targetSubscriptionModel, setTargetSubscriptionModel] = useState<LLMModelSpec | null>(null);
 
-  // Auto-detect dedicated Anam Cara Facebook Book Now URL
+  // Auto-detect dedicated Anam Cara Facebook Book Now URL and /chat route
   useEffect(() => {
     const search = window.location.search.toLowerCase();
     const pathname = window.location.pathname.toLowerCase();
+
+    if (pathname.includes('/chat') || search.includes('tab=chat')) {
+      setActiveTab('chat');
+    }
+
     if (
       search.includes('agent=anam-cara') ||
       search.includes('agent=mr-booking-agent') ||
@@ -128,6 +134,13 @@ export function App() {
           <BuilderView setActiveTab={setActiveTab} selectedLanguage={selectedLanguage} />
         )}
 
+        {activeTab === 'chat' && (
+          <ChatInterfaceView
+            selectedLanguage={selectedLanguage}
+            onSelectLanguage={setSelectedLanguage}
+          />
+        )}
+
         {activeTab === 'languages' && (
           <LanguagesView
             selectedLanguage={selectedLanguage}
@@ -144,8 +157,10 @@ export function App() {
         )}
       </main>
 
-      {/* Global Footer */}
-      <Footer setActiveTab={setActiveTab} selectedLanguage={selectedLanguage} />
+      {/* Global Footer (Hidden in full-height chat studio for seamless ChatGPT/Gemini experience) */}
+      {activeTab !== 'chat' && (
+        <Footer setActiveTab={setActiveTab} selectedLanguage={selectedLanguage} />
+      )}
 
       {/* Search Modal */}
       <SearchModal

@@ -1,4 +1,4 @@
-export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers';
+export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers' | 'chat';
 
 export type LanguageCode = 'en' | 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
 
@@ -145,3 +145,58 @@ export interface MrBookingSession {
   updatedAt: string;
 }
 
+export type TaskType = 'general' | 'image' | 'song' | 'slide' | 'carousel' | 'poster' | 'resume';
+
+export interface TaskTemplate {
+  id: string;
+  taskType: TaskType;
+  title: string;
+  description: string;
+  category: string;
+  iconName: string;
+  promptSuggestion: string;
+  language?: string;
+  tags: string[];
+  sampleOutput?: any;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  avatar?: string;
+  plan: 'free' | 'pro' | 'enterprise';
+  preferredLanguage: string;
+  createdAt: string;
+}
+
+export interface ChatStudioMessage {
+  id: string;
+  sender: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  taskType?: TaskType;
+  modelUsed?: string;
+  translatedContent?: Record<string, string>; // langCode -> translated text
+  creationData?: any; // structured data for slides, carousel, resume, poster, song, image
+  tokensUsed?: number;
+}
+
+export interface ChatStudioSession {
+  id: string;
+  title: string;
+  taskType: TaskType;
+  createdAt: string;
+  updatedAt: string;
+  messages: ChatStudioMessage[];
+  language: string;
+}
+
+export interface CreationItem {
+  id: string;
+  title: string;
+  taskType: TaskType;
+  createdAt: string;
+  previewUrl?: string;
+  data: any;
+}

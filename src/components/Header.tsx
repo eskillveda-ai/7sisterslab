@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { TabType } from '../types';
 import { Logo } from './Logo';
-import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Zap } from 'lucide-react';
+import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Zap, Sparkles } from 'lucide-react';
 import { LANGUAGES } from '../data/mockData';
 import { translate } from '../utils/translations';
 
@@ -25,8 +25,9 @@ export const Header: React.FC<HeaderProps> = ({
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const navItems: { id: TabType; labelKey: string; icon: React.ReactNode }[] = [
+  const navItems: { id: TabType; labelKey: string; icon: React.ReactNode; isNew?: boolean }[] = [
     { id: 'home', labelKey: 'nav.home', icon: <Layers size={15} /> },
+    { id: 'chat', labelKey: 'nav.chat', icon: <Sparkles size={15} className="text-amber-500 animate-pulse" />, isNew: true },
     { id: 'explore', labelKey: 'nav.explore', icon: <Bot size={15} /> },
     { id: 'builder', labelKey: 'nav.builder', icon: <PlusCircle size={15} /> },
     { id: 'languages', labelKey: 'nav.languages', icon: <Globe size={15} /> },
@@ -61,6 +62,11 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 {item.icon}
                 <span>{translate(item.labelKey, selectedLanguage)}</span>
+                {item.isNew && (
+                  <span className="text-[9px] bg-[#FFD166] text-black px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider">
+                    New
+                  </span>
+                )}
               </button>
             );
           })}
