@@ -666,11 +666,11 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
                     title={
                       isDeepSeek
                         ? 'Active Model: DeepSeek-V3 (Specialized for Slides & Resume architecture)'
-                        : 'Active Model: Gemini 1.5 Flash (Specialized for Multimodal & Indic generation)'
+                        : 'Active Model: Gemini 3.6 Flash (Specialized for Multimodal & Indic generation)'
                     }
                   >
                     <span className={`w-2 h-2 rounded-full ${isDeepSeek ? 'bg-purple-600' : 'bg-emerald-500'} animate-pulse`}></span>
-                    <span className="font-bold">{isDeepSeek ? 'DeepSeek-V3' : 'Gemini 1.5'}</span>
+                    <span className="font-bold">{isDeepSeek ? 'DeepSeek-V3' : 'Gemini 3.6'}</span>
                     <span className="text-[10px] opacity-75 hidden lg:inline">
                       ({isDeepSeek ? 'Slides & Resume' : 'General & Media'})
                     </span>
@@ -1148,7 +1148,7 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
             </form>
 
             <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
-              <span>DeepSeek (Slides & Resume) • Gemini (Media & Indic) • Token Guard Active</span>
+              <span>DeepSeek (Slides & Resume) • Gemini 3+ (Media & Indic) • Token Guard Active</span>
               <span>7SistersLabs AI Studio v2.4</span>
             </div>
           </div>

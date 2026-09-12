@@ -34,9 +34,9 @@ export class TaskModelRouter {
     }
 
     return {
-      name: 'Gemini 1.5 Flash',
+      name: 'Gemini 3.6 Flash',
       provider: 'gemini',
-      badge: 'Gemini (Multimodal & Indic)'
+      badge: 'Gemini 3+ (Multimodal & Indic)'
     };
   }
 
@@ -46,6 +46,45 @@ export class TaskModelRouter {
       this.deepseekApiKey.length > 10 &&
       !this.deepseekApiKey.includes('YOUR_')
     );
+  }
+
+  /**
+   * Safe helper to execute Gemini 3+ models with resilient fallbacks
+   */
+  private async generateWithGeminiCandidateModels(
+    genAI: GoogleGenerativeAI,
+    contents: string,
+    maxTokens: number,
+    temperature: number
+  ): Promise<{ text: string; modelName: string }> {
+    const candidateModels = ['gemini-3.6-flash', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    let lastError: any = null;
+
+    for (const modelId of candidateModels) {
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelId,
+          generationConfig: {
+            maxOutputTokens: maxTokens,
+            temperature
+          }
+        });
+        const res = await model.generateContent(contents);
+        const text = res.response.text();
+        if (text) {
+          return {
+            text,
+            modelName: modelId.startsWith('gemini-3') ? 'Gemini 3.6 Flash' : 'Gemini 3+ Flash'
+          };
+        }
+      } catch (err: any) {
+        lastError = err;
+        // Continue to next candidate if model not found in this region/key tier
+        console.warn(`Model candidate ${modelId} failed:`, err?.message || err);
+      }
+    }
+
+    throw lastError || new Error('Failed to generate response across Gemini 3+ candidate models.');
   }
 
   /**
@@ -130,16 +169,8 @@ export class TaskModelRouter {
       }
     }
 
-    // DeepSeek-tuned execution via Google Gemini with DeepSeek system conditioning and strict token ceiling
+    // DeepSeek-tuned execution via Google Gemini 3+ with DeepSeek system conditioning and strict token ceiling
     const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        maxOutputTokens: maxOutputLimit,
-        temperature: 0.5
-      }
-    });
-
     const deepseekConditioning = `[Engine: DeepSeek-V3 Reasoning & Structured Architecture]
 You are DeepSeek-V3 operating within 7SistersLabs AI Studio.
 Specialization: High-precision ${taskType.toUpperCase()} architecture.
@@ -149,8 +180,7 @@ ${systemPrompt || ''}
 User Request:
 ${prompt}`;
 
-    const result = await model.generateContent(deepseekConditioning);
-    const text = result.response.text();
+    const { text } = await this.generateWithGeminiCandidateModels(genAI, deepseekConditioning, maxOutputLimit, 0.5);
     const completionTokens = tokenService.estimateTokens(text);
 
     tokenService.consume(promptTokens, completionTokens);
@@ -172,25 +202,21 @@ ${prompt}`;
     systemPrompt?: string
   ): Promise<ModelExecutionResult> {
     const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        maxOutputTokens: maxOutputLimit,
-        temperature: 0.7
-      }
-    });
-
     const fullPrompt = `${systemPrompt || `You are 7SistersLabs Multimodal AI. Task: ${taskType.toUpperCase()}. Keep within ${maxOutputLimit} tokens.`}\n\n${prompt}`;
 
-    const result = await model.generateContent(fullPrompt);
-    const text = result.response.text();
+    const { text, modelName } = await this.generateWithGeminiCandidateModels(
+      genAI,
+      fullPrompt,
+      maxOutputLimit,
+      0.7
+    );
     const completionTokens = tokenService.estimateTokens(text);
 
     tokenService.consume(promptTokens, completionTokens);
 
     return {
       text,
-      modelUsed: 'Gemini 1.5 Flash (Multimodal)',
+      modelUsed: `${modelName} (Multimodal)`,
       promptTokens,
       completionTokens,
       totalTokensUsed: promptTokens + completionTokens

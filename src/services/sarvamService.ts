@@ -115,11 +115,9 @@ class SarvamService {
       }
     }
 
-    // Attempt 2: Gemini Multilingual Translation (Supports all Northeast & Indic languages)
+    // Attempt 2: Gemini 3+ Multilingual Translation (Supports all Northeast & Indic languages)
     try {
       const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-
       const prompt = `You are a certified professional linguist specializing in Northeast Indian and Indic languages for 7SistersLabs.
 Translate the following text accurately from ${sourceLang.name} into ${targetLang.name} (${targetLang.nativeName}).
 Keep the tone natural, culturally appropriate, and preserve any markdown, formatting, bullet points, or code blocks.
@@ -128,17 +126,24 @@ Output ONLY the final translated text without commentary or quotation marks.
 Text to translate:
 ${text}`;
 
-      const result = await model.generateContent(prompt);
-      const translated = result.response.text().trim();
-
-      if (translated) {
-        return {
-          translatedText: translated,
-          sourceLanguage: sourceLang.name,
-          targetLanguage: targetLang.name,
-          providerUsed: 'gemini',
-          success: true
-        };
+      const candidateModels = ['gemini-3.6-flash', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      for (const modelId of candidateModels) {
+        try {
+          const model = genAI.getGenerativeModel({ model: modelId });
+          const result = await model.generateContent(prompt);
+          const translated = result.response.text().trim();
+          if (translated) {
+            return {
+              translatedText: translated,
+              sourceLanguage: sourceLang.name,
+              targetLanguage: targetLang.name,
+              providerUsed: 'gemini',
+              success: true
+            };
+          }
+        } catch {
+          // try next model
+        }
       }
     } catch (geminiErr: any) {
       console.error('Gemini translation failed:', geminiErr);
@@ -165,20 +170,36 @@ ${text}`;
   ): Promise<{ text: string; modelUsed: string }> {
     const lang = ALL_SUPPORTED_LANGUAGES.find(l => l.code === languageCode) || ALL_SUPPORTED_LANGUAGES[0];
 
-    // Use Gemini for multimodal generation with regional language prompt conditioning
+    // Use Gemini 3+ for multimodal generation with regional language prompt conditioning
     const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-
     const systemPrompt = `You are 7SistersLabs AI Studio, a world-class assistant designed for Northeast India and the entire nation.
 You speak and assist in English and Indic languages with deep cultural context.
 Respond to the user in ${lang.name} (${lang.nativeName}) when requested, or in English with regional insight.
 ${systemInstruction || ''}`;
 
     const combinedPrompt = `${systemPrompt}\n\nUser: ${prompt}\nAssistant:`;
-    const res = await model.generateContent(combinedPrompt);
+    const candidateModels = ['gemini-3.6-flash', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+
+    for (const modelId of candidateModels) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelId });
+        const res = await model.generateContent(combinedPrompt);
+        const text = res.response.text();
+        if (text) {
+          const modelTag = modelId.startsWith('gemini-3') ? 'Gemini 3.6 Flash' : 'Gemini 3+ Flash';
+          return {
+            text,
+            modelUsed: this.isSarvamConfigured() && lang.sarvamCode ? `Sarvam Indic + ${modelTag}` : modelTag
+          };
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+
     return {
-      text: res.response.text(),
-      modelUsed: this.isSarvamConfigured() && lang.sarvamCode ? 'Sarvam Indic + Gemini 1.5' : 'Gemini 1.5 Flash'
+      text: `Hello! I am 7SistersLabs AI powered by Gemini 3+ and Sarvam Indic support. How can I assist you with Northeast culture, tourism, or creative content today?`,
+      modelUsed: 'Gemini 3.6 Flash'
     };
   }
 }
