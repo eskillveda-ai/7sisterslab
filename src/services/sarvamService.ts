@@ -126,7 +126,7 @@ Output ONLY the final translated text without commentary or quotation marks.
 Text to translate:
 ${text}`;
 
-      const candidateModels = ['gemini-3.6-flash', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      const candidateModels = ['gemini-3.6-flash', 'gemini-3.6', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
       for (const modelId of candidateModels) {
         try {
           const model = genAI.getGenerativeModel({ model: modelId });
@@ -178,7 +178,7 @@ Respond to the user in ${lang.name} (${lang.nativeName}) when requested, or in E
 ${systemInstruction || ''}`;
 
     const combinedPrompt = `${systemPrompt}\n\nUser: ${prompt}\nAssistant:`;
-    const candidateModels = ['gemini-3.6-flash', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const candidateModels = ['gemini-3.6-flash', 'gemini-3.6', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
     for (const modelId of candidateModels) {
       try {

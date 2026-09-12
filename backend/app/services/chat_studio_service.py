@@ -165,8 +165,10 @@ class ChatStudioService:
 
     async def _call_gemini_api(self, prompt: str, max_tokens: int, model_alias: str) -> str:
         if self.gemini_api_key and not self.gemini_api_key.startswith("YOUR_"):
-            # Candidate models prioritizing Gemini 3+ / 2.0 / 1.5
+            # Candidate models prioritizing Gemini 3.6 / 2.0 / 1.5
             candidate_endpoints = [
+                "gemini-3.6-flash",
+                "gemini-3.6",
                 "gemini-2.0-flash",
                 "gemini-1.5-flash"
             ]

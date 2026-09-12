@@ -60,7 +60,7 @@ export class TaskModelRouter {
     maxTokens: number,
     temperature: number
   ): Promise<{ text: string; modelName: string }> {
-    const candidateModels = ['gemini-3.6-flash', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const candidateModels = ['gemini-3.6-flash', 'gemini-3.6', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
     let lastError: any = null;
 
     for (const modelId of candidateModels) {
