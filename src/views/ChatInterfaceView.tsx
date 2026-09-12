@@ -21,6 +21,7 @@ import {
   X,
   ChevronDown,
   User,
+  LogIn,
   LogOut,
   Bot,
   Cpu,
@@ -49,27 +50,42 @@ import { DocViewer } from '../components/chat/DocViewer';
 import { AgentSandboxWindow } from '../components/chat/AgentSandboxWindow';
 
 interface ChatInterfaceViewProps {
-  onOpenAuth?: () => void;
+  currentUser?: UserProfile | null;
+  onOpenAuth?: (mode?: 'signin' | 'signup') => void;
+  onLogout?: () => void;
   selectedLanguage?: string;
   onSelectLanguage?: (lang: string) => void;
   onOpenSubscriptionModal?: () => void;
 }
 
 export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
+  currentUser: propCurrentUser,
+  onOpenAuth,
+  onLogout,
   selectedLanguage = 'as',
   onSelectLanguage,
   onOpenSubscriptionModal
 }) => {
-  // Navigation & UI State
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  // Navigation & UI State (Mobile responsive: collapsed by default on small screens)
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [selectedTask, setSelectedTask] = useState<TaskType>('general');
   const [activeLanguage, setActiveLanguage] = useState<string>(selectedLanguage);
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState<boolean>(false);
   const [isTaskSelectorOpen, setIsTaskSelectorOpen] = useState<boolean>(false);
   const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(authService.getCurrentUser());
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(
+    propCurrentUser !== undefined ? propCurrentUser : authService.getCurrentUser()
+  );
   const [tokenQuota, setTokenQuota] = useState<TokenQuota>(tokenService.getQuota());
+
+  useEffect(() => {
+    if (propCurrentUser !== undefined) {
+      setCurrentUser(propCurrentUser);
+    }
+  }, [propCurrentUser]);
 
   // Chat Sessions & Messages State
   const [sessions, setSessions] = useState<ChatStudioSession[]>([]);
@@ -357,6 +373,11 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
 
   // Apply a sample template
   const handleSelectTemplate = (template: TaskTemplate) => {
+    if (!currentUser) {
+      if (onOpenAuth) onOpenAuth('signin');
+      else setIsAuthModalOpen(true);
+      return;
+    }
     setSelectedTask(template.taskType);
     setInputPrompt(template.promptSuggestion);
     setIsTemplatesModalOpen(false);
@@ -369,6 +390,13 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!inputPrompt.trim() || isLoading || !currentSession) return;
+
+    // Gate: Prompt user to sign in before chatting
+    if (!currentUser) {
+      if (onOpenAuth) onOpenAuth('signin');
+      else setIsAuthModalOpen(true);
+      return;
+    }
 
     const userText = inputPrompt.trim();
 
@@ -625,13 +653,21 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
   };
 
   return (
-    <div className="flex h-[calc(100vh-80px)] bg-slate-50 text-slate-800 overflow-hidden font-sans">
+    <div className="relative flex h-[calc(100vh-80px)] bg-slate-50 text-slate-800 overflow-hidden font-sans">
       
+      {/* Mobile Backdrop for Sidebar */}
+      {isSidebarOpen && (
+        <div
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 bg-black/40 backdrop-blur-xs z-30 lg:hidden animate-fade-in"
+        />
+      )}
+
       {/* 1. Left Sidebar (Light Mode) */}
       <aside
         className={`${
-          isSidebarOpen ? 'w-72' : 'w-0 -translate-x-full'
-        } transition-all duration-300 ease-in-out bg-white text-slate-800 flex flex-col border-r border-slate-200 flex-shrink-0 z-20 overflow-hidden select-none shadow-xs`}
+          isSidebarOpen ? 'w-72 translate-x-0' : 'w-0 -translate-x-full lg:w-0'
+        } fixed lg:static inset-y-0 left-0 transition-all duration-300 ease-in-out bg-white text-slate-800 flex flex-col border-r border-slate-200 flex-shrink-0 z-40 lg:z-20 overflow-hidden select-none shadow-xl lg:shadow-xs h-full`}
       >
         {/* Sidebar Header */}
         <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
@@ -957,14 +993,31 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
               )}
             </div>
 
-            {/* Sign in quick trigger if guest */}
-            {!currentUser && (
+            {/* Sign in quick trigger with icon in Chat Interface */}
+            {currentUser ? (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs shadow-2xs">
+                <img src={currentUser.avatar} alt={currentUser.name} className="w-5 h-5 rounded-full border border-slate-300" />
+                <span className="font-semibold text-slate-800 max-w-[90px] truncate hidden sm:inline">{currentUser.name}</span>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="p-0.5 text-slate-400 hover:text-slate-700 ml-0.5 cursor-pointer"
+                    title="Sign Out"
+                  >
+                    <LogOut size={12} />
+                  </button>
+                )}
+              </div>
+            ) : (
               <button
-                onClick={() => setIsAuthModalOpen(true)}
-                className="flex items-center gap-1 text-xs font-semibold bg-[#063B45] hover:bg-[#087E8B] text-white px-3 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer"
+                type="button"
+                onClick={() => onOpenAuth ? onOpenAuth('signin') : setIsAuthModalOpen(true)}
+                className="flex items-center gap-1.5 text-xs font-bold bg-[#063B45] hover:bg-[#087E8B] text-white px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer"
+                title="Sign In to Save Chats & Unlock Full Model Quotas"
               >
-                <User size={13} />
-                <span className="hidden sm:inline">Sign In</span>
+                <LogIn size={13} />
+                <span>Sign In</span>
               </button>
             )}
           </div>
@@ -994,6 +1047,11 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
                   <div
                     key={t.id}
                     onClick={() => {
+                      if (!currentUser) {
+                        if (onOpenAuth) onOpenAuth('signin');
+                        else setIsAuthModalOpen(true);
+                        return;
+                      }
                       setSelectedTask(t.id);
                       setIsTemplatesModalOpen(true);
                     }}
@@ -1542,15 +1600,22 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
 
       {/* Right-Side Dedicated Sandbox Drawer */}
       {isSandboxOpen && sandboxPipeline && (
-        <aside className="w-80 md:w-96 lg:w-[420px] xl:w-[460px] h-full border-l border-slate-200 bg-white flex flex-col shadow-xl z-20 flex-shrink-0 animate-fade-in overflow-hidden">
-          <AgentSandboxWindow
-            pipeline={sandboxPipeline}
-            currentStep={sandboxStep}
-            isExecuting={isSandboxExecuting}
-            logs={sandboxLogs}
-            onClose={() => setIsSandboxOpen(false)}
+        <>
+          {/* Mobile Backdrop for Sandbox */}
+          <div
+            onClick={() => setIsSandboxOpen(false)}
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs z-30 lg:hidden animate-fade-in"
           />
-        </aside>
+          <aside className="fixed lg:static inset-y-0 right-0 w-full sm:w-96 lg:w-[420px] xl:w-[460px] h-full border-l border-slate-200 bg-white flex flex-col shadow-2xl lg:shadow-xl z-40 lg:z-20 flex-shrink-0 animate-fade-in overflow-hidden">
+            <AgentSandboxWindow
+              pipeline={sandboxPipeline}
+              currentStep={sandboxStep}
+              isExecuting={isSandboxExecuting}
+              logs={sandboxLogs}
+              onClose={() => setIsSandboxOpen(false)}
+            />
+          </aside>
+        </>
       )}
     </div>
 

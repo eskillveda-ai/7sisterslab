@@ -17,7 +17,6 @@ import { AnamCaraLandingPage } from './views/AnamCaraLandingPage';
 import { ChatInterfaceView } from './views/ChatInterfaceView';
 import { FEATURED_AGENTS } from './data/mockData';
 import type { LLMModelSpec } from './services/llmService';
-
 import { WebsiteAgentWidget } from './components/WebsiteAgentWidget';
 
 export function App() {
@@ -33,7 +32,7 @@ export function App() {
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
 
   // LLM Model Provider & Subscription State
-  const [selectedModelId, setSelectedModelId] = useState<string>('gemini-3.6-flash'); // Default Active
+  const [selectedModelId, setSelectedModelId] = useState<string>('gemini-3.6-flash');
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState<boolean>(false);
   const [targetSubscriptionModel, setTargetSubscriptionModel] = useState<LLMModelSpec | null>(null);
 
@@ -73,6 +72,16 @@ export function App() {
     setIsSubscriptionOpen(true);
   };
 
+  const handleOpenAuth = (mode: 'signin' | 'signup' = 'signin') => {
+    setAuthModalMode(mode);
+    setIsAuthModalOpen(true);
+  };
+
+  const handleLogout = () => {
+    authService.logout();
+    setCurrentUser(null);
+  };
+
   // If opening dedicated Facebook Page Book Now Landing URL
   if (isDedicatedBookingLanding) {
     return (
@@ -102,11 +111,8 @@ export function App() {
         setSelectedLanguage={setSelectedLanguage}
         onOpenSearch={() => setIsSearchOpen(true)}
         currentUser={currentUser}
-        onOpenAuth={(mode = 'signin') => {
-          setAuthModalMode(mode);
-          setIsAuthModalOpen(true);
-        }}
-        onLogout={() => authService.logout()}
+        onOpenAuth={handleOpenAuth}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Surfaces Switch */}
@@ -154,6 +160,9 @@ export function App() {
 
         {activeTab === 'chat' && (
           <ChatInterfaceView
+            currentUser={currentUser}
+            onOpenAuth={handleOpenAuth}
+            onLogout={handleLogout}
             selectedLanguage={selectedLanguage}
             onSelectLanguage={setSelectedLanguage}
             onOpenSubscriptionModal={handleOpenSubscription}
@@ -186,7 +195,10 @@ export function App() {
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         setActiveTab={setActiveTab}
-        onSelectAgent={(agent) => setSelectedAgent(agent)}
+        onSelectAgent={(agent) => {
+          setSelectedAgent(agent);
+          setActiveTab('playground');
+        }}
       />
 
       {/* Subscription / LLM Plan Modal */}
@@ -204,15 +216,17 @@ export function App() {
         onSuccess={(user) => setCurrentUser(user)}
       />
 
-      {/* Floating Website AI Agent Widget (Bottom Right) */}
-      <WebsiteAgentWidget
-        setActiveTab={setActiveTab}
-        onSelectAgent={(agent) => setSelectedAgent(agent)}
-        selectedLanguage={selectedLanguage}
-        selectedModelId={selectedModelId}
-        onSelectModelId={setSelectedModelId}
-        onOpenSubscriptionModal={handleOpenSubscription}
-      />
+      {/* Floating Northeast AI Agent Widget (Bottom Right) - ONLY visible on Home page */}
+      {activeTab === 'home' && (
+        <WebsiteAgentWidget
+          setActiveTab={setActiveTab}
+          onSelectAgent={(agent) => setSelectedAgent(agent)}
+          selectedLanguage={selectedLanguage}
+          selectedModelId={selectedModelId}
+          onSelectModelId={setSelectedModelId}
+          onOpenSubscriptionModal={handleOpenSubscription}
+        />
+      )}
 
     </div>
   );

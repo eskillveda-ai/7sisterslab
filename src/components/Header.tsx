@@ -29,17 +29,24 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isResearchMenuOpen, setIsResearchMenuOpen] = useState(false);
 
-  const navItems: { id: TabType; labelKey: string; icon: React.ReactNode; isNew?: boolean }[] = [
+  // Primary navigation items (Language Lab & Developer API moved under Research)
+  const primaryNavItems: { id: TabType; labelKey: string; icon: React.ReactNode; isNew?: boolean }[] = [
     { id: 'home', labelKey: 'nav.home', icon: <Layers size={15} /> },
     { id: 'chat', labelKey: 'nav.chat', icon: <Sparkles size={15} className="text-amber-500 animate-pulse" />, isNew: true },
     { id: 'explore', labelKey: 'nav.explore', icon: <Bot size={15} /> },
     { id: 'builder', labelKey: 'nav.builder', icon: <PlusCircle size={15} /> },
-    { id: 'languages', labelKey: 'nav.languages', icon: <Globe size={15} /> },
-    { id: 'research', labelKey: 'nav.research', icon: <BookOpen size={15} /> },
-    { id: 'developers', labelKey: 'nav.developers', icon: <Code size={15} /> },
   ];
 
+  // Sub-items housed under Research tab
+  const researchDropdownItems = [
+    { id: 'research' as TabType, label: 'Research & Benchmarks', desc: 'Preprints, model leaderboards & 7S-Bench', icon: <BookOpen size={15} className="text-[#087E8B]" /> },
+    { id: 'languages' as TabType, label: 'Language Lab', desc: 'Corpora, 7S-NE ASR models & native scripts', icon: <Globe size={15} className="text-emerald-600" /> },
+    { id: 'developers' as TabType, label: 'Developer API & SDK', desc: 'REST endpoints, API keys & MCP tools', icon: <Code size={15} className="text-purple-600" /> },
+  ];
+
+  const isResearchActive = activeTab === 'research' || activeTab === 'languages' || activeTab === 'developers';
   const currentLang = LANGUAGES[selectedLanguage] || LANGUAGES.as;
 
   return (
@@ -64,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span>Search</span>
           </button>
 
-          {navItems.map((item) => {
+          {primaryNavItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -86,6 +93,65 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             );
           })}
+
+          {/* Research Dropdown Tab (Houses Research & Benchmarks, Language Lab, and Developer API) */}
+          <div 
+            className="relative"
+            onMouseEnter={() => setIsResearchMenuOpen(true)}
+            onMouseLeave={() => setIsResearchMenuOpen(false)}
+          >
+            <button
+              onClick={() => {
+                setActiveTab('research');
+                setIsResearchMenuOpen(!isResearchMenuOpen);
+              }}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                isResearchActive
+                  ? 'bg-[#063B45] text-white shadow-md'
+                  : 'text-[#526B74] hover:text-[#063B45] hover:bg-white/60'
+              }`}
+            >
+              <BookOpen size={15} />
+              <span>{translate('nav.research', selectedLanguage)}</span>
+              <ChevronDown size={13} className={`transition-transform duration-200 ${isResearchMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Research Dropdown Menu */}
+            {isResearchMenuOpen && (
+              <div className="absolute left-0 mt-1 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                  Research & Developer Hub
+                </div>
+                <div className="space-y-1 pt-1">
+                  {researchDropdownItems.map((subItem) => {
+                    const isSubActive = activeTab === subItem.id;
+                    return (
+                      <button
+                        key={subItem.id}
+                        onClick={() => {
+                          setActiveTab(subItem.id);
+                          setIsResearchMenuOpen(false);
+                        }}
+                        className={`w-full flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-all cursor-pointer ${
+                          isSubActive
+                            ? 'bg-[#087E8B]/10 text-[#063B45] font-bold border border-[#087E8B]/20'
+                            : 'hover:bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        <div className="p-1.5 rounded-lg bg-slate-100 flex-shrink-0 mt-0.5">
+                          {subItem.icon}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-bold leading-tight truncate">{subItem.label}</div>
+                          <div className="text-[10px] text-slate-400 leading-tight mt-0.5">{subItem.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
 
         {/* Right Primary Actions: Sign In / Sign Up & Mobile Menu Toggle */}
@@ -116,27 +182,31 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => onOpenAuth?.('signin')}
-                className="px-3.5 py-1.5 text-xs font-bold text-[#063B45] hover:text-[#087E8B] hover:bg-slate-100 rounded-full transition-all cursor-pointer"
-              >
-                Sign In
-              </button>
-              <button
-                onClick={() => onOpenAuth?.('signup')}
-                className="px-3.5 py-1.5 text-xs font-bold text-white bg-[#087E8B] hover:bg-[#063B45] shadow-xs rounded-full transition-all cursor-pointer flex items-center gap-1"
-              >
-                <Sparkles size={12} className="text-[#FFD166]" />
-                <span>Sign Up</span>
-              </button>
-            </div>
+            // Sign In and Sign Up option ONLY available in main page header tab
+            activeTab === 'home' && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => onOpenAuth?.('signin')}
+                  className="px-3.5 py-1.5 text-xs font-bold text-[#063B45] hover:text-[#087E8B] hover:bg-slate-100 rounded-full transition-all cursor-pointer"
+                >
+                  Sign In
+                </button>
+                <button
+                  onClick={() => onOpenAuth?.('signup')}
+                  className="px-3.5 py-1.5 text-xs font-bold text-white bg-[#087E8B] hover:bg-[#063B45] shadow-xs rounded-full transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <Sparkles size={12} className="text-[#FFD166]" />
+                  <span>Sign Up</span>
+                </button>
+              </div>
+            )
           )}
 
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="lg:hidden p-2 text-[#063B45] hover:bg-[#F0F4F8] rounded-lg cursor-pointer"
+            aria-label="Toggle navigation menu"
           >
             {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -243,30 +313,121 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Mobile Drawer Menu */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden mt-3 pt-3 border-t border-[#E1E9EC] flex flex-col gap-2 pb-2">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                setActiveTab(item.id);
-                setIsMobileMenuOpen(false);
-              }}
-              className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                activeTab === item.id ? 'bg-[#063B45] text-white' : 'text-[#526B74] hover:bg-[#F0F4F8]'
-              }`}
-            >
-              {item.icon}
-              <span>{translate(item.labelKey, selectedLanguage)}</span>
-            </button>
-          ))}
-          <div className="pt-2 flex flex-col gap-2">
-            <button 
-              onClick={() => { setActiveTab('builder'); setIsMobileMenuOpen(false); }}
-              className="btn-secondary justify-center text-xs w-full py-2.5"
-            >
-              <PlusCircle size={14} />
-              <span>Build in Studio</span>
-            </button>
+        <div className="lg:hidden px-4 pt-3 pb-4 border-t border-slate-200 bg-white flex flex-col gap-2 shadow-lg animate-in fade-in duration-200">
+          {/* Quick Search on Mobile */}
+          <button 
+            onClick={() => {
+              onOpenSearch();
+              setIsMobileMenuOpen(false);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-[#063B45] hover:bg-slate-200 transition-all cursor-pointer"
+          >
+            <Search size={16} className="text-[#087E8B]" />
+            <span>Search agents, languages & papers...</span>
+          </button>
+
+          {/* Primary Nav Items */}
+          <div className="space-y-1 pt-1">
+            {primaryNavItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  activeTab === item.id ? 'bg-[#063B45] text-white' : 'text-[#526B74] hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  {item.icon}
+                  <span>{translate(item.labelKey, selectedLanguage)}</span>
+                </div>
+                {item.isNew && (
+                  <span className="text-[9px] bg-[#FFD166] text-black px-2 py-0.5 rounded-full font-bold uppercase">
+                    New
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Research & Developer Hub Sub-Section */}
+          <div className="pt-2 border-t border-slate-100">
+            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              Research & Developer Hub
+            </div>
+            <div className="space-y-1 pt-1">
+              {researchDropdownItems.map((subItem) => (
+                <button
+                  key={subItem.id}
+                  onClick={() => {
+                    setActiveTab(subItem.id);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === subItem.id ? 'bg-[#087E8B]/15 text-[#063B45] font-bold' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="p-1 rounded-md bg-slate-100">
+                    {subItem.icon}
+                  </div>
+                  <div className="flex-1 text-left truncate">
+                    <span>{subItem.label}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Mobile Auth Actions */}
+          <div className="pt-2 border-t border-slate-100">
+            {currentUser ? (
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center gap-2 truncate">
+                  <img src={currentUser.avatar} alt={currentUser.name} className="w-7 h-7 rounded-full" />
+                  <div className="truncate">
+                    <div className="text-xs font-bold text-slate-900 truncate">{currentUser.name}</div>
+                    <div className="text-[10px] text-slate-500 truncate">{currentUser.email}</div>
+                  </div>
+                </div>
+                {onLogout && (
+                  <button
+                    onClick={() => {
+                      onLogout();
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                )}
+              </div>
+            ) : (
+              // Sign in and sign up on mobile if on home page
+              activeTab === 'home' && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      onOpenAuth?.('signin');
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="w-full py-2 text-center text-xs font-bold text-[#063B45] bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    onClick={() => {
+                      onOpenAuth?.('signup');
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="w-full py-2 text-center text-xs font-bold text-white bg-[#087E8B] hover:bg-[#063B45] rounded-xl shadow-xs transition-all cursor-pointer"
+                  >
+                    Sign Up
+                  </button>
+                </div>
+              )
+            )}
           </div>
         </div>
       )}

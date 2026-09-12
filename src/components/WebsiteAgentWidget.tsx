@@ -27,7 +27,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
   const [messages, setMessages] = useState<Array<{ sender: 'user' | 'agent'; text: string }>>([
     {
       sender: 'agent',
-      text: 'Namaste! I am the 7SistersLabs Website AI Agent. How can I help you explore Northeast Indian AI models, languages, or studio tools today?'
+      text: 'Namaste! I am the Northeast AI Agent. Ask me anything about Northeast India — from living root bridges, Hornbill & Bihu festivals, tea heritage, and biodiversity to indigenous languages and regional culture!'
     }
   ]);
   const [input, setInput] = useState('');
@@ -80,10 +80,10 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h4 className="font-extrabold text-sm text-white">7S Website Agent</h4>
+                  <h4 className="font-extrabold text-sm text-white">Northeast AI Agent</h4>
                   <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
                 </div>
-                <p className="text-[10px] text-gray-300">Live Northeast AI Guide</p>
+                <p className="text-[10px] text-gray-300">Knowledge & Answers on Northeast India</p>
               </div>
             </div>
 
@@ -140,7 +140,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
               <div className="flex justify-start">
                 <div className="bg-white border border-[#063B45]/10 px-3 py-2 rounded-2xl text-[11px] text-[#526B74] flex items-center gap-1.5">
                   <Sparkles size={12} className="text-[#10B981] animate-spin" />
-                  <span>Website Agent is thinking...</span>
+                  <span>Northeast AI Agent is thinking...</span>
                 </div>
               </div>
             )}
@@ -154,12 +154,12 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="Ask anything about 7SistersLabs..."
+              placeholder="Ask anything about Northeast India..."
               className="flex-1 px-3 py-2 rounded-xl bg-[#F0F4F8] text-xs text-[#063B45] outline-none border border-transparent focus:border-[#087E8B]/40"
             />
             <button
               onClick={() => handleSend()}
-              className="p-2 rounded-xl bg-[#063B45] text-white hover:bg-[#087E8B] transition-colors"
+              className="p-2 rounded-xl bg-[#063B45] text-white hover:bg-[#087E8B] transition-colors cursor-pointer"
             >
               <Send size={15} />
             </button>
@@ -168,19 +168,19 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
         </div>
       )}
 
-      {/* Floating Website Agent Pill Button (Bottom Right) */}
+      {/* Floating Northeast AI Agent Pill Button (Bottom Right) */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="group flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#063B45] via-[#087E8B] to-[#10B981] text-white shadow-2xl hover:shadow-emerald-500/25 hover:scale-105 transition-all border border-white/20 active:scale-95 cursor-pointer"
-        title="Click to interact with 7SistersLabs Website AI Agent"
+        title="Click to ask Northeast AI Agent questions on Northeast India"
       >
         <div className="relative flex items-center justify-center">
           <Sparkles className="w-5 h-5 text-yellow-300 animate-pulse" />
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white" />
         </div>
-        <span className="font-extrabold text-xs tracking-wide">Try Agent</span>
+        <span className="font-extrabold text-xs tracking-wide">Northeast AI Agent</span>
         <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-semibold hidden sm:inline-block">
-          AI
+          NE
         </span>
       </button>
 
