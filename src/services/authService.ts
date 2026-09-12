@@ -202,55 +202,94 @@ class AuthService {
   public async signInWithGoogle(): Promise<UserProfile> {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '540488678852-5f9cns0om18sr17l1kklc9itj1tv7phu.apps.googleusercontent.com';
 
-    if (typeof window !== 'undefined' && (window as any).google?.accounts?.id) {
+    // 1. Google Identity Services (GIS) OAuth 2.0 Token Client (Authentic Google Popup Dialog)
+    if (typeof window !== 'undefined' && (window as any).google?.accounts?.oauth2) {
       return new Promise<UserProfile>((resolve, reject) => {
         try {
-          (window as any).google.accounts.id.initialize({
+          const client = (window as any).google.accounts.oauth2.initTokenClient({
             client_id: clientId,
-            callback: async (response: any) => {
+            scope: 'email profile openid',
+            callback: async (tokenResponse: any) => {
+              if (tokenResponse.error) {
+                console.warn('Google OAuth token error:', tokenResponse.error);
+                reject(new Error(tokenResponse.error_description || tokenResponse.error));
+                return;
+              }
               try {
-                const base64Url = response.credential.split('.')[1];
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = decodeURIComponent(
-                  atob(base64)
-                    .split('')
-                    .map((c: string) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-                    .join('')
-                );
-                const payload = JSON.parse(jsonPayload);
+                // Fetch verified profile from Google's userinfo API
+                const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                  headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+                });
+                if (!res.ok) throw new Error('Failed to fetch verified user profile from Google');
+                const profile = await res.json();
+
                 const user = await this.loginWithSocial('google', {
-                  id: `google_${payload.sub}`,
-                  email: payload.email,
-                  name: payload.name || payload.email.split('@')[0],
-                  avatar: payload.picture,
-                  token: response.credential
+                  id: `google_${profile.sub}`,
+                  email: profile.email,
+                  name: profile.name || profile.email.split('@')[0],
+                  avatar: profile.picture,
+                  token: tokenResponse.access_token
                 });
                 resolve(user);
-              } catch (e) {
-                reject(e);
+              } catch (err: any) {
+                reject(err);
               }
             }
           });
 
-          (window as any).google.accounts.id.prompt((notification: any) => {
-            if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-              const inputEmail = window.prompt('Enter your Google Account email:', '');
-              if (inputEmail && inputEmail.trim()) {
-                const clean = inputEmail.trim().toLowerCase();
-                this.loginWithSocial('google', {
-                  email: clean,
-                  name: clean.split('@')[0],
-                  avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(clean)}`
-                }).then(resolve).catch(reject);
-              } else {
-                reject(new Error('Google sign-in cancelled.'));
-              }
-            }
-          });
+          client.requestAccessToken({ prompt: 'select_account' });
+          return;
         } catch (err) {
-          console.warn('Google GIS prompt fallback:', err);
-          this.loginWithSocial('google').then(resolve).catch(reject);
+          console.warn('GIS oauth2 tokenClient error, trying fallback:', err);
         }
+      });
+    }
+
+    // 2. Direct Google OAuth 2.0 Web Popup Window
+    if (typeof window !== 'undefined') {
+      return new Promise<UserProfile>((resolve, reject) => {
+        const redirectUri = window.location.origin;
+        const oauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=email%20profile%20openid&prompt=select_account`;
+        const width = 500;
+        const height = 620;
+        const left = window.screenX + (window.outerWidth - width) / 2;
+        const top = window.screenY + (window.outerHeight - height) / 2;
+        const popup = window.open(oauthUrl, 'GoogleSignIn', `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no`);
+        
+        if (!popup) {
+          reject(new Error('Browser popup blocked. Please allow popups for Google Sign In.'));
+          return;
+        }
+
+        const checkTimer = setInterval(async () => {
+          try {
+            if (popup.closed) {
+              clearInterval(checkTimer);
+              return;
+            }
+            const hash = popup.location.hash;
+            if (hash && hash.includes('access_token=')) {
+              clearInterval(checkTimer);
+              popup.close();
+              const params = new URLSearchParams(hash.substring(1));
+              const accessToken = params.get('access_token');
+              const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${accessToken}` }
+              });
+              const profile = await res.json();
+              const user = await this.loginWithSocial('google', {
+                id: `google_${profile.sub}`,
+                email: profile.email,
+                name: profile.name,
+                avatar: profile.picture,
+                token: accessToken || ''
+              });
+              resolve(user);
+            }
+          } catch (crossOriginErr) {
+            // Wait for redirect to finish
+          }
+        }, 500);
       });
     }
 
@@ -262,6 +301,7 @@ class AuthService {
     localStorage.removeItem(STORAGE_KEY);
     this.notify();
   }
+
 
 }
 
