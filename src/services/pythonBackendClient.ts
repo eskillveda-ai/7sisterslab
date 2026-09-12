@@ -162,3 +162,48 @@ export async function configureMcpInPythonBackend(config: FacebookMcpConfig): Pr
     return false;
   }
 }
+
+export interface PythonChatRequest {
+  prompt: string;
+  task_type?: string;
+  language?: string;
+  file_name?: string;
+  file_size_bytes?: number;
+  file_type?: string;
+  file_content?: string;
+  max_tokens?: number;
+}
+
+export interface PythonChatResponse {
+  status: string;
+  task_type: string;
+  language: string;
+  model_used: string;
+  provider: string;
+  reply_text: string;
+  tokens_used: number;
+  creation_data?: any;
+  file_info?: any;
+}
+
+/**
+ * Send chat message to Python FastAPI backend endpoint POST /chat
+ */
+export async function sendChatMessageToPythonBackend(
+  request: PythonChatRequest
+): Promise<PythonChatResponse | null> {
+  try {
+    const res = await fetch(`${PYTHON_BACKEND_URL}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request)
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Could not connect to Python backend /chat endpoint:', err);
+  }
+  return null;
+}
+

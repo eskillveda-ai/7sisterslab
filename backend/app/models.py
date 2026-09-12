@@ -80,3 +80,25 @@ class MetaMessagingEvent(BaseModel):
     timestamp: Optional[int] = None
     message: Optional[Dict[str, Any]] = None
     postback: Optional[Dict[str, Any]] = None
+
+class ChatMessageRequest(BaseModel):
+    prompt: str
+    task_type: Optional[str] = "general" # slide, resume, chatdoc, image, song, carousel, poster, general
+    language: Optional[str] = "as"
+    file_name: Optional[str] = None
+    file_size_bytes: Optional[int] = None # Strictly <= 5MB (5,242,880 bytes)
+    file_type: Optional[str] = None # pdf, ppt, pptx, doc, docx, json, txt
+    file_content: Optional[str] = None
+    template_id: Optional[str] = None
+    max_tokens: Optional[int] = None
+
+class ChatMessageResponse(BaseModel):
+    status: str = "success"
+    task_type: str
+    language: str
+    model_used: str
+    provider: str # deepseek or gemini
+    reply_text: str
+    tokens_used: int
+    creation_data: Optional[Dict[str, Any]] = None
+    file_info: Optional[Dict[str, Any]] = None
