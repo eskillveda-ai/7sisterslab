@@ -49,6 +49,7 @@ import { PosterPreview } from '../components/chat/PosterPreview';
 import { ImageViewer } from '../components/chat/ImageViewer';
 import { DocViewer } from '../components/chat/DocViewer';
 import { AgentSandboxWindow } from '../components/chat/AgentSandboxWindow';
+import { FormattedChatMessage } from '../components/chat/FormattedChatMessage';
 
 interface ChatInterfaceViewProps {
   currentUser?: UserProfile | null;
@@ -1290,16 +1291,17 @@ After the JSON code block, write a strategic social media summary explaining why
                   <div className={`space-y-2 max-w-2xl ${isUser ? 'items-end' : 'items-start'}`}>
                     {/* Bubble Content */}
                     <div
-                      className={`p-4 rounded-2xl text-sm leading-relaxed shadow-sm ${
+                      className={`p-4 sm:p-5 rounded-2xl text-sm leading-relaxed shadow-sm transition-all ${
                         isUser
-                          ? 'bg-[#063B45] text-white rounded-br-none'
-                          : 'bg-white text-gray-900 border border-gray-200 rounded-bl-none'
+                          ? 'bg-[#063B45] text-white rounded-br-xs'
+                          : 'bg-white text-gray-900 border border-gray-200/80 rounded-bl-xs shadow-xs'
                       }`}
                     >
-                      {/* Message Text (Original or Active Translation) */}
-                      <div className="whitespace-pre-wrap">
-                        {activeTranslation || message.content}
-                      </div>
+                      {/* Message Text with Structured Typography, Alignment & Symbols */}
+                      <FormattedChatMessage
+                        content={activeTranslation || message.content}
+                        isUser={isUser}
+                      />
 
                       {/* Render Task Studio Visual Component if available */}
                       {message.creationData && message.taskType === 'resume' && (

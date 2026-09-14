@@ -5,6 +5,7 @@ import { Sparkles, X, Send, Bot, CornerDownLeft } from 'lucide-react';
 import { ModelSelector } from './ModelSelector';
 import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
+import { FormattedChatMessage } from './chat/FormattedChatMessage';
 
 interface WebsiteAgentWidgetProps {
   setActiveTab: (tab: TabType) => void;
@@ -125,13 +126,13 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
                 className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[82%] p-3 rounded-2xl leading-relaxed shadow-sm ${
+                  className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed shadow-sm text-xs ${
                     msg.sender === 'user'
-                      ? 'bg-[#063B45] text-white rounded-br-none'
-                      : 'bg-white text-[#062C43] border border-[#063B45]/10 rounded-bl-none'
+                      ? 'bg-[#063B45] text-white rounded-br-xs'
+                      : 'bg-white text-[#062C43] border border-[#063B45]/10 rounded-bl-xs'
                   }`}
                 >
-                  {msg.text}
+                  <FormattedChatMessage content={msg.text} isUser={msg.sender === 'user'} />
                 </div>
               </div>
             ))}

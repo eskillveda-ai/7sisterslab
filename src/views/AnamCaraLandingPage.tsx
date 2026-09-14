@@ -12,6 +12,7 @@ import {
   Send, Mic, ShieldCheck, Clock, CheckCircle2, ArrowLeft, 
   MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink
 } from 'lucide-react';
+import { FormattedChatMessage } from '../components/chat/FormattedChatMessage';
 
 interface AnamCaraLandingPageProps {
   setActiveTab: (tab: TabType) => void;
@@ -446,13 +447,17 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                     </div>
 
                     <div
-                      className={`max-w-[90%] sm:max-w-[85%] p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                      className={`max-w-[92%] sm:max-w-[85%] p-4 sm:p-5 rounded-2xl text-xs sm:text-sm leading-relaxed transition-all ${
                         msg.sender === 'user'
-                          ? 'bg-[#1877F2] text-white rounded-tr-none shadow-sm'
-                          : 'bg-[#F7F7F8] border border-gray-200 text-gray-800 rounded-tl-none shadow-xs'
+                          ? 'bg-[#1877F2] text-white rounded-tr-xs shadow-sm'
+                          : 'bg-white border border-teal-100 text-gray-800 rounded-tl-xs shadow-xs'
                       }`}
                     >
-                      <p className="whitespace-pre-line">{msg.text}</p>
+                      <FormattedChatMessage
+                        content={msg.text}
+                        isUser={msg.sender === 'user'}
+                        isAnamCara={true}
+                      />
 
                       {/* Interactive Step Buttons for Single-Click Booking - Light Mode (ChatGPT Style) */}
                       {msg.sender === 'agent' && (

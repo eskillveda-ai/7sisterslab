@@ -12,6 +12,7 @@ import {
   checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
+import { FormattedChatMessage } from '../components/chat/FormattedChatMessage';
 
 const FacebookIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -567,15 +568,19 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                   </div>
 
                   <div 
-                    className={`max-w-[88%] p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                    className={`max-w-[88%] p-4 sm:p-5 rounded-2xl text-xs sm:text-sm leading-relaxed transition-all ${
                       msg.sender === 'user'
-                        ? 'bg-[#063B45] text-white rounded-tr-none shadow-sm'
+                        ? 'bg-[#063B45] text-white rounded-tr-xs shadow-sm'
                         : isMrBookingAgent
-                        ? 'bg-slate-50 border border-slate-200 text-slate-900 rounded-tl-none shadow-sm'
-                        : 'bg-[#F0F4F8] text-[#063B45] rounded-tl-none border border-[#063B45]/10 shadow-sm'
+                        ? 'bg-slate-50 border border-slate-200 text-slate-900 rounded-tl-xs shadow-sm'
+                        : 'bg-[#F0F4F8] text-[#063B45] rounded-tl-xs border border-[#063B45]/10 shadow-sm'
                     }`}
                   >
-                    <p className="whitespace-pre-line">{msg.text}</p>
+                    <FormattedChatMessage
+                      content={msg.text}
+                      isUser={msg.sender === 'user'}
+                      isAnamCara={isMrBookingAgent}
+                    />
 
                     {/* Interactive Choice Buttons for Anam Cara steps */}
                     {isMrBookingAgent && msg.sender === 'agent' && (
