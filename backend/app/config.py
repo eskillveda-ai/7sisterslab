@@ -26,6 +26,10 @@ class Settings:
         ""
     )
     
+    # Tool Authentication & MCP Credentials
+    GITHUB_TOKEN: str = os.getenv("GITHUB_TOKEN") or os.getenv("VITE_GITHUB_TOKEN") or ""
+    VERCEL_TOKEN: str = os.getenv("VERCEL_TOKEN") or os.getenv("VITE_VERCEL_TOKEN") or ""
+    
     # Social OAuth Configuration
     GOOGLE_CLIENT_ID: str = os.getenv("VITE_GOOGLE_CLIENT_ID") or os.getenv("GOOGLE_CLIENT_ID", "")
     GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
