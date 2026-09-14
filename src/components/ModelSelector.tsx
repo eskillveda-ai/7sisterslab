@@ -47,6 +47,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     switch (provider) {
       case 'gemini':
         return 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20';
+      case 'deepseek':
+        return 'bg-blue-600/10 text-blue-700 border-blue-600/20';
       case 'openai':
         return 'bg-purple-500/10 text-purple-700 border-purple-500/20';
       case 'claude':
@@ -119,7 +121,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     <div>
                       <div className="flex items-center gap-1.5">
                         <span>{model.name}</span>
-                        {model.id === 'gemini-3.6-flash' && (
+                        {(model.id === 'gemini-3.8-flash' || model.id === 'gemini-3.6-flash') && (
                           <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-extrabold">Active Default</span>
                         )}
                       </div>
@@ -133,6 +135,48 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                         </span>
                       ) : isSelected ? (
                         <Check size={14} className="text-[#087E8B]" />
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* DeepSeek AI Models */}
+            <div className="py-1.5">
+              <div className="px-3 py-1 text-[10px] font-bold uppercase text-blue-700 bg-blue-50/70 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                DeepSeek AI (Sovereign Reasoning & Code)
+              </div>
+              {AVAILABLE_MODELS.filter(m => m.provider === 'deepseek').map(model => {
+                const isSelected = model.id === selectedModel.id;
+                const isLocked = model.requiresSubscription && !isUserSubscribed;
+
+                return (
+                  <button
+                    key={model.id}
+                    onClick={() => handleSelect(model)}
+                    className={`w-full text-left px-4 py-2 flex items-center justify-between text-xs transition-colors ${
+                      isSelected ? 'bg-blue-50 font-bold text-blue-900' : 'hover:bg-[#F0F4F8] text-[#0B252C]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span>{model.name}</span>
+                        {model.badge && (
+                          <span className="text-[9px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-extrabold">{model.badge}</span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-[#526B74] line-clamp-1">{model.description}</p>
+                    </div>
+
+                    <div className="flex items-center gap-1 ml-2 flex-shrink-0">
+                      {isLocked ? (
+                        <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold flex items-center gap-1">
+                          <Lock size={10} /> Pro
+                        </span>
+                      ) : isSelected ? (
+                        <Check size={14} className="text-blue-600" />
                       ) : null}
                     </div>
                   </button>

@@ -14,11 +14,11 @@ logger = logging.getLogger("7sisterslabs.web_app_agent")
 if settings.GEMINI_API_KEY:
     genai.configure(api_key=settings.GEMINI_API_KEY)
 
-MODEL_NAME = "gemini-3.6-flash"  # Primary state-of-the-art multimodal Gemini model
+MODEL_NAME = "gemini-3.8-flash"  # Primary state-of-the-art multimodal Gemini model
 
 class WebAppAgentService:
     def __init__(self):
-        self.model_name = "gemini-3.6-flash"
+        self.model_name = "gemini-3.8-flash"
 
     async def _call_gemini(
         self,
@@ -28,12 +28,12 @@ class WebAppAgentService:
         timeout: float = 12.0
     ) -> Optional[str]:
         """
-        Executes Gemini model call prioritizing gemini-3.6-flash, with automatic fallback
-        to gemini-3.7-flash, gemini-2.5-flash, or gemini-flash-latest if needed.
+        Executes Gemini model call prioritizing gemini-3.8-flash, with automatic fallback
+        to gemini-3.6-flash, gemini-3.7-flash, gemini-2.5-flash, or gemini-flash-latest if needed.
         Fast-fails on quota errors to immediately use high-fidelity synthesis.
         """
         import asyncio
-        for m_name in ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-2.5-flash", "gemini-flash-latest"]:
+        for m_name in ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-2.5-flash", "gemini-flash-latest"]:
             try:
                 config = {
                     "temperature": temperature,

@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import type { Agent } from '../types';
 
-export type LLMProviderId = 'gemini' | 'openai' | 'claude';
+export type LLMProviderId = 'gemini' | 'deepseek' | 'openai' | 'claude';
 
 export interface LLMModelSpec {
   id: string;
@@ -16,14 +16,34 @@ export interface LLMModelSpec {
 
 export const AVAILABLE_MODELS: LLMModelSpec[] = [
   {
-    id: 'gemini-3.6-flash',
-    name: 'Gemini 3.6 Flash',
+    id: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash (Medium)',
     provider: 'gemini',
     providerName: 'Google Gemini',
     isFree: true,
     requiresSubscription: false,
-    description: 'Fast, highly efficient multimodal LLM. Active default for all 7S agents.',
+    description: 'Fastest multimodal cognitive engine with high token velocity. Active default.',
     badge: 'Default (Free)'
+  },
+  {
+    id: 'deepseek-chat',
+    name: 'DeepSeek V3',
+    provider: 'deepseek',
+    providerName: 'DeepSeek AI',
+    isFree: true,
+    requiresSubscription: false,
+    description: 'High-velocity sovereign reasoning and code generation model with 671B MoE architecture.',
+    badge: 'High Velocity'
+  },
+  {
+    id: 'deepseek-reasoner',
+    name: 'DeepSeek R1 (Reasoner)',
+    provider: 'deepseek',
+    providerName: 'DeepSeek AI',
+    isFree: true,
+    requiresSubscription: false,
+    description: 'Deep mathematical, algorithmic, and microservice architectural reasoning engine.',
+    badge: 'Deep Reasoning'
   },
   {
     id: 'gemini-1.5-pro',
@@ -36,16 +56,6 @@ export const AVAILABLE_MODELS: LLMModelSpec[] = [
     badge: 'Pro'
   },
   {
-    id: 'gpt-4o-mini',
-    name: 'GPT-4o Mini',
-    provider: 'openai',
-    providerName: 'OpenAI',
-    isFree: true,
-    requiresSubscription: false,
-    description: 'Affordable, fast OpenAI model for lightweight conversation & classification.',
-    badge: 'Free'
-  },
-  {
     id: 'gpt-4o',
     name: 'GPT-4o',
     provider: 'openai',
@@ -54,16 +64,6 @@ export const AVAILABLE_MODELS: LLMModelSpec[] = [
     requiresSubscription: true,
     description: 'Flagship high-intelligence OpenAI model for multimodal reasoning.',
     badge: 'Pro'
-  },
-  {
-    id: 'claude-3-haiku',
-    name: 'Claude 3 Haiku',
-    provider: 'claude',
-    providerName: 'Anthropic Claude',
-    isFree: true,
-    requiresSubscription: false,
-    description: 'Lightweight, near-instant Anthropic model for fast local responses.',
-    badge: 'Free'
   },
   {
     id: 'claude-3-5-sonnet',
@@ -77,7 +77,7 @@ export const AVAILABLE_MODELS: LLMModelSpec[] = [
   }
 ];
 
-export const DEFAULT_MODEL: LLMModelSpec = AVAILABLE_MODELS[0]; // Gemini 1.5 Flash
+export const DEFAULT_MODEL: LLMModelSpec = AVAILABLE_MODELS[0]; // Gemini 3.8 Flash (Medium)
 const FALLBACK_GEMINI_API_KEY = 'AIzaSyAew19X0LjoaGN0vDXG_h7iJ_zu9cbyXxY';
 
 const isUsableApiKey = (value?: string, placeholderName?: string): boolean => {
@@ -131,32 +131,39 @@ export function getOpenAIApiKey(): string {
  * Uses Google GenAI SDK when Gemini API key is configured.
  */
 export async function generateLLMResponse(options: GenerateOptions): Promise<GenerationResult> {
-  const { agent, userPrompt, selectedModelId = 'gemini-3.6-flash', languageName = 'Assamese' } = options;
+  const { agent, userPrompt, selectedModelId = 'gemini-3.8-flash', languageName = 'Assamese' } = options;
   const isMrBookingAgent = agent.id === 'mr-booking-agent' || agent.name.toLowerCase().includes('anam cara');
   const effectiveModelId = isMrBookingAgent
-    ? 'gemini-3.6-flash'
-    : selectedModelId === 'gemini-3.6'
-    ? 'gemini-3.6-flash'
+    ? 'gemini-3.8-flash'
+    : selectedModelId === 'gemini-3.6' || selectedModelId === 'gemini-3.8'
+    ? 'gemini-3.8-flash'
     : selectedModelId;
   const modelSpec = AVAILABLE_MODELS.find(m => m.id === effectiveModelId) || DEFAULT_MODEL;
 
   // Retrieve Environment or Local Storage Keys
   const geminiKey = getGeminiApiKey();
+  const deepseekKey = (
+    import.meta.env.VITE_DEEPSEEK_API_KEY ||
+    localStorage.getItem('7s_deepseek_api_key') ||
+    'sk-af87e6a0452247a691a1463461d10616'
+  ).trim();
   const openaiKey = getOpenAIApiKey();
   const claudeKey = import.meta.env.VITE_CLAUDE_API_KEY || localStorage.getItem('7s_claude_api_key') || '';
 
   const hasValidGeminiKey = isUsableApiKey(geminiKey, 'YOUR_GEMINI_API_KEY_HERE');
+  const hasValidDeepseekKey = isUsableApiKey(deepseekKey, 'YOUR_DEEPSEEK_API_KEY_HERE');
   const hasValidOpenAIKey = isUsableApiKey(openaiKey, 'YOUR_OPENAI_API_KEY_HERE');
   const hasValidClaudeKey = isUsableApiKey(claudeKey, 'YOUR_CLAUDE_API_KEY_HERE');
 
-  // 1. Google Gemini Live SDK Integration (Default Provider: Gemini 3.6 / 3.6 Flash)
+  // 1. Google Gemini Live SDK Integration (Default Provider: Gemini 3.8 / 3.8 Flash)
   if (modelSpec.provider === 'gemini' && hasValidGeminiKey) {
     try {
       const genAI = new GoogleGenerativeAI(geminiKey);
       const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLabs for ${agent.state}. Speak fluently in ${languageName} and English.`;
       
       const candidateModels = Array.from(new Set([
-        modelSpec.id === 'gemini-3.6' ? 'gemini-3.6-flash' : modelSpec.id,
+        modelSpec.id === 'gemini-3.8' ? 'gemini-3.8-flash' : modelSpec.id,
+        'gemini-3.8-flash',
         'gemini-3.6-flash',
         'gemini-3.7-flash',
         'gemini-2.5-flash',
@@ -180,7 +187,7 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
               modelUsed: {
                 ...modelSpec,
                 id: modelId,
-                name: modelId.includes('3.6') ? 'Gemini 3.6 Flash' : modelSpec.name
+                name: modelId.includes('3.8') ? 'Gemini 3.8 Flash (Medium)' : modelId.includes('3.6') ? 'Gemini 3.6 Flash' : modelSpec.name
               },
               isRealApiCall: true,
               provider: 'gemini'
@@ -192,6 +199,47 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
       }
     } catch (err) {
       console.error('Gemini Live API call error:', err);
+    }
+  }
+
+  // 2. DeepSeek Live API Integration (DeepSeek V3 / DeepSeek R1 Reasoner)
+  if (modelSpec.provider === 'deepseek' && hasValidDeepseekKey) {
+    try {
+      const deepseekModel = modelSpec.id === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat';
+      const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLabs for ${agent.state}. Speak fluently in ${languageName} and English.`;
+
+      const res = await fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${deepseekKey}`
+        },
+        body: JSON.stringify({
+          model: deepseekModel,
+          messages: [
+            { role: 'system', content: systemInstruction },
+            { role: 'user', content: userPrompt }
+          ],
+          stream: false,
+          max_tokens: 2048,
+          temperature: 0.7
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (text) {
+          return {
+            text,
+            modelUsed: modelSpec,
+            isRealApiCall: true,
+            provider: 'deepseek'
+          };
+        }
+      }
+    } catch (dsErr) {
+      console.warn('DeepSeek Live API call error:', dsErr);
     }
   }
 

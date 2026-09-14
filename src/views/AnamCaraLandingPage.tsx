@@ -10,7 +10,8 @@ import { Logo } from '../components/Logo';
 import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
 import { 
   Send, Mic, ShieldCheck, Clock, CheckCircle2, ArrowLeft, 
-  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink
+  MapPin, Building2, ChevronDown, ChevronUp, RefreshCw, ExternalLink,
+  Sparkles, Cpu
 } from 'lucide-react';
 import { FormattedChatMessage } from '../components/chat/FormattedChatMessage';
 
@@ -28,6 +29,7 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
   const [bypassIstCheck, setBypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
   const [showMcpLogs, setShowMcpLogs] = useState<boolean>(false);
+  const [anamCaraModel, setAnamCaraModel] = useState<'gemini-3.8-flash' | 'deepseek-chat'>('gemini-3.8-flash');
 
   // Session state for Anam Cara (Patient Appointment Assistant)
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
@@ -422,14 +424,44 @@ export const AnamCaraLandingPage: React.FC<AnamCaraLandingPageProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Model Engine Switcher: Gemini 3.8 Flash (Default) or DeepSeek */}
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-teal-50 border border-teal-200 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setAnamCaraModel('gemini-3.8-flash')}
+                      className={`px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
+                        anamCaraModel === 'gemini-3.8-flash'
+                          ? 'bg-[#063B45] text-white shadow-2xs'
+                          : 'text-teal-900 hover:text-teal-950'
+                      }`}
+                      title="Gemini 3.8 Flash (Default Active Model)"
+                    >
+                      <Sparkles size={11} className={anamCaraModel === 'gemini-3.8-flash' ? 'text-[#FFD166]' : 'text-teal-600'} />
+                      <span>Gemini 3.8 Flash</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAnamCaraModel('deepseek-chat')}
+                      className={`px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
+                        anamCaraModel === 'deepseek-chat'
+                          ? 'bg-blue-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                      title="Switch to DeepSeek V3"
+                    >
+                      <Cpu size={11} className={anamCaraModel === 'deepseek-chat' ? 'text-cyan-200' : 'text-blue-600'} />
+                      <span>DeepSeek</span>
+                    </button>
+                  </div>
+
                   <span className={`px-2.5 py-1 text-[11px] font-bold font-mono rounded-lg border flex items-center gap-1.5 shadow-xs ${
                     isPythonBackendOnline 
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
                       : 'bg-teal-50 text-teal-800 border-teal-200'
                   }`}>
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    7SistersLabs AI Agent Online
+                    Agent Online
                   </span>
                 </div>
               </div>

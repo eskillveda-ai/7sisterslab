@@ -33,6 +33,25 @@ export const DEFAULT_CODING_AGENTS: CodingAgentOption[] = [
     microservices_template: 'Vite 6 React UI + FastAPI Domain Microservice + Starlette Gateway'
   },
   {
+    id: 'deepseek',
+    provider: 'deepseek',
+    name: 'DeepSeek (DeepSeek-V3 / R1)',
+    model: 'deepseek-v3',
+    avatar: '🚀',
+    badge: 'Sovereign Reasoning & Code',
+    recommended: false,
+    token_velocity: '190 tokens/sec',
+    description: 'Cost-efficient high-throughput sovereign open-weights architecture tuned for fast microservice proxy and backend routing.',
+    capabilities: [
+      'High-throughput code generation velocity',
+      'Algorithmic microservice routing optimization',
+      'Low-latency proxy dispatch logic',
+      'Lightweight container configuration'
+    ],
+    architecture_focus: 'High-Concurrency Event-Driven Service Mesh',
+    microservices_template: 'Vite Client + Python Asyncio Gateway'
+  },
+  {
     id: 'gpt',
     provider: 'gpt',
     name: 'GPT (GPT-4o / GPT-4.5)',
@@ -69,25 +88,6 @@ export const DEFAULT_CODING_AGENTS: CodingAgentOption[] = [
     ],
     architecture_focus: 'Domain-Driven Design (DDD) & Resilient Service Boundaries',
     microservices_template: 'Next.js App Router + Go/FastAPI Microservices'
-  },
-  {
-    id: 'deepseek',
-    provider: 'deepseek',
-    name: 'DeepSeek (DeepSeek-V3 / R1)',
-    model: 'deepseek-v3',
-    avatar: '🚀',
-    badge: 'High Throughput',
-    recommended: false,
-    token_velocity: '190 tokens/sec',
-    description: 'Cost-efficient high-throughput open weights architecture tuned for fast microservice proxy and backend routing.',
-    capabilities: [
-      'High-throughput code generation velocity',
-      'Algorithmic microservice routing optimization',
-      'Low-latency proxy dispatch logic',
-      'Lightweight container configuration'
-    ],
-    architecture_focus: 'High-Concurrency Event-Driven Service Mesh',
-    microservices_template: 'Vite Client + Python Asyncio Gateway'
   }
 ];
 

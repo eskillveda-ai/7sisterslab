@@ -99,6 +99,9 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [translatingCarouselId, setTranslatingCarouselId] = useState<string | null>(null);
   const [translatingResumeId, setTranslatingResumeId] = useState<string | null>(null);
 
+  // Model Engine Preference: Gemini 3.8 Flash (Default) or DeepSeek
+  const [preferredEngine, setPreferredEngine] = useState<'gemini' | 'deepseek'>('gemini');
+
   // Agent Sandbox Execution State
   const [isSandboxOpen, setIsSandboxOpen] = useState<boolean>(false);
   const [isSandboxExecuting, setIsSandboxExecuting] = useState<boolean>(false);
@@ -603,7 +606,8 @@ User Query: ${userText}`,
           `You are the Sovereign Document Intelligence Engine for 7SistersLabs.
 File Limits: Max 5MB file ceiling strictly verified.
 Task: Deep structure analysis, executive summary, extracted metrics, and answers.
-Provide an analytical, high-precision answer followed by key bulleted takeaways.`
+Provide an analytical, high-precision answer followed by key bulleted takeaways.`,
+          preferredEngine
         );
 
         replyContent = deepseekRes.text;
@@ -640,7 +644,8 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         const deepseekRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'resume',
-          'You are 7SistersLabs professional career strategist. Structure ATS-optimized resume sections, bullet points, and core competencies.'
+          'You are 7SistersLabs professional career strategist. Structure ATS-optimized resume sections, bullet points, and core competencies.',
+          preferredEngine
         );
         replyContent = deepseekRes.text;
         modelUsed = deepseekRes.modelUsed;
@@ -651,7 +656,8 @@ Provide an analytical, high-precision answer followed by key bulleted takeaways.
         const deepseekRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'slide',
-          'You are 7SistersLabs presentation strategist. Outline high-impact slide titles, key narrative points, and executive presentation architecture.'
+          'You are 7SistersLabs presentation strategist. Outline high-impact slide titles, key narrative points, and executive presentation architecture.',
+          preferredEngine
         );
         replyContent = deepseekRes.text;
         modelUsed = deepseekRes.modelUsed;
@@ -790,7 +796,8 @@ After the JSON code block, write a strategic social media summary explaining why
         const geminiRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'song',
-          'You are 7SistersLabs Folk Music Composer. Provide lyrical verses with traditional regional melodic chord progression.'
+          'You are 7SistersLabs Folk Music Composer. Provide lyrical verses with traditional regional melodic chord progression.',
+          preferredEngine
         );
         replyContent = geminiRes.text;
         modelUsed = geminiRes.modelUsed;
@@ -801,7 +808,8 @@ After the JSON code block, write a strategic social media summary explaining why
         const geminiRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'poster',
-          'You are 7SistersLabs Graphic & Event Producer. Write punchy poster copy, highlights, date, venue, and ticketing info.'
+          'You are 7SistersLabs Graphic & Event Producer. Write punchy poster copy, highlights, date, venue, and ticketing info.',
+          preferredEngine
         );
         replyContent = geminiRes.text;
         modelUsed = geminiRes.modelUsed;
@@ -817,7 +825,8 @@ After the JSON code block, write a strategic social media summary explaining why
         const geminiRes = await taskModelRouter.executeTaskPrompt(
           userText,
           'image',
-          'You are 7SistersLabs Visual Prompt Specialist. Describe visual lighting, composition, and authentic regional aesthetic motifs.'
+          'You are 7SistersLabs Visual Prompt Specialist. Describe visual lighting, composition, and authentic regional aesthetic motifs.',
+          preferredEngine
         );
         replyContent = geminiRes.text;
         modelUsed = geminiRes.modelUsed;
@@ -830,7 +839,7 @@ After the JSON code block, write a strategic social media summary explaining why
           modelUsed = genRes.modelUsed;
           tokenService.consume(tokenService.estimateTokens(userText), tokenService.estimateTokens(genRes.text));
         } else {
-          const geminiRes = await taskModelRouter.executeTaskPrompt(userText, 'general');
+          const geminiRes = await taskModelRouter.executeTaskPrompt(userText, 'general', undefined, preferredEngine);
           replyContent = geminiRes.text;
           modelUsed = geminiRes.modelUsed;
         }
@@ -1643,6 +1652,35 @@ After the JSON code block, write a strategic social media summary explaining why
               </div>
 
               <div className="flex items-center gap-2">
+                {/* Engine Selector: Gemini 3.8 Flash (Default) or DeepSeek */}
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPreferredEngine('gemini')}
+                    className={`px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
+                      preferredEngine === 'gemini'
+                        ? 'bg-[#063B45] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Gemini 3.8 Flash (Active Default)"
+                  >
+                    <Sparkles size={11} className={preferredEngine === 'gemini' ? 'text-[#FFD166]' : 'text-emerald-600'} />
+                    <span>Gemini 3.8 Flash</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreferredEngine('deepseek')}
+                    className={`px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
+                      preferredEngine === 'deepseek'
+                        ? 'bg-blue-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Switch to DeepSeek V3 / R1 (Sovereign Reasoning & Code)"
+                  >
+                    <Cpu size={11} className={preferredEngine === 'deepseek' ? 'text-cyan-200' : 'text-blue-600'} />
+                    <span>DeepSeek</span>
+                  </button>
+                </div>
                 {/* Right-side Sandbox Toggle */}
                 <button
                   type="button"

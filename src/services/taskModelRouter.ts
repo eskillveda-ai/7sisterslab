@@ -66,6 +66,7 @@ export class TaskModelRouter {
     temperature: number
   ): Promise<{ text: string; modelName: string }> {
     const candidateModels = [
+      'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-3.7-flash',
       'gemini-2.5-flash',
@@ -88,7 +89,7 @@ export class TaskModelRouter {
         if (text) {
           return {
             text,
-            modelName: modelId === 'gemini-3.6-flash' ? 'Gemini 3.6 Flash' : `Gemini 3.6 (${modelId})`
+            modelName: modelId === 'gemini-3.8-flash' ? 'Gemini 3.8 Flash (Medium)' : modelId === 'gemini-3.6-flash' ? 'Gemini 3.6 Flash' : `Gemini (${modelId})`
           };
         }
       } catch (err: any) {
@@ -97,17 +98,18 @@ export class TaskModelRouter {
       }
     }
 
-    throw lastError || new Error('Failed to generate response across Gemini 3.6+ candidate models.');
+    throw lastError || new Error('Failed to generate response across Gemini candidate models.');
   }
 
   /**
-   * Execute task query using DeepSeek for slides/resume and Gemini for other tasks
+   * Execute task query using DeepSeek or Gemini (default Gemini 3.8 Flash)
    * Enforces strict token limits to avoid quota exhaustion
    */
   public async executeTaskPrompt(
     prompt: string,
     taskType: TaskType,
-    systemPrompt?: string
+    systemPrompt?: string,
+    overrideModel?: 'gemini' | 'deepseek' | string
   ): Promise<ModelExecutionResult> {
     const promptTokens = tokenService.estimateTokens(prompt + (systemPrompt || ''));
     const maxOutputLimit = tokenService.getMaxOutputTokensForTask(taskType);
@@ -119,14 +121,15 @@ export class TaskModelRouter {
       );
     }
 
-    const { provider } = this.getModelNameForTask(taskType);
+    const defaultProvider = this.getModelNameForTask(taskType).provider;
+    const provider = overrideModel === 'deepseek' ? 'deepseek' : overrideModel === 'gemini' ? 'gemini' : defaultProvider;
 
-    // 2. DeepSeek Model Branch (For Slides and Resume)
+    // 2. DeepSeek Model Branch
     if (provider === 'deepseek') {
       return this.executeDeepSeek(prompt, taskType, promptTokens, maxOutputLimit, systemPrompt);
     }
 
-    // 3. Gemini Model Branch (For Other Tasks)
+    // 3. Gemini Model Branch (Defaults to Gemini 3.8 Flash)
     return this.executeGemini(prompt, taskType, promptTokens, maxOutputLimit, systemPrompt);
   }
 

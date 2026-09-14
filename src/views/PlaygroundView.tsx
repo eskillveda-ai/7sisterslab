@@ -43,7 +43,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   setActiveTab,
   selectedLanguage,
   setSelectedLanguage,
-  selectedModelId: propModelId = 'gemini-3.6-flash',
+  selectedModelId: propModelId = 'gemini-3.8-flash',
   setSelectedModelId: propSetModelId,
   onOpenSubscriptionModal,
   onOpenLandingPage

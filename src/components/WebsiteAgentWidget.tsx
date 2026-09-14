@@ -20,7 +20,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
   setActiveTab,
   onSelectAgent,
   selectedLanguage,
-  selectedModelId = 'gemini-3.6-flash',
+  selectedModelId = 'gemini-3.8-flash',
   onSelectModelId,
   onOpenSubscriptionModal
 }) => {

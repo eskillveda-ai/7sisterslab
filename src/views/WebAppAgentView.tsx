@@ -498,6 +498,46 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
             <span>Neon DB Active</span>
           </div>
 
+          {/* Coding Agent Engine Switcher: Gemini 3.8 Flash (Default) or DeepSeek */}
+          <div className="inline-flex items-center p-0.5 rounded-full bg-gray-100 border border-gray-300 text-xs font-semibold">
+            <button
+              onClick={() => {
+                const geminiAgent = DEFAULT_CODING_AGENTS.find(a => a.id === 'gemini') || DEFAULT_CODING_AGENTS[0];
+                setSelectedAgentOption(geminiAgent);
+                if (activeProject) {
+                  setActiveProject({ ...activeProject, selected_coding_agent: geminiAgent });
+                }
+              }}
+              className={`px-2.5 py-1 rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                selectedAgentOption.id === 'gemini'
+                  ? 'bg-[#063B45] text-white shadow-2xs'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+              title="Gemini 3.8 Flash Medium (Active Default)"
+            >
+              <Sparkles size={12} className={selectedAgentOption.id === 'gemini' ? 'text-[#FFD166]' : 'text-[#087E8B]'} />
+              <span>Gemini 3.8 Flash</span>
+            </button>
+            <button
+              onClick={() => {
+                const deepseekAgent = DEFAULT_CODING_AGENTS.find(a => a.id === 'deepseek') || DEFAULT_CODING_AGENTS[1];
+                setSelectedAgentOption(deepseekAgent);
+                if (activeProject) {
+                  setActiveProject({ ...activeProject, selected_coding_agent: deepseekAgent });
+                }
+              }}
+              className={`px-2.5 py-1 rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                selectedAgentOption.id === 'deepseek'
+                  ? 'bg-blue-600 text-white shadow-2xs'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+              title="Switch Coding Agent to DeepSeek V3 / R1"
+            >
+              <Cpu size={12} className={selectedAgentOption.id === 'deepseek' ? 'text-cyan-200' : 'text-blue-600'} />
+              <span>DeepSeek</span>
+            </button>
+          </div>
+
           {/* Tool Credentials Settings */}
           <button
             onClick={() => setIsCredentialsModalOpen(true)}

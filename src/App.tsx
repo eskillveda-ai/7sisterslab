@@ -33,7 +33,7 @@ export function App() {
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
 
   // LLM Model Provider & Subscription State
-  const [selectedModelId, setSelectedModelId] = useState<string>('gemini-3.6-flash');
+  const [selectedModelId, setSelectedModelId] = useState<string>('gemini-3.8-flash');
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState<boolean>(false);
   const [targetSubscriptionModel, setTargetSubscriptionModel] = useState<LLMModelSpec | null>(null);
 
