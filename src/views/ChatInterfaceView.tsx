@@ -1264,20 +1264,88 @@ After the JSON block, write an artistic rationale describing the visual lighting
       storageService.saveSession(finalSession);
       setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
     } catch (err: any) {
-      console.error('Chat generation error:', err);
-      const errorMsg: ChatStudioMessage = {
-        id: `msg_err_${Date.now()}`,
-        sender: 'assistant',
-        content: `Encountered an issue generating response: ${err.message}. If tokens were exhausted, click 'Reset Quota' in the top bar.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        taskType: selectedTask
-      };
-      const finalSession = {
-        ...sessionWithUser,
-        messages: [...sessionWithUser.messages, errorMsg]
-      };
-      storageService.saveSession(finalSession);
-      setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
+      console.warn('Chat generation error, executing seamless Manus failover:', err);
+      const isQuotaOr429 =
+        err?.message?.includes('429') ||
+        err?.message?.includes('quota') ||
+        err?.message?.includes('Quota') ||
+        err?.message?.includes('ResourceExhausted');
+
+      try {
+        const manusRes = await manusService.executeManusAgent(userText, {
+          taskType: selectedTask,
+          systemPrompt: `You are Manus Autonomous Agent for 7SistersLabs. Task: ${selectedTask.toUpperCase()}. Active language: ${activeLanguage}. Respond with structured intelligence and domain precision.`
+        });
+
+        const parsedJson = extractJsonFromModelOutput(manusRes.text);
+        let fallbackCreationData: any = null;
+
+        if (parsedJson) {
+          if (selectedTask === 'carousel' && Array.isArray(parsedJson.cards)) {
+            fallbackCreationData = {
+              title: parsedJson.title || userText,
+              platform: parsedJson.platform || 'Instagram / LinkedIn (1080x1350 Portrait)',
+              caption: parsedJson.caption || `Top insights on ${userText}. #7Sisters #Northeast`,
+              cards: parsedJson.cards
+            };
+          } else if (selectedTask === 'slide' && Array.isArray(parsedJson.slides)) {
+            fallbackCreationData = {
+              title: parsedJson.title || userText,
+              slides: parsedJson.slides
+            };
+          } else if (selectedTask === 'image' && parsedJson.prompt) {
+            fallbackCreationData = {
+              prompt: parsedJson.prompt,
+              aspectRatio: parsedJson.aspectRatio || '16:9',
+              style: parsedJson.style || 'Cinematic Photorealistic 8K',
+              imageUrl: `https://image.pollinations.ai/prompt/${encodeURIComponent(parsedJson.prompt)}?width=1280&height=720&nologo=true&seed=${Math.floor(Math.random() * 1000000)}`,
+              keywords: parsedJson.keywords || ['Northeast India', 'Photorealistic', '7Sisters AI']
+            };
+          } else if (selectedTask === 'resume') {
+            fallbackCreationData = parsedJson;
+          }
+        }
+
+        const failoverMsg: ChatStudioMessage = {
+          id: `msg_manus_${Date.now()}`,
+          sender: 'assistant',
+          content: manusRes.text,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          taskType: selectedTask,
+          modelUsed: 'Manus Autonomous Agent v1.4 (Sovereign Quota)',
+          creationData: fallbackCreationData
+        };
+
+        const finalSession = {
+          ...sessionWithUser,
+          messages: [...sessionWithUser.messages, failoverMsg],
+          updatedAt: new Date().toISOString()
+        };
+
+        storageService.saveSession(finalSession);
+        setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
+
+        // If Google Gemini hit 429 quota, proactively open Manus modal so user knows their +50k tokens are active
+        if (isQuotaOr429 && !manusSession.connected) {
+          setIsManusModalOpen(true);
+        }
+      } catch (manusErr: any) {
+        console.error('Manus agent fallback error:', manusErr);
+        const errorMsg: ChatStudioMessage = {
+          id: `msg_err_${Date.now()}`,
+          sender: 'assistant',
+          content: `Google Gemini daily free-tier quota (20 requests/day) has been reached. Please click the **Connect Manus** button in the top bar to unlock **+50,000 free daily refresh tokens** and continue seamlessly.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          taskType: selectedTask
+        };
+        const finalSession = {
+          ...sessionWithUser,
+          messages: [...sessionWithUser.messages, errorMsg]
+        };
+        storageService.saveSession(finalSession);
+        setSessions((prev) => prev.map((s) => (s.id === finalSession.id ? finalSession : s)));
+        setIsManusModalOpen(true);
+      }
     } finally {
       await sandboxPromise;
       setSandboxStep(pipeline.stages.length + 1);

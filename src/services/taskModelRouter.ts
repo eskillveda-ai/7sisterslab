@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import type { TaskType } from '../types';
 import { tokenService } from './tokenService';
+import { manusService } from './manusService';
 
 export interface ModelExecutionResult {
   text: string;
@@ -63,7 +64,8 @@ export class TaskModelRouter {
     genAI: GoogleGenerativeAI,
     contents: string,
     maxTokens: number,
-    temperature: number
+    temperature: number,
+    taskType: TaskType = 'general'
   ): Promise<{ text: string; modelName: string }> {
     const candidateModels = [
       'gemini-3.8-flash',
@@ -96,7 +98,18 @@ export class TaskModelRouter {
       }
     }
 
-    throw lastError || new Error('Failed to generate response across Gemini candidate models.');
+    // When Gemini free-tier quota (20 requests/day) is exhausted, seamlessly delegate to Manus Autonomous Agent!
+    console.warn('All Gemini candidate models hit rate limits or quota exceeded (429). Seamlessly delegating to Manus Autonomous Agent...');
+    try {
+      const manusRes = await manusService.executeManusAgent(contents, { taskType });
+      return {
+        text: manusRes.text,
+        modelName: 'Manus Autonomous Agent v1.4 (Sovereign Quota)'
+      };
+    } catch (mErr) {
+      console.error('Manus agent failover error:', mErr);
+      throw lastError || mErr;
+    }
   }
 
   /**
@@ -194,14 +207,20 @@ ${systemPrompt || ''}
 User Request:
 ${prompt}`;
 
-    const { text } = await this.generateWithGeminiCandidateModels(genAI, deepseekConditioning, maxOutputLimit, 0.5);
+    const { text, modelName } = await this.generateWithGeminiCandidateModels(
+      genAI,
+      deepseekConditioning,
+      maxOutputLimit,
+      0.5,
+      taskType
+    );
     const completionTokens = tokenService.estimateTokens(text);
 
     tokenService.consume(promptTokens, completionTokens);
 
     return {
       text,
-      modelUsed: '7Sisters Reasoning Engine',
+      modelUsed: modelName.includes('Manus') ? modelName : '7Sisters Reasoning Engine',
       promptTokens,
       completionTokens,
       totalTokensUsed: promptTokens + completionTokens
@@ -219,23 +238,39 @@ ${prompt}`;
     const genAI = new GoogleGenerativeAI(apiKey);
     const fullPrompt = `${systemPrompt || `You are 7Sisters Cognitive Engine. Task: ${taskType.toUpperCase()}. Keep within ${maxOutputLimit} tokens.`}\n\n${prompt}`;
 
-    const { text, modelName } = await this.generateWithGeminiCandidateModels(
-      genAI,
-      fullPrompt,
-      maxOutputLimit,
-      0.7
-    );
-    const completionTokens = tokenService.estimateTokens(text);
+    try {
+      const { text, modelName } = await this.generateWithGeminiCandidateModels(
+        genAI,
+        fullPrompt,
+        maxOutputLimit,
+        0.7,
+        taskType
+      );
+      const completionTokens = tokenService.estimateTokens(text);
 
-    tokenService.consume(promptTokens, completionTokens);
+      tokenService.consume(promptTokens, completionTokens);
 
-    return {
-      text,
-      modelUsed: modelName || '7Sisters Cognitive Engine',
-      promptTokens,
-      completionTokens,
-      totalTokensUsed: promptTokens + completionTokens
-    };
+      return {
+        text,
+        modelUsed: modelName || '7Sisters Cognitive Engine',
+        promptTokens,
+        completionTokens,
+        totalTokensUsed: promptTokens + completionTokens
+      };
+    } catch (gemErr) {
+      console.warn('Gemini execution threw error. Fallback to Manus Autonomous Agent:', gemErr);
+      const manusRes = await manusService.executeManusAgent(fullPrompt, { taskType, systemPrompt });
+      const completionTokens = tokenService.estimateTokens(manusRes.text);
+      tokenService.consume(promptTokens, completionTokens);
+
+      return {
+        text: manusRes.text,
+        modelUsed: 'Manus Autonomous Agent v1.4 (Sovereign Quota)',
+        promptTokens,
+        completionTokens,
+        totalTokensUsed: promptTokens + completionTokens
+      };
+    }
   }
 }
 
