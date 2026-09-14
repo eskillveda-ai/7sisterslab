@@ -1,4 +1,4 @@
-export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers' | 'chat';
+export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers' | 'chat' | 'web-app-agent';
 
 export type LanguageCode = 'en' | 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
 
@@ -202,3 +202,99 @@ export interface CreationItem {
   previewUrl?: string;
   data: any;
 }
+
+// ==================== Web App Agent Platform Types ====================
+
+export interface WebAppLogo {
+  id: string;
+  name: string;
+  style: string;
+  concept: string;
+  colors: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+  svg: string;
+}
+
+export interface WebAppCollage {
+  id: string;
+  title: string;
+  theme: string;
+  tagline: string;
+  color_palette: string[];
+  components: string[];
+  layout_preview_svg: string;
+}
+
+export interface WebAppScreen {
+  id: string;
+  page_name: string;
+  purpose: string;
+  enhancements: string[];
+  mockup_preview: string;
+}
+
+export interface GitBranchItem {
+  name: string;
+  description: string;
+  status: 'pending_review' | 'merged_to_develop' | 'rejected';
+  commits_count: number;
+  changes_summary: string;
+}
+
+export interface WebAppProject {
+  id: string;
+  user_id: string;
+  name: string;
+  summary_idea: string;
+  detailed_description?: string;
+  logo_prompt?: string;
+  logos?: WebAppLogo[];
+  selected_logo?: WebAppLogo | null;
+  collages?: WebAppCollage[];
+  selected_collage?: WebAppCollage | null;
+  stitch_status?: string;
+  stitch_screens?: WebAppScreen[];
+  selected_final_screens?: WebAppScreen[];
+  github_repo?: {
+    tool?: string;
+    status?: string;
+    repo_name?: string;
+    full_name?: string;
+    html_url?: string;
+    clone_url?: string;
+    default_branch?: string;
+    created_at?: string;
+  } | null;
+  github_branches?: GitBranchItem[];
+  vercel_project?: {
+    tool?: string;
+    status?: string;
+    project_name?: string;
+    deployment_id?: string;
+    preview_url?: string;
+    production_url?: string;
+    branch?: string;
+    framework?: string;
+    target?: string;
+    deployed_at?: string;
+  } | null;
+  current_step: number; // 1 to 5
+  status: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AgentLogEntry {
+  id: string;
+  project_id: string;
+  agent_type: string;
+  action: string;
+  input_payload?: any;
+  output_payload?: any;
+  mcp_tool_calls?: any[];
+  created_at: string;
+}
+

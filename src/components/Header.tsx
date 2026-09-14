@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { TabType, UserProfile } from '../types';
 import { Logo } from './Logo';
-import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Sparkles, LogOut } from 'lucide-react';
+import { Search, Globe, ChevronDown, PlusCircle, Menu, X, Bot, Code, BookOpen, Layers, Sparkles, LogOut, Rocket } from 'lucide-react';
 import { LANGUAGES } from '../data/mockData';
 import { translate } from '../utils/translations';
 
@@ -34,6 +34,7 @@ export const Header: React.FC<HeaderProps> = ({
   // Primary navigation items (Language Lab & Developer API moved under Research)
   const primaryNavItems: { id: TabType; labelKey: string; icon: React.ReactNode; isNew?: boolean }[] = [
     { id: 'home', labelKey: 'nav.home', icon: <Layers size={15} /> },
+    { id: 'web-app-agent', labelKey: 'nav.webAppAgent', icon: <Rocket size={15} className="text-[#FFD166]" />, isNew: true },
     { id: 'chat', labelKey: 'nav.chat', icon: <Sparkles size={15} className="text-amber-500 animate-pulse" />, isNew: true },
     { id: 'explore', labelKey: 'nav.explore', icon: <Bot size={15} /> },
     { id: 'builder', labelKey: 'nav.builder', icon: <PlusCircle size={15} /> },

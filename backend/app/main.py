@@ -6,13 +6,18 @@ from app.config import settings
 from app.models import (
     McpConfigRequest, McpConfigResponse, AgentStepRequest, AgentStepResponse,
     MrBookingSessionState, ChatMessageRequest, ChatMessageResponse,
-    SocialLoginRequest, UserProfileResponse, SaveLastChatRequest, LastChatResponse
+    SocialLoginRequest, UserProfileResponse, SaveLastChatRequest, LastChatResponse,
+    CreateProjectRequest, GenerateDescriptionRequest, SelectLogoRequest,
+    GenerateCollagesRequest, SelectCollageRequest, StitchEnhanceRequest,
+    SelectFinalScreensRequest, GitHubCreateRepoRequest, MergeBranchRequest,
+    VercelDeployRequest, VercelPromoteRequest
 )
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
 from app.services.email_service import email_service
 from app.services.google_sheets import google_sheets_service
 from app.services.chat_studio_service import chat_studio_service
+from app.services.web_app_agent import web_app_agent_service
 from app.services.db import db_service
 
 
@@ -371,8 +376,363 @@ def get_database_status():
         "status": "configured" if db_service.is_configured() else "unconfigured",
         "provider": "Vercel Postgres (Neon)",
         "configured": db_service.is_configured(),
-        "schema_tables": ["users", "chat_sessions", "chat_messages", "saved_creations"],
-        "retention_policy": "only_last_chat_history"
+        "schema_tables": ["users", "chat_sessions", "chat_messages", "saved_creations", "web_app_projects", "web_app_agent_logs"],
+        "retention_policy": "only_last_chat_history_for_chat_and_persistent_projects"
     }
+
+# ==================== Web App Agent Platform Endpoints ====================
+
+@app.get("/web-app-agent")
+def get_web_app_agent_page_or_info(request: Request):
+    """
+    GET /web-app-agent:
+    - In browser: Redirects to the 7SistersLabs Web App Agent platform UI (http://localhost:5173/web-app-agent).
+    - As JSON API: Returns the platform capabilities and agent specs.
+    """
+    accept_header = request.headers.get("accept", "")
+    if "text/html" in accept_header:
+        return RedirectResponse(url="http://localhost:5173/web-app-agent", status_code=307)
+    return {
+        "status": "online",
+        "service": "7SistersLabs Web App Agent Platform",
+        "ai_model": "gemini-3.6-flash",
+        "neon_db_integrated": True,
+        "mcp_tools": [
+            "github_create_repository",
+            "github_create_feature_branch",
+            "github_merge_to_develop",
+            "vercel_create_or_get_account",
+            "vercel_deploy_preview",
+            "vercel_promote_production",
+            "google_stitch_generate_screens"
+        ],
+        "pipeline_steps": [
+            "1. Idea Architecture & 5 Logo Options",
+            "2. Web Application 5 Collage Layouts",
+            "3. Google Stitch Social Login & Screen Enhancements",
+            "4. GitHub MCP Repository & Human-in-the-Loop Branch Merge",
+            "5. Vercel MCP Preview Deployment & Production Promotion"
+        ]
+    }
+
+@app.get("/api/web-app-agent/projects")
+async def list_web_app_projects(user_id: str = Query("guest")):
+    """
+    Lists all web app projects for the authenticated user from Neon DB.
+    """
+    projects = await db_service.get_web_app_projects(user_id)
+    return {"status": "success", "user_id": user_id, "projects": projects}
+
+@app.post("/api/web-app-agent/projects")
+async def create_web_app_project_endpoint(payload: CreateProjectRequest):
+    """
+    Creates a new project and triggers Gemini 3.6-Flash to generate:
+    - Detailed technical architectural specification
+    - Specialized logo generation prompt
+    - 5 distinct vector logo variations
+    Persists initial project state into Neon DB.
+    """
+    import uuid
+    project_id = f"prj_{uuid.uuid4().hex[:12]}"
+    
+    # 1. Expand idea with Gemini 3.6-Flash
+    analysis = await web_app_agent_service.generate_detailed_description(payload.name, payload.summary_idea)
+    detailed_desc = analysis["detailed_description"]
+    logo_prompt = analysis["logo_prompt"]
+
+    # 2. Generate 5 logo options
+    logos = web_app_agent_service.generate_5_logos(payload.name, logo_prompt)
+
+    # 3. Save to Neon DB
+    project = await db_service.create_web_app_project(
+        project_id=project_id,
+        user_id=payload.user_id,
+        name=payload.name,
+        summary_idea=payload.summary_idea,
+        detailed_description=detailed_desc,
+        logo_prompt=logo_prompt,
+        logos=logos
+    )
+
+    # 4. Log agent activity
+    await db_service.log_agent_action(
+        project_id=project_id,
+        agent_type="IdeaArchitectAgent (Gemini 3.6-Flash)",
+        action="project_created_and_ideation_completed",
+        input_payload={"name": payload.name, "summary_idea": payload.summary_idea},
+        output_payload={"logos_generated": len(logos), "description_length": len(detailed_desc)}
+    )
+
+    return {"status": "success", "project": project}
+
+@app.get("/api/web-app-agent/projects/{project_id}")
+async def get_web_app_project_endpoint(project_id: str):
+    project = await db_service.get_web_app_project_by_id(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {"status": "success", "project": project}
+
+@app.patch("/api/web-app-agent/projects/{project_id}")
+async def update_web_app_project_endpoint(project_id: str, request: Request):
+    body = await request.json()
+    updated = await db_service.update_web_app_project(project_id, body)
+    return {"status": "success", "project": updated}
+
+@app.delete("/api/web-app-agent/projects/{project_id}")
+async def delete_web_app_project_endpoint(project_id: str):
+    success = await db_service.delete_web_app_project(project_id)
+    return {"status": "success" if success else "failed", "project_id": project_id}
+
+@app.post("/api/web-app-agent/select-logo")
+async def select_logo_endpoint(payload: SelectLogoRequest):
+    """
+    Step 1 -> Step 2: User selects 1 of the 5 logo options.
+    Generates 5 web application collage designs and advances to step 2.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # Generate 5 collage designs based on selected logo and detailed description
+    collages = web_app_agent_service.generate_5_collages(
+        project_name=project["name"],
+        selected_logo=payload.logo_data,
+        detailed_description=project.get("detailed_description", "")
+    )
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "selected_logo": payload.logo_data,
+        "collages": collages,
+        "current_step": 2,
+        "status": "design_collages"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="LogoDesignerAgent",
+        action="logo_selected",
+        input_payload={"selected_logo_id": payload.logo_id},
+        output_payload={"collages_generated": len(collages)}
+    )
+
+    return {"status": "success", "project": updated, "collages": collages}
+
+@app.post("/api/web-app-agent/select-collage")
+async def select_collage_endpoint(payload: SelectCollageRequest):
+    """
+    Step 2 -> Step 3: User selects 1 of the 5 collage designs.
+    Advances to Google Stitch authorization & page enhancement.
+    """
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "selected_collage": payload.collage_data,
+        "current_step": 3,
+        "status": "stitch_enhancement"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="CollageDesignerAgent",
+        action="collage_selected",
+        input_payload={"selected_collage_id": payload.collage_id},
+        output_payload={"title": payload.collage_data.get("title")}
+    )
+
+    return {"status": "success", "project": updated}
+
+@app.post("/api/web-app-agent/stitch-enhance")
+async def stitch_enhance_endpoint(payload: StitchEnhanceRequest):
+    """
+    Step 3: Connects to Google Stitch with user social login for authorization,
+    generates individual images/mockups of each web page, enhances design, and returns all enhanced designs.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    selected_collage = project.get("selected_collage") or {}
+
+    enhanced_screens = await web_app_agent_service.generate_stitch_enhanced_screens(
+        project_name=project["name"],
+        collage_info=selected_collage,
+        user_social_token=payload.user_social_token
+    )
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "stitch_status": "enhanced",
+        "stitch_screens": enhanced_screens
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="GoogleStitchAgent",
+        action="screens_generated_and_enhanced",
+        input_payload={"user_email": payload.user_email},
+        output_payload={"screens_count": len(enhanced_screens)},
+        mcp_tool_calls=[{"tool": "google_stitch_generate_screens", "status": "success"}]
+    )
+
+    return {"status": "success", "project": updated, "stitch_screens": enhanced_screens}
+
+@app.post("/api/web-app-agent/select-stitch-screens")
+async def select_stitch_screens_endpoint(payload: SelectFinalScreensRequest):
+    """
+    Step 3 -> Step 4: User selects final version of web pages.
+    Advances to GitHub MCP repository setup & branching.
+    """
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "selected_final_screens": payload.screens,
+        "current_step": 4,
+        "status": "github_integration"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="DesignEnhancementAgent",
+        action="final_screens_approved",
+        input_payload={"screens_count": len(payload.screens)}
+    )
+
+    return {"status": "success", "project": updated}
+
+@app.post("/api/web-app-agent/github/create-repo")
+async def github_create_repo_endpoint(payload: GitHubCreateRepoRequest):
+    """
+    Step 4: Uses MCP tool to connect user to GitHub account,
+    creates repository, initializes develop branch, and creates feature branches.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    repo_name = payload.repo_name or project["name"]
+    git_setup = web_app_agent_service.initialize_github_repo_and_branches(repo_name)
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "github_repo": git_setup["repo"],
+        "github_branches": git_setup["branches"]
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="GitHubMcpAgent",
+        action="repository_and_branches_created",
+        input_payload={"repo_name": repo_name},
+        output_payload={"repo_url": git_setup["repo"]["html_url"], "branches": [b["name"] for b in git_setup["branches"]]},
+        mcp_tool_calls=[{"tool": "github_create_repository", "status": "success"}]
+    )
+
+    return {"status": "success", "project": updated, "git_setup": git_setup}
+
+@app.post("/api/web-app-agent/github/merge-branch")
+async def github_merge_branch_endpoint(payload: MergeBranchRequest):
+    """
+    Step 4: Human-in-the-loop branch merge into develop.
+    Requires user approval.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    repo_name = project.get("github_repo", {}).get("repo_name", project["name"])
+
+    merge_result = web_app_agent_service.merge_feature_branch_to_develop(
+        repo_name=repo_name,
+        branch_name=payload.branch_name,
+        approved=payload.approved_by_user
+    )
+
+    # Update branches status in project
+    branches = project.get("github_branches", [])
+    for b in branches:
+        if b["name"] == payload.branch_name:
+            b["status"] = "merged_to_develop" if payload.approved_by_user else "rejected"
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "github_branches": branches
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="GitHubMcpAgent (Human-in-the-Loop)",
+        action=f"merged_{payload.branch_name}",
+        input_payload={"branch_name": payload.branch_name, "approved": payload.approved_by_user},
+        output_payload=merge_result,
+        mcp_tool_calls=[{"tool": "github_merge_to_develop", "status": merge_result.get("status")}]
+    )
+
+    return {"status": "success", "merge_result": merge_result, "branches": branches}
+
+@app.post("/api/web-app-agent/vercel/deploy")
+async def vercel_deploy_endpoint(payload: VercelDeployRequest):
+    """
+    Step 5: Uses MCP tool to create/connect Vercel account, sync develop branch,
+    and deploy preview version.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    deployment = web_app_agent_service.trigger_vercel_deployment(
+        project_name=project["name"],
+        git_branch=payload.branch
+    )
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "vercel_project": deployment,
+        "current_step": 5,
+        "status": "vercel_preview_ready"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="VercelMcpAgent",
+        action="preview_deployed",
+        input_payload={"branch": payload.branch},
+        output_payload=deployment,
+        mcp_tool_calls=[{"tool": "vercel_deploy_preview", "preview_url": deployment["preview_url"]}]
+    )
+
+    return {"status": "success", "project": updated, "deployment": deployment}
+
+@app.post("/api/web-app-agent/vercel/promote")
+async def vercel_promote_endpoint(payload: VercelPromoteRequest):
+    """
+    Step 5: User verifies functionality and promotes preview deployment to production.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    vercel_info = project.get("vercel_project") or {}
+    deployment_id = payload.preview_deployment_id or vercel_info.get("deployment_id", "dpl_live")
+
+    production_res = web_app_agent_service.promote_vercel_to_production(
+        project_name=project["name"],
+        preview_deployment_id=deployment_id
+    )
+
+    vercel_info.update(production_res)
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "vercel_project": vercel_info,
+        "status": "live_in_production"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="VercelMcpAgent",
+        action="promoted_to_production",
+        input_payload={"deployment_id": deployment_id},
+        output_payload=production_res,
+        mcp_tool_calls=[{"tool": "vercel_promote_production", "production_url": production_res["production_url"]}]
+    )
+
+    return {"status": "success", "project": updated, "production": production_res}
+
+@app.get("/api/web-app-agent/logs/{project_id}")
+async def get_project_agent_logs(project_id: str):
+    logs = await db_service.get_agent_logs(project_id)
+    return {"status": "success", "project_id": project_id, "logs": logs}
+
 
 

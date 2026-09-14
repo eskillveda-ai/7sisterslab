@@ -15,6 +15,7 @@ import { ResearchView } from './views/ResearchView';
 import { DevelopersView } from './views/DevelopersView';
 import { AnamCaraLandingPage } from './views/AnamCaraLandingPage';
 import { ChatInterfaceView } from './views/ChatInterfaceView';
+import { WebAppAgentView } from './views/WebAppAgentView';
 import { FEATURED_AGENTS } from './data/mockData';
 import type { LLMModelSpec } from './services/llmService';
 import { WebsiteAgentWidget } from './components/WebsiteAgentWidget';
@@ -49,6 +50,10 @@ export function App() {
 
     if (pathname.includes('/chat') || search.includes('tab=chat')) {
       setActiveTab('chat');
+    }
+
+    if (pathname.includes('/web-app-agent') || search.includes('tab=web-app-agent')) {
+      setActiveTab('web-app-agent');
     }
 
     if (
@@ -169,6 +174,14 @@ export function App() {
           />
         )}
 
+        {activeTab === 'web-app-agent' && (
+          <WebAppAgentView
+            currentUser={currentUser}
+            onOpenAuth={() => handleOpenAuth('signin')}
+            selectedLanguage={selectedLanguage}
+          />
+        )}
+
         {activeTab === 'languages' && (
           <LanguagesView
             selectedLanguage={selectedLanguage}
@@ -185,8 +198,8 @@ export function App() {
         )}
       </main>
 
-      {/* Global Footer (Hidden in full-height chat studio for seamless ChatGPT/Gemini experience) */}
-      {activeTab !== 'chat' && (
+      {/* Global Footer (Hidden in full-height chat studio & web app agent for seamless dual-console experience) */}
+      {activeTab !== 'chat' && activeTab !== 'web-app-agent' && (
         <Footer setActiveTab={setActiveTab} selectedLanguage={selectedLanguage} />
       )}
 

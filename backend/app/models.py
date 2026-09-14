@@ -138,3 +138,61 @@ class LastChatResponse(BaseModel):
     session: Optional[Dict[str, Any]] = None
     messages: Optional[List[Dict[str, Any]]] = None
 
+# ==================== Web App Agent Platform Models ====================
+
+class CreateProjectRequest(BaseModel):
+    user_id: str = "guest"
+    name: str
+    summary_idea: str
+
+class GenerateDescriptionRequest(BaseModel):
+    name: str
+    summary_idea: str
+    project_id: Optional[str] = None
+
+class SelectLogoRequest(BaseModel):
+    project_id: str
+    logo_id: str
+    logo_data: Dict[str, Any]
+
+class GenerateCollagesRequest(BaseModel):
+    project_id: str
+    logo: Optional[Dict[str, Any]] = None
+    detailed_description: Optional[str] = None
+
+class SelectCollageRequest(BaseModel):
+    project_id: str
+    collage_id: str
+    collage_data: Dict[str, Any]
+
+class StitchEnhanceRequest(BaseModel):
+    project_id: str
+    user_social_token: Optional[str] = None
+    user_email: Optional[str] = None
+
+class SelectFinalScreensRequest(BaseModel):
+    project_id: str
+    screens: List[Dict[str, Any]]
+
+class GitHubCreateRepoRequest(BaseModel):
+    project_id: str
+    repo_name: Optional[str] = None
+    github_token: Optional[str] = None
+    description: Optional[str] = None
+
+class MergeBranchRequest(BaseModel):
+    project_id: str
+    branch_name: str
+    target_branch: str = "develop"
+    approved_by_user: bool = True
+
+class VercelDeployRequest(BaseModel):
+    project_id: str
+    branch: str = "develop"
+    vercel_token: Optional[str] = None
+
+class VercelPromoteRequest(BaseModel):
+    project_id: str
+    preview_deployment_id: Optional[str] = None
+
+
