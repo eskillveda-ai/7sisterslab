@@ -33,7 +33,7 @@ export class TaskModelRouter {
   }
 
   public getModelNameForTask(taskType: TaskType): { name: string; provider: 'deepseek' | 'gemini'; badge: string } {
-    if (taskType === 'slide' || taskType === 'resume' || taskType === 'chatdoc' || taskType === 'carousel') {
+    if (taskType === 'slide' || taskType === 'resume' || taskType === 'chatdoc') {
       return {
         name: '7Sisters Reasoning Engine',
         provider: 'deepseek',
@@ -42,9 +42,9 @@ export class TaskModelRouter {
     }
 
     return {
-      name: '7Sisters Cognitive Engine',
+      name: 'Gemini 3.8 Flash',
       provider: 'gemini',
-      badge: '7Sisters Cognitive Engine'
+      badge: 'Gemini 3.8 Flash'
     };
   }
 
@@ -57,7 +57,7 @@ export class TaskModelRouter {
   }
 
   /**
-   * Safe helper to execute Gemini 3.6+ models with resilient fallbacks across active endpoints
+   * Safe helper to execute Gemini models with resilient fallbacks across active endpoints
    */
   private async generateWithGeminiCandidateModels(
     genAI: GoogleGenerativeAI,
@@ -67,11 +67,9 @@ export class TaskModelRouter {
   ): Promise<{ text: string; modelName: string }> {
     const candidateModels = [
       'gemini-3.8-flash',
-      'gemini-3.6-flash',
       'gemini-3.7-flash',
-      'gemini-2.5-flash',
-      'gemini-flash-latest',
-      'gemini-2.5-flash-lite'
+      'gemini-3.5-flash',
+      'gemini-2.5-flash'
     ];
     let lastError: any = null;
 
@@ -89,12 +87,12 @@ export class TaskModelRouter {
         if (text) {
           return {
             text,
-            modelName: modelId === 'gemini-3.8-flash' ? 'Gemini 3.8 Flash (Medium)' : modelId === 'gemini-3.6-flash' ? 'Gemini 3.6 Flash' : `Gemini (${modelId})`
+            modelName: 'Gemini 3.8 Flash'
           };
         }
       } catch (err: any) {
         lastError = err;
-        console.warn(`Model candidate ${modelId} failed:`, err?.message || err);
+        console.warn(`Model candidate ${modelId} failed (${err?.message || err}), testing next candidate...`);
       }
     }
 

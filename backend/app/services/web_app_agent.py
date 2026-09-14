@@ -33,7 +33,8 @@ class WebAppAgentService:
         Fast-fails on quota errors to immediately use high-fidelity synthesis.
         """
         import asyncio
-        for m_name in ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-2.5-flash", "gemini-flash-latest"]:
+        candidate_models = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-2.5-flash"]
+        for m_name in candidate_models:
             try:
                 config = {
                     "temperature": temperature,
@@ -42,20 +43,28 @@ class WebAppAgentService:
                 }
                 if json_mode:
                     config["response_mime_type"] = "application/json"
-                model = genai.GenerativeModel(model_name=m_name, generation_config=config)
-                response = await asyncio.wait_for(
-                    asyncio.to_thread(model.generate_content, prompt),
-                    timeout=timeout
-                )
+                try:
+                    model = genai.GenerativeModel(model_name=m_name, generation_config=config)
+                    response = await asyncio.wait_for(
+                        asyncio.to_thread(model.generate_content, prompt),
+                        timeout=timeout
+                    )
+                except Exception as json_err:
+                    if json_mode:
+                        model = genai.GenerativeModel(model_name=m_name)
+                        response = await asyncio.wait_for(
+                            asyncio.to_thread(model.generate_content, prompt),
+                            timeout=timeout
+                        )
+                    else:
+                        raise json_err
+
                 if response and response.text:
-                    logger.info(f"Gemini model {m_name} generated response ({len(response.text)} chars)")
+                    logger.info(f"Gemini model {m_name} successfully generated response ({len(response.text)} chars)")
                     return response.text
             except Exception as e:
-                err_str = str(e).lower()
-                logger.warning(f"Model {m_name} call failed: {e}")
-                if "429" in err_str or "quota" in err_str or "resourceexhausted" in err_str:
-                    logger.info("API quota limit encountered, switching immediately to deterministic generator.")
-                    break
+                logger.warning(f"Model {m_name} call failed: {e}, testing next Gemini candidate...")
+                continue
         return None
 
     # ==================== Step 1: Idea Expansion & Architecture ====================

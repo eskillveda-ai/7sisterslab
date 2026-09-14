@@ -102,7 +102,7 @@ class TokenService {
       case 'song':
         return 1000;
       case 'carousel':
-        return 1100;
+        return 1600;
       case 'poster':
         return 800;
       case 'image':

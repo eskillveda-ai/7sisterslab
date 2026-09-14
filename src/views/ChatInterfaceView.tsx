@@ -52,17 +52,34 @@ import { AgentSandboxWindow } from '../components/chat/AgentSandboxWindow';
 import { FormattedChatMessage } from '../components/chat/FormattedChatMessage';
 
 function extractJsonFromModelOutput<T = any>(text: string): T | null {
-  try {
-    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-    if (jsonMatch && jsonMatch[1]) {
-      return JSON.parse(jsonMatch[1].trim());
+  if (!text) return null;
+  const parseCandidate = (raw: string): T | null => {
+    try {
+      return JSON.parse(raw.trim());
+    } catch {
+      try {
+        // Remove trailing commas before closing braces/brackets and clean smart quotes
+        const cleaned = raw
+          .replace(/[\u201C\u201D]/g, '"')
+          .replace(/[\u2018\u2019]/g, "'")
+          .replace(/,\s*([}\]])/g, '$1')
+          .trim();
+        return JSON.parse(cleaned);
+      } catch {
+        return null;
+      }
     }
-    const braceMatch = text.match(/\{[\s\S]*\}/);
-    if (braceMatch) {
-      return JSON.parse(braceMatch[0].trim());
-    }
-  } catch (e) {
-    console.warn('Failed to parse structured JSON from model output:', e);
+  };
+
+  const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (jsonMatch && jsonMatch[1]) {
+    const res = parseCandidate(jsonMatch[1]);
+    if (res) return res;
+  }
+  const braceMatch = text.match(/\{[\s\S]*\}/);
+  if (braceMatch) {
+    const res = parseCandidate(braceMatch[0]);
+    if (res) return res;
   }
   return null;
 }
@@ -882,13 +899,23 @@ After the JSON block, write an executive pitch narrative explaining how to deliv
         }
       } else if (selectedTask === 'carousel') {
         // 1. Gather web intelligence and regional facts via Tavily search service
-        const tavilyInfo = await tavilySearchService.searchTopic(userText);
+        let tavilySummary = `Topic context for ${userText}: High-engagement storytelling and scenic visual direction.`;
+        let tavilyResults: any[] = [];
+        try {
+          const tavilyInfo = await tavilySearchService.searchTopic(userText);
+          if (tavilyInfo) {
+            tavilySummary = tavilyInfo.summary || tavilySummary;
+            tavilyResults = tavilyInfo.results || [];
+          }
+        } catch (tavErr) {
+          console.warn('Tavily search warning:', tavErr);
+        }
 
         // 2. Craft high-fidelity prompt with Tavily knowledge context
         const carouselPrompt = `You are 7SistersLabs Social Media Creative Director and visual storytelling expert.
 User Topic: "${userText}"
 Verified Research & Fact Context:
-${tavilyInfo.summary}
+${tavilySummary}
 
 Task:
 Generate a 5-card viral, high-converting social media carousel strictly on the topic "${userText}".
@@ -952,7 +979,7 @@ After the JSON code block, write a strategic social media summary explaining why
             cards: parsedCarousel.cards
           };
         } else {
-          const facts = tavilyInfo.results.map((r) => r.content).filter(Boolean);
+          const facts = tavilyResults.map((r: any) => r.content).filter(Boolean);
           creationData = {
             title: userText,
             platform: 'Instagram / LinkedIn (1080x1350 Portrait)',

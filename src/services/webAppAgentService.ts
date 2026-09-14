@@ -148,10 +148,10 @@ class WebAppAgentService {
     try {
       const genAI = new GoogleGenerativeAI(key);
       const candidateModels = [
-        'gemini-3.6-flash',
+        'gemini-3.8-flash',
         'gemini-3.7-flash',
-        'gemini-2.5-flash',
-        'gemini-flash-latest'
+        'gemini-3.5-flash',
+        'gemini-2.5-flash'
       ];
 
       for (const mId of candidateModels) {
@@ -167,6 +167,16 @@ class WebAppAgentService {
             return txt;
           }
         } catch (mErr) {
+          if (jsonMode) {
+            try {
+              const plainModel = genAI.getGenerativeModel({ model: mId });
+              const res = await plainModel.generateContent(prompt);
+              const txt = res.response.text();
+              if (txt) return txt;
+            } catch (pErr) {
+              console.warn(`Gemini candidate ${mId} plain retry failed:`, pErr);
+            }
+          }
           console.warn(`Gemini candidate ${mId} failed:`, mErr);
         }
       }

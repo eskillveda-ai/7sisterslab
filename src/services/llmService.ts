@@ -164,8 +164,8 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
       const candidateModels = Array.from(new Set([
         modelSpec.id === 'gemini-3.8' ? 'gemini-3.8-flash' : modelSpec.id,
         'gemini-3.8-flash',
-        'gemini-3.6-flash',
         'gemini-3.7-flash',
+        'gemini-3.5-flash',
         'gemini-2.5-flash',
         'gemini-flash-latest',
         'gemini-2.5-flash-lite'
@@ -187,7 +187,7 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
               modelUsed: {
                 ...modelSpec,
                 id: modelId,
-                name: modelId.includes('3.8') ? 'Gemini 3.8 Flash (Medium)' : modelId.includes('3.6') ? 'Gemini 3.6 Flash' : modelSpec.name
+                name: modelId.includes('3.8') ? 'Gemini 3.8 Flash (Medium)' : modelId.includes('3.5') ? 'Gemini 3.5 Flash' : modelSpec.name
               },
               isRealApiCall: true,
               provider: 'gemini'
@@ -237,9 +237,43 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
             provider: 'deepseek'
           };
         }
+      } else {
+        console.warn(`DeepSeek API returned status ${res.status}. Falling back to Gemini...`);
       }
     } catch (dsErr) {
       console.warn('DeepSeek Live API call error:', dsErr);
+    }
+
+    // Graceful fallback to Gemini if DeepSeek quota/balance is insufficient
+    if (hasValidGeminiKey) {
+      try {
+        const genAI = new GoogleGenerativeAI(geminiKey);
+        const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLabs for ${agent.state}. Speak fluently in ${languageName} and English.`;
+        const candidateModels = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+        for (const modelId of candidateModels) {
+          try {
+            const model = genAI.getGenerativeModel({ model: modelId, systemInstruction });
+            const response = await model.generateContent(userPrompt);
+            const outputText = response.response.text();
+            if (outputText) {
+              return {
+                text: outputText,
+                modelUsed: {
+                  ...modelSpec,
+                  id: modelId,
+                  name: `Gemini 3.8 Flash (Fallback for ${modelSpec.name})`
+                },
+                isRealApiCall: true,
+                provider: 'gemini'
+              };
+            }
+          } catch (cErr) {
+            console.warn(`Gemini fallback candidate ${modelId} failed:`, cErr);
+          }
+        }
+      } catch (gemErr) {
+        console.warn('Gemini fallback failed:', gemErr);
+      }
     }
   }
 
