@@ -156,7 +156,10 @@ class AuthService {
     };
 
     const meta = providerMeta[provider] || providerMeta.google;
-    const realEmail = customData?.email || `${provider}.user@7sisterslabs.ai`;
+    const realEmail = customData?.email;
+    if (!realEmail) {
+      throw new Error(`Real authentication required: No verified email returned by ${provider}.`);
+    }
     const realName = customData?.name || meta.defaultName;
     const realAvatar = customData?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(realEmail)}`;
     const userId = customData?.id || `${provider}_${realEmail.replace(/[^a-zA-Z0-9]/g, '_')}`;
@@ -277,6 +280,7 @@ class AuthService {
           try {
             if (popup.closed) {
               clearInterval(checkTimer);
+              reject(new Error('Google Sign-In popup was closed before completing.'));
               return;
             }
             const hash = popup.location.hash;
@@ -288,6 +292,7 @@ class AuthService {
               const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
                 headers: { Authorization: `Bearer ${accessToken}` }
               });
+              if (!res.ok) throw new Error('Failed to retrieve verified Google profile.');
               const profile = await res.json();
               const user = await this.loginWithSocial('google', {
                 id: `google_${profile.sub}`,
@@ -305,7 +310,7 @@ class AuthService {
       });
     }
 
-    return this.loginWithSocial('google');
+    throw new Error('Google Sign-In is unavailable in this environment.');
   }
 
   public logout(): void {

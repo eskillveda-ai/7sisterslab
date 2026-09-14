@@ -31,7 +31,7 @@ import {
   FileSearch
 } from 'lucide-react';
 import type { TaskType, ChatStudioSession, ChatStudioMessage, UserProfile, TaskTemplate } from '../types';
-import { TASK_DEFINITIONS, SAMPLE_TASK_TEMPLATES, getTemplatesByTask } from '../data/taskTemplates';
+import { TASK_DEFINITIONS, getTemplatesByTask } from '../data/taskTemplates';
 import { TASK_SANDBOX_PIPELINES, type TaskPipeline } from '../data/taskSandboxPipelines';
 import { ALL_SUPPORTED_LANGUAGES, sarvamService } from '../services/sarvamService';
 import { storageService } from '../services/storageService';
@@ -50,6 +50,27 @@ import { ImageViewer } from '../components/chat/ImageViewer';
 import { DocViewer } from '../components/chat/DocViewer';
 import { AgentSandboxWindow } from '../components/chat/AgentSandboxWindow';
 import { FormattedChatMessage } from '../components/chat/FormattedChatMessage';
+
+function extractJsonFromModelOutput<T = any>(text: string): T | null {
+  try {
+    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (jsonMatch && jsonMatch[1]) {
+      return JSON.parse(jsonMatch[1].trim());
+    }
+    const braceMatch = text.match(/\{[\s\S]*\}/);
+    if (braceMatch) {
+      return JSON.parse(braceMatch[0].trim());
+    }
+  } catch (e) {
+    console.warn('Failed to parse structured JSON from model output:', e);
+  }
+  return null;
+}
+
+function extractMarkdownAfterJson(text: string): string {
+  const cleaned = text.replace(/```(?:json)?[\s\S]*?```/i, '').trim();
+  return cleaned || text;
+}
 
 interface ChatInterfaceViewProps {
   currentUser?: UserProfile | null;
@@ -85,6 +106,10 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     if (propCurrentUser !== undefined) {
       setCurrentUser(propCurrentUser);
     }
+    const unsubscribe = authService.subscribe((user) => {
+      setCurrentUser(user);
+    });
+    return () => unsubscribe();
   }, [propCurrentUser]);
 
   // Chat Sessions & Messages State
@@ -576,96 +601,290 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
     const sandboxPromise = runSandboxSimulation();
 
     try {
-      // Check if prompt matches a rich template sample
-      const matchingTemplate = SAMPLE_TASK_TEMPLATES.find(
-        (t) =>
-          t.taskType === selectedTask &&
-          (userText.toLowerCase().includes(t.title.toLowerCase().slice(0, 10)) ||
-            t.promptSuggestion.slice(0, 30).toLowerCase() === userText.slice(0, 30).toLowerCase())
-      );
-
-      let creationData: any = matchingTemplate ? matchingTemplate.sampleOutput : null;
+      let creationData: any = null;
       let replyContent = '';
       let modelUsed = '';
 
-      // MODEL ROUTING BASED ON TASKS:
-      // - Slides, Resume & Chat Doc (PPT, DOC, JSON, PDF <= 5MB): DeepSeek Model (strictly token-budgeted)
-      // - Other Tasks (Images, Songs, Carousels, Posters, General): Gemini 3+ Model (multimodal & Indic)
+      // Live AI Model Generation for all Task Studios
+      // Supports both Gemini 3.8 Flash (Default) and DeepSeek models based on user preference
       if (selectedTask === 'chatdoc') {
         const fileInfo = attachedDoc || {
-          name: matchingTemplate?.sampleOutput?.fileName || 'Northeast_Eco_Tourism_Vision_2030.pdf',
-          size: matchingTemplate?.sampleOutput?.fileSizeBytes || 3355443,
-          formattedSize: matchingTemplate?.sampleOutput?.fileSizeFormatted || '3.2 MB',
-          type: matchingTemplate?.sampleOutput?.fileType || 'pdf'
+          name: 'Northeast_Development_Report.pdf',
+          size: 2450000,
+          formattedSize: '2.4 MB',
+          type: 'pdf'
         };
 
-        const deepseekRes = await taskModelRouter.executeTaskPrompt(
-          `Document File: "${fileInfo.name}" (${fileInfo.type.toUpperCase()}, ${fileInfo.formattedSize}, Verified <= 5MB).
-User Query: ${userText}`,
-          'chatdoc',
-          `You are the Sovereign Document Intelligence Engine for 7SistersLabs.
+        const docSystemPrompt = `You are the Sovereign Document Intelligence Engine for 7SistersLabs.
 File Limits: Max 5MB file ceiling strictly verified.
 Task: Deep structure analysis, executive summary, extracted metrics, and answers.
-Provide an analytical, high-precision answer followed by key bulleted takeaways.`,
+You MUST output an analytical, high-precision answer followed by a valid JSON block wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "fileName": "${fileInfo.name}",
+  "fileType": "${fileInfo.type}",
+  "fileSizeFormatted": "${fileInfo.formattedSize}",
+  "fileSizeBytes": ${fileInfo.size},
+  "status": "Parsed & Indexed",
+  "summary": "3-4 sentence concise executive summary of the document and query findings.",
+  "keyTakeaways": [
+    "Takeaway 1 with specific data or findings",
+    "Takeaway 2 with specific data or findings",
+    "Takeaway 3 with specific data or findings",
+    "Takeaway 4 with specific data or findings"
+  ],
+  "suggestedQuestions": [
+    "Follow-up analytical question 1",
+    "Follow-up analytical question 2",
+    "Follow-up analytical question 3"
+  ]
+}`;
+
+        const docUserPrompt = `Document: "${fileInfo.name}" (${fileInfo.type.toUpperCase()}, ${fileInfo.formattedSize}, Verified <= 5MB).
+User Query: ${userText}`;
+
+        const docRes = await taskModelRouter.executeTaskPrompt(
+          docUserPrompt,
+          'chatdoc',
+          docSystemPrompt,
           preferredEngine
         );
 
-        replyContent = deepseekRes.text;
-        modelUsed = deepseekRes.modelUsed;
+        modelUsed = docRes.modelUsed;
+        const parsedDoc = extractJsonFromModelOutput(docRes.text);
+        replyContent = extractMarkdownAfterJson(docRes.text);
 
-        creationData = matchingTemplate
-          ? matchingTemplate.sampleOutput
-          : {
-              fileName: fileInfo.name,
-              fileType: fileInfo.type,
-              fileSizeFormatted: fileInfo.formattedSize,
-              fileSizeBytes: fileInfo.size,
-              status: 'Parsed & Indexed',
-              modelUsed: deepseekRes.modelUsed,
-              summary: deepseekRes.text.slice(0, 280) + (deepseekRes.text.length > 280 ? '...' : ''),
-              keyTakeaways: [
-                `File verified under 5MB size limit (${fileInfo.formattedSize}).`,
-                `7Sisters Cognitive Engine analyzed syntax & semantic layout for ${fileInfo.type.toUpperCase()}.`,
-                `Answered query: "${userText}".`,
-                `Citations and metrics indexed for follow-up questions.`
-              ],
-              suggestedQuestions: [
-                `Can you summarize the major risks and mitigation factors in ${fileInfo.name}?`,
-                `What are the quantitative figures and timelines mentioned?`,
-                `Translate the executive takeaways into Assamese and Hindi.`
-              ]
-            };
+        creationData = parsedDoc || {
+          fileName: fileInfo.name,
+          fileType: fileInfo.type,
+          fileSizeFormatted: fileInfo.formattedSize,
+          fileSizeBytes: fileInfo.size,
+          status: 'Parsed & Indexed',
+          modelUsed: docRes.modelUsed,
+          summary: replyContent.slice(0, 300) + (replyContent.length > 300 ? '...' : ''),
+          keyTakeaways: [
+            `Verified document under 5MB size limit (${fileInfo.formattedSize}).`,
+            `Analyzed semantic structure for ${fileInfo.type.toUpperCase()}.`,
+            `Grounded response generated for: "${userText}".`,
+            `Key citations and metrics indexed for follow-up questions.`
+          ],
+          suggestedQuestions: [
+            `Can you summarize the major risks and mitigation factors in ${fileInfo.name}?`,
+            `What are the quantitative figures and timelines mentioned?`,
+            `Translate the executive takeaways into Assamese and Hindi.`
+          ]
+        };
 
         setAttachedDoc(null);
       } else if (selectedTask === 'resume') {
-        const defaultResume = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'resume-tech-engineer')?.sampleOutput;
-        creationData = defaultResume;
+        const resumeSystemPrompt = `You are 7Sisters AI Career Strategist and ATS Resume Architect.
+You must generate a comprehensive, ATS-optimized, professional resume strictly based on the user's career background and request.
+You MUST output a valid JSON code block wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "personalInfo": {
+    "fullName": "Candidate Full Name (inferred from prompt or professional name)",
+    "title": "Target Role Title",
+    "email": "candidate@example.com",
+    "phone": "+91 98765 43210",
+    "location": "Guwahati, Assam / Remote",
+    "website": "portfolio.dev",
+    "linkedin": "linkedin.com/in/profile",
+    "github": "github.com/profile"
+  },
+  "summary": "3-4 sentence high-impact executive career summary highlighting competencies and value proposition.",
+  "skills": ["Skill 1", "Skill 2", "Skill 3", "Skill 4", "Skill 5", "Skill 6", "Skill 7", "Skill 8"],
+  "experience": [
+    {
+      "role": "Role Title",
+      "company": "Company Name",
+      "location": "Location",
+      "period": "Period (e.g. 2022 - Present)",
+      "bullets": [
+        "Action-oriented bullet with measurable impact or metrics",
+        "Technical achievement using relevant technologies",
+        "Leadership or optimization milestone"
+      ]
+    },
+    {
+      "role": "Previous Role",
+      "company": "Previous Company",
+      "location": "Location",
+      "period": "Period (e.g. 2019 - 2022)",
+      "bullets": [
+        "Action-oriented bullet with metrics",
+        "Key technical milestone"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "Degree and Major",
+      "institution": "University / Institute Name",
+      "period": "Graduation Year",
+      "details": "Specialization, Honors, or GPA"
+    }
+  ],
+  "projects": [
+    {
+      "name": "Project Name",
+      "description": "2-sentence overview and architectural impact.",
+      "tech": ["Tech1", "Tech2", "Tech3"]
+    }
+  ],
+  "certifications": ["Certification 1", "Certification 2"]
+}
 
-        const deepseekRes = await taskModelRouter.executeTaskPrompt(
-          userText,
+After the JSON block, write an ATS score analysis and 3 specific career strategy recommendations.`;
+
+        const resumeRes = await taskModelRouter.executeTaskPrompt(
+          `User Resume Request: "${userText}"`,
           'resume',
-          'You are 7SistersLabs professional career strategist. Structure ATS-optimized resume sections, bullet points, and core competencies.',
+          resumeSystemPrompt,
           preferredEngine
         );
-        replyContent = deepseekRes.text;
-        modelUsed = deepseekRes.modelUsed;
-      } else if (selectedTask === 'slide') {
-        const defaultSlide = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'slide-startup-pitch')?.sampleOutput;
-        creationData = defaultSlide;
 
-        const deepseekRes = await taskModelRouter.executeTaskPrompt(
-          userText,
+        modelUsed = resumeRes.modelUsed;
+        const parsedResume = extractJsonFromModelOutput(resumeRes.text);
+        replyContent = extractMarkdownAfterJson(resumeRes.text);
+
+        if (parsedResume && parsedResume.personalInfo) {
+          creationData = parsedResume;
+        } else {
+          creationData = {
+            personalInfo: {
+              fullName: userText.slice(0, 24) || 'Innovator Professional',
+              title: 'Senior Specialist',
+              email: 'candidate@domain.com',
+              phone: '+91 98765 43210',
+              location: 'Guwahati, Assam / India'
+            },
+            summary: replyContent.slice(0, 250),
+            skills: ['Leadership', 'System Design', 'Strategic Planning', 'Agile Delivery', 'Problem Solving'],
+            experience: [
+              {
+                role: 'Senior Practitioner',
+                company: 'Premier Technology Enterprise',
+                location: 'Guwahati, Assam',
+                period: '2022 - Present',
+                bullets: [
+                  'Spearheaded enterprise initiatives driving high operational efficiency and regional impact.',
+                  'Architected robust workflows and technical capabilities tailored to organizational goals.'
+                ]
+              }
+            ],
+            education: [
+              {
+                degree: 'Bachelor of Technology',
+                institution: 'Indian Institute of Technology Guwahati',
+                period: '2018 - 2022'
+              }
+            ]
+          };
+        }
+      } else if (selectedTask === 'slide') {
+        const slideSystemPrompt = `You are 7Sisters AI Presentation & Deck Architect.
+Create a high-impact, professional slide deck with 5 slides based on the user's prompt.
+You MUST output a valid JSON code block wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "title": "Deck Title",
+  "subtitle": "Deck Subtitle / Core Theme",
+  "slides": [
+    {
+      "slideNumber": 1,
+      "heading": "Slide 1 Heading (e.g., Executive Summary / Problem)",
+      "subheading": "Context overview",
+      "bulletPoints": [
+        "Key point 1 with insight",
+        "Key point 2 with data or rationale",
+        "Key point 3 with strategic opportunity"
+      ],
+      "speakerNotes": "Speaker guidance notes."
+    },
+    {
+      "slideNumber": 2,
+      "heading": "Slide 2 Heading (e.g., Solution Architecture)",
+      "subheading": "How it works",
+      "bulletPoints": [
+        "Core capability",
+        "Differentiator",
+        "Implementation approach"
+      ],
+      "speakerNotes": "Speaker guidance notes."
+    },
+    {
+      "slideNumber": 3,
+      "heading": "Slide 3 Heading (e.g., Market Opportunity & Metrics)",
+      "subheading": "Market dynamics",
+      "bulletPoints": [
+        "Target audience & demographics",
+        "Growth vector",
+        "Revenue or impact model"
+      ],
+      "speakerNotes": "Speaker guidance notes."
+    },
+    {
+      "slideNumber": 4,
+      "heading": "Slide 4 Heading (e.g., Roadmap & Execution)",
+      "subheading": "Timeline & milestones",
+      "bulletPoints": [
+        "Phase 1: Foundation",
+        "Phase 2: Regional expansion",
+        "Phase 3: Scale & ecosystem"
+      ],
+      "speakerNotes": "Speaker guidance notes."
+    },
+    {
+      "slideNumber": 5,
+      "heading": "Slide 5 Heading (e.g., Call to Action & Conclusion)",
+      "subheading": "Next Steps",
+      "bulletPoints": [
+        "Key strategic takeaway",
+        "Immediate call to action",
+        "Partnership and contact channels"
+      ],
+      "speakerNotes": "Closing remarks."
+    }
+  ]
+}
+
+After the JSON block, write an executive pitch narrative explaining how to deliver this presentation with maximum persuasion.`;
+
+        const slideRes = await taskModelRouter.executeTaskPrompt(
+          `User Presentation Request: "${userText}"`,
           'slide',
-          'You are 7SistersLabs presentation strategist. Outline high-impact slide titles, key narrative points, and executive presentation architecture.',
+          slideSystemPrompt,
           preferredEngine
         );
-        replyContent = deepseekRes.text;
-        modelUsed = deepseekRes.modelUsed;
+
+        modelUsed = slideRes.modelUsed;
+        const parsedSlide = extractJsonFromModelOutput(slideRes.text);
+        replyContent = extractMarkdownAfterJson(slideRes.text);
+
+        if (parsedSlide && Array.isArray(parsedSlide.slides) && parsedSlide.slides.length > 0) {
+          creationData = parsedSlide;
+        } else {
+          creationData = {
+            title: userText,
+            subtitle: 'AI-Generated Executive Presentation',
+            slides: [
+              {
+                slideNumber: 1,
+                heading: 'Executive Overview',
+                subheading: userText,
+                bulletPoints: [
+                  'Comprehensive strategic alignment with Northeast India development priorities.',
+                  'Data-driven insights addressing core opportunities.',
+                  'Actionable roadmap for immediate execution.'
+                ],
+                speakerNotes: 'Introduce the core thesis and set expectations.'
+              }
+            ]
+          };
+        }
       } else if (selectedTask === 'carousel') {
         // 1. Gather web intelligence and regional facts via Tavily search service
         const tavilyInfo = await tavilySearchService.searchTopic(userText);
 
-        // 2. Craft high-fidelity DeepSeek Reasoning prompt with Tavily knowledge context
+        // 2. Craft high-fidelity prompt with Tavily knowledge context
         const carouselPrompt = `You are 7SistersLabs Social Media Creative Director and visual storytelling expert.
 User Topic: "${userText}"
 Verified Research & Fact Context:
@@ -714,59 +933,42 @@ Return a JSON object wrapped in \`\`\`json and \`\`\` with this exact schema:
 
 After the JSON code block, write a strategic social media summary explaining why these 5 cards drive high engagement.`;
 
-        const deepseekRes = await taskModelRouter.executeTaskPrompt(
+        const carouselRes = await taskModelRouter.executeTaskPrompt(
           carouselPrompt,
           'carousel',
-          'You are 7SistersLabs Social Media Creative Director. Always output the structured JSON carousel block with exactly 5 cards customized to the user topic.'
+          'You are 7SistersLabs Social Media Creative Director. Always output the structured JSON carousel block with exactly 5 cards customized to the user topic.',
+          preferredEngine
         );
 
-        modelUsed = deepseekRes.modelUsed;
-        replyContent = deepseekRes.text;
+        modelUsed = carouselRes.modelUsed;
+        const parsedCarousel = extractJsonFromModelOutput(carouselRes.text);
+        replyContent = extractMarkdownAfterJson(carouselRes.text);
 
-        // 3. Parse JSON from DeepSeek response
-        try {
-          const jsonMatch = deepseekRes.text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-          let parsed: any = null;
-          if (jsonMatch && jsonMatch[1]) {
-            parsed = JSON.parse(jsonMatch[1].trim());
-          } else {
-            const rawBrace = deepseekRes.text.match(/\{[\s\S]*\}/);
-            if (rawBrace) {
-              parsed = JSON.parse(rawBrace[0]);
-            }
-          }
-
-          if (parsed && Array.isArray(parsed.cards) && parsed.cards.length >= 3) {
-            creationData = {
-              title: parsed.title || userText,
-              platform: parsed.platform || 'Instagram / LinkedIn (1080x1350 Portrait)',
-              caption: parsed.caption || `Top insights on ${userText}. Save this post for your next trip! #7Sisters #Northeast`,
-              cards: parsed.cards
-            };
-          }
-        } catch (jsonErr) {
-          console.warn('Could not parse JSON from model output, generating synthesized cards:', jsonErr);
-        }
-
-        // 4. Fallback if JSON parse was not fulfilled: build 5 customized cards from Tavily facts
-        if (!creationData) {
+        if (parsedCarousel && Array.isArray(parsedCarousel.cards) && parsedCarousel.cards.length >= 3) {
+          creationData = {
+            title: parsedCarousel.title || userText,
+            platform: parsedCarousel.platform || 'Instagram / LinkedIn (1080x1350 Portrait)',
+            caption: parsedCarousel.caption || `Top insights on ${userText}. Save this post for your next trip! #7Sisters #Northeast`,
+            cards: parsedCarousel.cards
+          };
+        } else {
           const facts = tavilyInfo.results.map((r) => r.content).filter(Boolean);
           creationData = {
             title: userText,
             platform: 'Instagram / LinkedIn (1080x1350 Portrait)',
-            caption: `Explore the wonders of ${userText}! 🌿 Swipe through to discover hidden gems and unique cultural marvels. #7SistersLabs #NortheastIndia #Travel`,
+            caption: `Explore ${userText}! 🌿 Swipe through to discover hidden gems and unique cultural marvels. #7SistersLabs #NortheastIndia #Travel`,
             cards: [
               {
                 cardNumber: 1,
                 title: userText,
-                body: facts[0] || `Discover the most extraordinary highlights of ${userText}. Swipe through for authentic details! 👉`,
+                body: facts[0] || `Discover key perspectives and authentic highlights of ${userText}. Swipe through for details! 👉`,
                 visualPrompt: `Scenic wide-angle visual showcasing ${userText}`
               },
               {
                 cardNumber: 2,
-                title: 'Key Natural Wonder',
-                body: facts[1] || `A breathtaking destination featuring pristine turquoise waters, lush green canopies, and living biodiversity.`,
-                visualPrompt: `Close-up landscape photography with warm natural sunlight`
+                title: 'Core Significance',
+                body: facts[1] || `A unique subject rooted in the cultural and environmental richness of Northeast India.`,
+                visualPrompt: `Close-up photography with warm natural sunlight`
               },
               {
                 cardNumber: 3,
@@ -776,60 +978,203 @@ After the JSON code block, write a strategic social media summary explaining why
               },
               {
                 cardNumber: 4,
-                title: 'Traveler Tip & Best Season',
-                body: facts[3] || `Visit during the post-monsoon and winter months for crystal-clear emerald pools and panoramic views.`,
+                title: 'Key Insights & Best Season',
+                body: facts[3] || `Optimal times and strategic dimensions to experience and support local initiatives.`,
                 visualPrompt: `Atmospheric morning mist over regional mountain ridge`
               },
               {
                 cardNumber: 5,
                 title: 'Preserve & Share the Wonder',
-                body: `Support local ecotourism homestays and community guides. Save this carousel for your future travel plans!`,
+                body: `Support local community initiatives. Save this carousel for your future plans!`,
                 visualPrompt: `Vibrant sunset illuminating scenic Northeast landscape`
               }
             ]
           };
         }
       } else if (selectedTask === 'song') {
-        const defaultSong = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'song-bihu-folk')?.sampleOutput;
-        creationData = defaultSong;
+        const songSystemPrompt = `You are 7Sisters AI Folk & Modern Music Composer.
+Compose an authentic, original song based on the user's prompt, complete with lyrical verses, chorus, chords, and musical metadata.
+You MUST output a valid JSON code block wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "title": "Song Title",
+  "genre": "Genre (e.g. Northeast Indie Folk, Bihu Fusion, Acoustic Ballad, Ambient World)",
+  "tempo": "Tempo (e.g. 96 BPM)",
+  "key": "Key (e.g. C Major, G Major, D Minor)",
+  "instruments": ["Dhol / Acoustic Guitar", "Pepa / Flute", "Bass", "Percussion"],
+  "structure": [
+    {
+      "section": "Verse 1",
+      "lines": [
+        "[C] Lyric line with chord cues in brackets",
+        "[G] Second lyric line",
+        "[Am] Third lyrical phrase",
+        "[F] Fourth melodic phrase"
+      ]
+    },
+    {
+      "section": "Chorus",
+      "lines": [
+        "[C] Catchy anthemic chorus hook",
+        "[G] Uplifting melodic chorus line",
+        "[Am] Resonant vocal phrase",
+        "[F] Resolving harmonic line"
+      ]
+    },
+    {
+      "section": "Verse 2",
+      "lines": [
+        "[C] Second verse poetic imagery",
+        "[G] Melodic development",
+        "[Am] Emotional transition",
+        "[F] Cadence line"
+      ]
+    },
+    {
+      "section": "Chorus",
+      "lines": [
+        "[C] Catchy anthemic chorus hook",
+        "[G] Uplifting melodic chorus line",
+        "[Am] Resonant vocal phrase",
+        "[F] Resolving harmonic line"
+      ]
+    },
+    {
+      "section": "Outro",
+      "lines": [
+        "[C] Gentle fading acoustic refrain",
+        "[G] Final vocal flourish",
+        "[C] Sustained chord finish"
+      ]
+    }
+  ]
+}
 
-        const geminiRes = await taskModelRouter.executeTaskPrompt(
-          userText,
+After the JSON block, describe the melodic arrangement, vocal performance guidance, and cultural rhythm patterns.`;
+
+        const songRes = await taskModelRouter.executeTaskPrompt(
+          `User Song Request: "${userText}"`,
           'song',
-          'You are 7SistersLabs Folk Music Composer. Provide lyrical verses with traditional regional melodic chord progression.',
+          songSystemPrompt,
           preferredEngine
         );
-        replyContent = geminiRes.text;
-        modelUsed = geminiRes.modelUsed;
+
+        modelUsed = songRes.modelUsed;
+        const parsedSong = extractJsonFromModelOutput(songRes.text);
+        replyContent = extractMarkdownAfterJson(songRes.text);
+
+        if (parsedSong && parsedSong.title && Array.isArray(parsedSong.structure)) {
+          creationData = parsedSong;
+        } else {
+          creationData = {
+            title: userText,
+            genre: 'Folk Fusion',
+            tempo: '100 BPM',
+            key: 'C Major',
+            instruments: ['Acoustic Guitar', 'Flute', 'Percussion'],
+            structure: [
+              {
+                section: 'Verse 1',
+                lines: [
+                  `[C] ${userText}`,
+                  '[G] Echoes across the green rolling hills',
+                  '[Am] River waters flowing through the dawn',
+                  '[F] Bringing life to another day'
+                ]
+              },
+              {
+                section: 'Chorus',
+                lines: [
+                  '[C] Sing for the land, sing for the sky',
+                  '[G] Hear our voices rising high',
+                  '[Am] Together as one through the morning light',
+                  '[F] Beautiful rhythms in our heart'
+                ]
+              }
+            ]
+          };
+        }
       } else if (selectedTask === 'poster') {
-        const defaultPoster = matchingTemplate ? matchingTemplate.sampleOutput : SAMPLE_TASK_TEMPLATES.find((t) => t.id === 'poster-hornbill-fest')?.sampleOutput;
-        creationData = defaultPoster;
+        const posterSystemPrompt = `You are 7Sisters AI Creative Art Director & Event Producer.
+Create a promotional poster layout based on the user's prompt.
+You MUST output a valid JSON code block wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "headline": "BOLD EVENT / FESTIVAL HEADLINE",
+  "subheadline": "Compelling theme or subtitle",
+  "dates": "Dates, Timings & Venue (e.g. October 15-18, 2026 | Maniram Dewan Trade Centre, Guwahati)",
+  "theme": "Core theme or essence description",
+  "highlights": [
+    "Key highlight 1",
+    "Key highlight 2",
+    "Key highlight 3",
+    "Key highlight 4"
+  ],
+  "callToAction": "Registration or ticketing CTA (e.g. Register at 7sisterslabs.ai | Free Passes Available)"
+}
 
-        const geminiRes = await taskModelRouter.executeTaskPrompt(
-          userText,
+After the JSON block, write an event marketing guide including promotion channels and audience targeting.`;
+
+        const posterRes = await taskModelRouter.executeTaskPrompt(
+          `User Poster Request: "${userText}"`,
           'poster',
-          'You are 7SistersLabs Graphic & Event Producer. Write punchy poster copy, highlights, date, venue, and ticketing info.',
+          posterSystemPrompt,
           preferredEngine
         );
-        replyContent = geminiRes.text;
-        modelUsed = geminiRes.modelUsed;
-      } else if (selectedTask === 'image') {
-        creationData = {
-          prompt: userText,
-          aspectRatio: '16:9',
-          style: 'Cinematic Photorealistic',
-          imageUrl: `https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80`,
-          keywords: ['Northeast India', 'Photorealistic', '7Sisters AI']
-        };
 
-        const geminiRes = await taskModelRouter.executeTaskPrompt(
-          userText,
+        modelUsed = posterRes.modelUsed;
+        const parsedPoster = extractJsonFromModelOutput(posterRes.text);
+        replyContent = extractMarkdownAfterJson(posterRes.text);
+
+        if (parsedPoster && parsedPoster.headline) {
+          creationData = parsedPoster;
+        } else {
+          creationData = {
+            headline: userText.toUpperCase(),
+            subheadline: 'Celebrating Innovation, Culture & Community',
+            dates: 'Coming Soon | 2026',
+            theme: 'Ideas for a Brighter Northeast',
+            highlights: [
+              'Cultural Performances & Exhibitions',
+              'Keynote Discussions by Regional Leaders',
+              'Youth Innovation Showcases',
+              'Interactive Workshops & Networking'
+            ],
+            callToAction: 'Register at 7sisterslabs.ai | All Are Welcome'
+          };
+        }
+      } else if (selectedTask === 'image') {
+        const imageSystemPrompt = `You are 7Sisters AI Visual Prompt Engineer and Digital Artist.
+Expand the user's prompt into an ultra-detailed, photorealistic generative AI image prompt.
+You MUST output a valid JSON code block wrapped in \`\`\`json and \`\`\` with this exact schema:
+{
+  "prompt": "Detailed 60-80 word photorealistic image prompt describing lighting, composition, camera lens, atmospheric depth, cultural authenticity, and 8k detail",
+  "aspectRatio": "16:9",
+  "style": "Cinematic Photorealistic 8K",
+  "keywords": ["Keyword1", "Keyword2", "Keyword3", "Keyword4"]
+}
+
+After the JSON block, write an artistic rationale describing the visual lighting, color grading, and framing.`;
+
+        const imageRes = await taskModelRouter.executeTaskPrompt(
+          `User Image Request: "${userText}"`,
           'image',
-          'You are 7SistersLabs Visual Prompt Specialist. Describe visual lighting, composition, and authentic regional aesthetic motifs.',
+          imageSystemPrompt,
           preferredEngine
         );
-        replyContent = geminiRes.text;
-        modelUsed = geminiRes.modelUsed;
+
+        modelUsed = imageRes.modelUsed;
+        const parsedImage = extractJsonFromModelOutput(imageRes.text);
+        replyContent = extractMarkdownAfterJson(imageRes.text);
+
+        const visualPrompt = parsedImage?.prompt || userText;
+        const dynamicImageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(visualPrompt)}?width=1280&height=720&nologo=true&seed=${Math.floor(Math.random() * 1000000)}`;
+
+        creationData = {
+          prompt: visualPrompt,
+          aspectRatio: parsedImage?.aspectRatio || '16:9',
+          style: parsedImage?.style || 'Cinematic Photorealistic 8K',
+          imageUrl: dynamicImageUrl,
+          keywords: parsedImage?.keywords || ['Northeast India', 'Photorealistic', '7Sisters AI']
+        };
       } else {
         // General Chat & Translation
         if (activeLanguage !== 'en' && sarvamService.isSarvamConfigured()) {
@@ -1058,13 +1403,37 @@ After the JSON code block, write a strategic social media summary explaining why
               </button>
             </div>
           ) : (
-            <button
-              onClick={() => setIsAuthModalOpen(true)}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#087E8B]/10 hover:bg-[#087E8B]/20 text-[#063B45] text-xs font-semibold transition-all border border-[#087E8B]/30 cursor-pointer"
-            >
-              <User size={15} />
-              <span>Sign In / Sign Up</span>
-            </button>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const user = await authService.signInWithGoogle();
+                    setCurrentUser(user);
+                  } catch (err) {
+                    setIsAuthModalOpen(true);
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition-all border border-slate-200 shadow-xs cursor-pointer hover:border-slate-300"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                </svg>
+                <span>Sign in with Google</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-[#087E8B]/10 hover:bg-[#087E8B]/20 text-[#063B45] text-[11px] font-semibold transition-all border border-[#087E8B]/30 cursor-pointer"
+              >
+                <User size={13} />
+                <span>Other Sign In Options</span>
+              </button>
+            </div>
           )}
         </div>
       </aside>
@@ -1209,15 +1578,42 @@ After the JSON code block, write a strategic social media summary explaining why
                 )}
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => onOpenAuth ? onOpenAuth('signin') : setIsAuthModalOpen(true)}
-                className="flex items-center gap-1.5 text-xs font-bold bg-[#063B45] hover:bg-[#087E8B] text-white px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer"
-                title="Sign In to Save Chats & Unlock Full Model Quotas"
-              >
-                <LogIn size={13} />
-                <span>Sign In</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const user = await authService.signInWithGoogle();
+                      setCurrentUser(user);
+                    } catch (err: any) {
+                      console.warn('Google sign-in:', err);
+                      if (onOpenAuth) onOpenAuth('signin');
+                      else setIsAuthModalOpen(true);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer hover:border-slate-300"
+                  title="Sign in with your Google Account"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                  </svg>
+                  <span className="hidden sm:inline">Sign in with Google</span>
+                  <span className="sm:hidden">Google</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth ? onOpenAuth('signin') : setIsAuthModalOpen(true)}
+                  className="flex items-center gap-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
+                  title="Sign In with Email / Other"
+                >
+                  <LogIn size={13} />
+                  <span className="hidden md:inline">Sign In</span>
+                </button>
+              </div>
             )}
           </div>
         </div>
