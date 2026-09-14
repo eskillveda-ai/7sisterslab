@@ -1,4 +1,5 @@
 import type { TaskType } from '../types';
+import { manusService } from './manusService';
 
 export interface TokenQuota {
   usedTokens: number;
@@ -10,7 +11,7 @@ export interface TokenQuota {
 }
 
 const STORAGE_KEY = '7sisters_token_quota_v1';
-const DEFAULT_LIMIT = 25000; // 25,000 token allowance per session/day
+const DEFAULT_LIMIT = 25000; // 25,000 free token allowance refreshed daily
 
 type QuotaListener = (quota: TokenQuota) => void;
 
@@ -24,16 +25,18 @@ class TokenService {
 
   private loadQuota(): TokenQuota {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        // Check if 24 hours have passed since last reset
-        const lastResetTime = new Date(parsed.lastReset || Date.now()).getTime();
-        const now = Date.now();
-        if (now - lastResetTime > 24 * 60 * 60 * 1000) {
-          return this.getDefaultQuota();
+      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Check if 24 hours have passed since last reset
+          const lastResetTime = new Date(parsed.lastReset || Date.now()).getTime();
+          const now = Date.now();
+          if (now - lastResetTime > 24 * 60 * 60 * 1000) {
+            return this.getDefaultQuota();
+          }
+          return parsed;
         }
-        return parsed;
       }
     } catch (e) {
       console.warn('Could not load token quota:', e);
@@ -57,7 +60,9 @@ class TokenService {
   private saveQuota(quota: TokenQuota) {
     this.quota = quota;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(quota));
+      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(quota));
+      }
     } catch (e) {
       console.warn('Could not save token quota:', e);
     }
@@ -77,7 +82,41 @@ class TokenService {
   }
 
   public getQuota(): TokenQuota {
+    this.checkDailyRefresh();
     return this.quota;
+  }
+
+  /**
+   * Automatically refreshes daily allowance if 24 hours have passed
+   */
+  public checkDailyRefresh(): boolean {
+    try {
+      const lastResetTime = new Date(this.quota.lastReset || Date.now()).getTime();
+      const now = Date.now();
+      if (now - lastResetTime >= 24 * 60 * 60 * 1000) {
+        this.resetQuota();
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+
+  /**
+   * Human-readable time remaining until next free daily token refill
+   */
+  public getTimeUntilDailyRefresh(): string {
+    try {
+      const lastResetTime = new Date(this.quota.lastReset || Date.now()).getTime();
+      const nextReset = lastResetTime + 24 * 60 * 60 * 1000;
+      const diffMs = Math.max(0, nextReset - Date.now());
+      const hours = Math.floor(diffMs / (1000 * 60 * 60));
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      return `${hours}h ${mins}m`;
+    } catch {
+      return '24h';
+    }
   }
 
   /**
@@ -112,8 +151,41 @@ class TokenService {
     }
   }
 
+  /**
+   * Checks if user has enough tokens, automatically factoring in Manus Agent pool
+   */
   public canAfford(estimatedTokens: number): boolean {
-    return this.quota.remainingTokens >= estimatedTokens;
+    this.checkDailyRefresh();
+    if (this.quota.remainingTokens >= estimatedTokens) {
+      return true;
+    }
+    // Check if Manus session is connected with remaining daily tokens
+    if (manusService.isConnected() && manusService.getRemainingTokens() >= estimatedTokens) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Determines whether the next query should be fulfilled by standard models or Manus Agent
+   */
+  public getExecutionRoute(estimatedTokens: number): 'standard' | 'manus' | 'exhausted' {
+    this.checkDailyRefresh();
+    if (this.quota.remainingTokens >= estimatedTokens) {
+      return 'standard';
+    }
+    if (manusService.isConnected() && manusService.getRemainingTokens() >= estimatedTokens) {
+      return 'manus';
+    }
+    return 'exhausted';
+  }
+
+  public isManusConnected(): boolean {
+    return manusService.isConnected();
+  }
+
+  public getManusRemainingTokens(): number {
+    return manusService.getRemainingTokens();
   }
 
   public consume(promptTokens: number, completionTokens: number): { success: boolean; exhausted: boolean } {
@@ -150,3 +222,4 @@ class TokenService {
 }
 
 export const tokenService = new TokenService();
+

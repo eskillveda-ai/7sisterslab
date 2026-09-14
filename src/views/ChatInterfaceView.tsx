@@ -38,8 +38,10 @@ import { storageService } from '../services/storageService';
 import { authService } from '../services/authService';
 import { taskModelRouter } from '../services/taskModelRouter';
 import { tokenService, type TokenQuota } from '../services/tokenService';
+import { manusService, type ManusUserSession } from '../services/manusService';
 import { tavilySearchService } from '../services/tavilySearchService';
 import { AuthModal } from '../components/AuthModal';
+import { ManusAuthModal } from '../components/chat/ManusAuthModal';
 
 import { ResumeViewer } from '../components/chat/ResumeViewer';
 import { SlideViewer } from '../components/chat/SlideViewer';
@@ -141,8 +143,17 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
   const [translatingCarouselId, setTranslatingCarouselId] = useState<string | null>(null);
   const [translatingResumeId, setTranslatingResumeId] = useState<string | null>(null);
 
-  // Model Engine Preference: Gemini 3.8 Flash (Default) or DeepSeek
-  const [preferredEngine, setPreferredEngine] = useState<'gemini' | 'deepseek'>('gemini');
+  // Model Engine Preference: Gemini 3.8 Flash (Default), DeepSeek, or Manus Autonomous Agent
+  const [preferredEngine, setPreferredEngine] = useState<'gemini' | 'deepseek' | 'manus'>('gemini');
+  const [isManusModalOpen, setIsManusModalOpen] = useState<boolean>(false);
+  const [manusSession, setManusSession] = useState<ManusUserSession>(manusService.getSession());
+
+  useEffect(() => {
+    const unsub = manusService.subscribe((s) => {
+      setManusSession(s);
+    });
+    return () => unsub();
+  }, []);
 
   // Agent Sandbox Execution State
   const [isSandboxOpen, setIsSandboxOpen] = useState<boolean>(false);
@@ -561,10 +572,12 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
 
     const userText = inputPrompt.trim();
 
-    // 1. Token Quota Pre-flight Protection Check
+    // 1. Token Quota Pre-flight Protection Check & Manus Routing
     const estInputTokens = tokenService.estimateTokens(userText) + 80;
-    if (!tokenService.canAfford(estInputTokens) || tokenQuota.isExhausted) {
-      alert(`Token quota reached! You have consumed your current allowance (${tokenQuota.usedTokens.toLocaleString()} / ${tokenQuota.totalLimit.toLocaleString()} tokens). Please click the Token Reset button to refill.`);
+    const executionRoute = tokenService.getExecutionRoute(estInputTokens);
+
+    if (executionRoute === 'exhausted' && !manusService.isConnected()) {
+      setIsManusModalOpen(true);
       return;
     }
 
@@ -623,8 +636,15 @@ export const ChatInterfaceView: React.FC<ChatInterfaceViewProps> = ({
       let modelUsed = '';
 
       // Live AI Model Generation for all Task Studios
-      // Supports both Gemini 3.8 Flash (Default) and DeepSeek models based on user preference
-      if (selectedTask === 'chatdoc') {
+      // Supports Manus Autonomous Agent, Gemini 3.8 Flash (Default), and DeepSeek models
+      if (executionRoute === 'manus' || preferredEngine === 'manus') {
+        const manusRes = await manusService.executeManusAgent(userText, {
+          taskType: selectedTask,
+          systemPrompt: `You are Manus Autonomous Agent for 7SistersLabs. Task: ${selectedTask.toUpperCase()}. Active language: ${activeLanguage}. Respond with multi-step autonomous reasoning and verified domain precision.`
+        });
+        replyContent = manusRes.text;
+        modelUsed = 'Manus Autonomous Agent v1.4';
+      } else if (selectedTask === 'chatdoc') {
         const fileInfo = attachedDoc || {
           name: 'Northeast_Development_Report.pdf',
           size: 2450000,
@@ -1491,16 +1511,58 @@ After the JSON block, write an artistic rationale describing the visual lighting
                 <span>{TASK_DEFINITIONS.find((t) => t.id === selectedTask)?.name || 'AI Chat'}</span>
               </span>
 
-              {/* 7Sisters Sovereign Cognitive Engine Badge */}
-              <div
-                className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 transition-all shadow-2xs"
-                title="7SistersLabs Sovereign Cognitive Engine & Multimodal Studio"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="font-bold">7Sisters Cognitive Engine</span>
-                <span className="text-[10px] opacity-75 hidden lg:inline">
-                  ({selectedTask === 'slide' || selectedTask === 'resume' || selectedTask === 'chatdoc' ? 'Structured Docs & Strategy' : 'Creative Media & Indic'})
-                </span>
+              {/* Model Engine Selector: Gemini, DeepSeek, Manus */}
+              <div className="hidden md:flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setPreferredEngine('gemini')}
+                  className={`px-2 py-0.5 rounded-md font-medium transition-all cursor-pointer ${
+                    preferredEngine === 'gemini'
+                      ? 'bg-white text-gray-900 shadow-2xs font-bold'
+                      : 'text-gray-500 hover:text-gray-900'
+                  }`}
+                  title="Default: Gemini 3.8 Flash"
+                >
+                  Gemini 3.8
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreferredEngine('deepseek')}
+                  className={`px-2 py-0.5 rounded-md font-medium transition-all cursor-pointer ${
+                    preferredEngine === 'deepseek'
+                      ? 'bg-white text-indigo-700 shadow-2xs font-bold'
+                      : 'text-gray-500 hover:text-gray-900'
+                  }`}
+                  title="DeepSeek Reasoning Engine"
+                >
+                  DeepSeek
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!manusSession.connected) {
+                      setIsManusModalOpen(true);
+                    } else {
+                      setPreferredEngine('manus');
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded-md font-medium transition-all flex items-center gap-1 cursor-pointer ${
+                    preferredEngine === 'manus'
+                      ? 'bg-white text-purple-700 shadow-2xs font-bold'
+                      : 'text-gray-500 hover:text-purple-700'
+                  }`}
+                  title={manusSession.connected ? 'Manus Autonomous Agent' : 'Connect Manus (+50k free daily tokens)'}
+                >
+                  <Bot size={11} className={manusSession.connected ? 'text-purple-600' : 'text-gray-400'} />
+                  <span>Manus</span>
+                  {!manusSession.connected ? (
+                    <span className="text-[9px] bg-amber-200 text-amber-900 px-1 rounded-sm font-bold">+50k</span>
+                  ) : (
+                    <span className="text-[9px] bg-purple-200 text-purple-900 px-1 rounded-sm font-bold">
+                      {((manusService.getRemainingTokens()) / 1000).toFixed(0)}k
+                    </span>
+                  )}
+                </button>
               </div>
 
               {/* Sample Templates Modal Trigger */}
@@ -1516,10 +1578,10 @@ After the JSON block, write an artistic rationale describing the visual lighting
             </div>
           </div>
 
-          {/* Right Top Actions: Token Quota, Language & Indic Powered Pill & Sandbox */}
+          {/* Right Top Actions: Token Quota, Manus Refill, Language & Indic Powered Pill & Sandbox */}
           <div className="flex items-center gap-2">
             
-            {/* Token Quota Guard Indicator */}
+            {/* Daily Token Quota Guard Indicator */}
             <div
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs shadow-xs ${
                 tokenQuota.isExhausted
@@ -1528,7 +1590,7 @@ After the JSON block, write an artistic rationale describing the visual lighting
                   ? 'bg-amber-50 border-amber-200 text-amber-800'
                   : 'bg-gray-50 border-gray-200 text-gray-700'
               }`}
-              title={`Token Usage: ${tokenQuota.usedTokens.toLocaleString()} used of ${tokenQuota.totalLimit.toLocaleString()} token quota`}
+              title={`Daily Token Usage: ${tokenQuota.usedTokens.toLocaleString()} of ${tokenQuota.totalLimit.toLocaleString()} used. Next daily refill in ${tokenService.getTimeUntilDailyRefresh()}`}
             >
               <Zap
                 size={13}
@@ -1541,7 +1603,7 @@ After the JSON block, write an artistic rationale describing the visual lighting
                 }
               />
               <div className="flex items-center gap-1">
-                <span className="hidden sm:inline text-[11px] font-medium text-gray-500">Tokens:</span>
+                <span className="hidden sm:inline text-[11px] font-medium text-gray-500">Daily:</span>
                 <span className={`text-[11px] font-bold ${tokenQuota.isExhausted ? 'text-red-600' : 'text-gray-900'}`}>
                   {tokenQuota.remainingTokens.toLocaleString()}
                 </span>
@@ -1551,14 +1613,44 @@ After the JSON block, write an artistic rationale describing the visual lighting
                 type="button"
                 onClick={() => {
                   tokenService.resetQuota();
-                  alert('Token allowance reset to 25,000 tokens!');
+                  alert('Token allowance refreshed to 25,000 tokens!');
                 }}
                 className="p-1 hover:bg-gray-200 rounded text-gray-400 hover:text-gray-700 transition-colors ml-0.5 cursor-pointer"
-                title="Refill / Reset Token Allowance"
+                title={`Daily refill in ${tokenService.getTimeUntilDailyRefresh()} • Click to manual reset`}
               >
                 <RotateCcw size={11} />
               </button>
             </div>
+
+            {/* Manus AI Agent & Daily Token Refill Button */}
+            <button
+              type="button"
+              onClick={() => setIsManusModalOpen(true)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                manusSession.connected
+                  ? 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100 shadow-xs'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200'
+              }`}
+              title={
+                manusSession.connected
+                  ? `Manus Agent Active: ${manusService.getRemainingTokens().toLocaleString()} tokens available today`
+                  : 'Connect Manus account or API key for +50,000 daily refresh tokens'
+              }
+            >
+              <Bot size={13} className={manusSession.connected ? 'text-purple-600 animate-pulse' : 'text-slate-500'} />
+              <span className="hidden sm:inline">
+                {manusSession.connected ? 'Manus Agent' : 'Connect Manus'}
+              </span>
+              {manusSession.connected ? (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-purple-200 text-purple-900 font-mono font-bold">
+                  {((manusService.getRemainingTokens()) / 1000).toFixed(0)}k
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-800 font-bold">
+                  +50k Daily
+                </span>
+              )}
+            </button>
             
             {/* Agent Sandbox Inspection Button */}
             <button
@@ -1715,8 +1807,18 @@ After the JSON block, write an artistic rationale describing the visual lighting
                   className={`flex gap-3 max-w-3xl ${isUser ? 'ml-auto justify-end' : 'mr-auto justify-start'}`}
                 >
                   {!isUser && (
-                    <div className="w-8 h-8 rounded-xl bg-[#063B45] text-white flex items-center justify-center flex-shrink-0 shadow-md">
-                      <Sparkles size={16} className="text-[#FFD166]" />
+                    <div
+                      className={`w-8 h-8 rounded-xl text-white flex items-center justify-center flex-shrink-0 shadow-md ${
+                        message.modelUsed?.includes('Manus')
+                          ? 'bg-gradient-to-br from-purple-800 to-indigo-900 border border-purple-400/40'
+                          : 'bg-[#063B45]'
+                      }`}
+                    >
+                      {message.modelUsed?.includes('Manus') ? (
+                        <Bot size={16} className="text-purple-300 animate-pulse" />
+                      ) : (
+                        <Sparkles size={16} className="text-[#FFD166]" />
+                      )}
                     </div>
                   )}
 
@@ -1726,9 +1828,19 @@ After the JSON block, write an artistic rationale describing the visual lighting
                       className={`p-4 sm:p-5 rounded-2xl text-sm leading-relaxed shadow-sm transition-all ${
                         isUser
                           ? 'bg-[#063B45] text-white rounded-br-xs'
+                          : message.modelUsed?.includes('Manus')
+                          ? 'bg-white text-gray-900 border border-purple-200 rounded-bl-xs shadow-xs ring-1 ring-purple-100'
                           : 'bg-white text-gray-900 border border-gray-200/80 rounded-bl-xs shadow-xs'
                       }`}
                     >
+                      {/* Manus Agent Verified Execution Pill */}
+                      {!isUser && message.modelUsed?.includes('Manus') && (
+                        <div className="mb-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100/90 text-purple-900 border border-purple-200">
+                          <Bot size={11} className="text-purple-700" />
+                          <span>Manus Autonomous Agent v1.4 • Verified Autonomous Execution</span>
+                        </div>
+                      )}
+
                       {/* Message Text with Structured Typography, Alignment & Symbols */}
                       <FormattedChatMessage
                         content={activeTranslation || message.content}
@@ -2211,18 +2323,30 @@ After the JSON block, write an artistic rationale describing the visual lighting
             {/* Token Limit Warning Banner if low or exhausted */}
             {tokenQuota.remainingTokens < 3000 && (
               <div
-                className={`p-2 px-3 rounded-xl text-xs flex items-center justify-between gap-2 border animate-fade-in ${
+                className={`p-2.5 px-3.5 rounded-xl text-xs flex items-center justify-between gap-3 border animate-fade-in ${
                   tokenQuota.isExhausted
-                    ? 'bg-red-50 text-red-800 border-red-200'
+                    ? manusSession.connected
+                      ? 'bg-purple-50 text-purple-900 border-purple-200'
+                      : 'bg-red-50 text-red-800 border-red-200'
                     : 'bg-amber-50 text-amber-800 border-amber-200'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
-                  <Zap size={14} className={tokenQuota.isExhausted ? 'text-red-500 fill-red-500' : 'text-amber-500 fill-amber-500'} />
-                  <span className="font-medium">
+                  {tokenQuota.isExhausted ? (
+                    manusSession.connected ? (
+                      <Bot size={15} className="text-purple-600 flex-shrink-0 animate-pulse" />
+                    ) : (
+                      <Zap size={14} className="text-red-500 fill-red-500 flex-shrink-0" />
+                    )
+                  ) : (
+                    <Zap size={14} className="text-amber-500 fill-amber-500 flex-shrink-0" />
+                  )}
+                  <span className="font-medium truncate">
                     {tokenQuota.isExhausted
-                      ? `Token quota exhausted (${tokenQuota.usedTokens.toLocaleString()}/${tokenQuota.totalLimit.toLocaleString()})! Upgrade your plan or reset allowance.`
-                      : `Token limit warning: Only ${tokenQuota.remainingTokens.toLocaleString()} tokens remaining.`}
+                      ? manusSession.connected
+                        ? `Standard tokens depleted. Routed to Manus Autonomous Agent (${manusService.getRemainingTokens().toLocaleString()} tokens available today).`
+                        : `Daily tokens exhausted (${tokenQuota.usedTokens.toLocaleString()}/${tokenQuota.totalLimit.toLocaleString()})! Sign in to Manus for +50k free daily tokens.`
+                      : `Token warning: ${tokenQuota.remainingTokens.toLocaleString()} daily tokens remaining (refills in ${tokenService.getTimeUntilDailyRefresh()}).`}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -2233,19 +2357,33 @@ After the JSON block, write an artistic rationale describing the visual lighting
                       className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg shadow-xs text-[11px] cursor-pointer flex items-center gap-1"
                     >
                       <Sparkles size={11} />
-                      <span>Upgrade Plan</span>
+                      <span className="hidden sm:inline">Upgrade</span>
                     </button>
                   )}
+                  {/* Manus Connect / Manage Button */}
+                  <button
+                    type="button"
+                    onClick={() => setIsManusModalOpen(true)}
+                    className={`px-2.5 py-1 rounded-lg font-bold shadow-xs text-[11px] cursor-pointer flex items-center gap-1.5 transition-all ${
+                      manusSession.connected
+                        ? 'bg-purple-600 hover:bg-purple-700 text-white'
+                        : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white'
+                    }`}
+                  >
+                    <Bot size={12} />
+                    <span>{manusSession.connected ? 'Manus Active (+50k)' : 'Sign In to Manus (+50k Tokens)'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       tokenService.resetQuota();
-                      alert('Token quota successfully reset to 25,000 tokens!');
+                      alert('Token quota successfully refreshed to 25,000 tokens!');
                     }}
                     className="px-2.5 py-1 bg-white hover:bg-gray-50 border border-gray-300 rounded-lg shadow-xs text-[11px] font-bold text-gray-700 cursor-pointer flex items-center gap-1"
+                    title="Manual reset"
                   >
                     <RotateCcw size={11} />
-                    <span>Reset Quota</span>
+                    <span className="hidden sm:inline">Reset</span>
                   </button>
                 </div>
               </div>
@@ -2442,6 +2580,12 @@ After the JSON block, write an artistic rationale describing the visual lighting
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onSuccess={(user) => setCurrentUser(user)}
+      />
+
+      {/* 6. Manus AI Agent & Daily Token Refill Modal */}
+      <ManusAuthModal
+        isOpen={isManusModalOpen}
+        onClose={() => setIsManusModalOpen(false)}
       />
 
     </div>
