@@ -17,108 +17,131 @@ from app.services.web_app_agent import web_app_agent_service
 
 async def run_tests():
     print("==================================================")
-    print("🚀 Starting Web App Agent Backend Verification...")
+    print("🚀 Starting 6-Phase Web App Agent Pipeline Verification...")
     print("==================================================")
 
     # Test 1: MCP Tools Registration
     tools = mcp_service.get_available_tools()
     print(f"\n[1] Checking MCP Tools: Total {len(tools)} tools registered.")
     assert "github_create_repository" in tools, "github_create_repository missing"
+    assert "github_create_pull_request" in tools, "github_create_pull_request missing"
     assert "github_merge_to_develop" in tools, "github_merge_to_develop missing"
+    assert "figma_export_tokens_tool" in tools, "figma_export_tokens_tool missing"
     assert "vercel_deploy_preview" in tools, "vercel_deploy_preview missing"
     assert "vercel_promote_production" in tools, "vercel_promote_production missing"
     assert "google_stitch_generate_screens" in tools, "google_stitch_generate_screens missing"
-    print("   ✅ MCP Tools verified successfully.")
+    print("   ✅ All required MCP Tools verified successfully.")
 
-    # Test 2: Agent 1 (Idea Expansion with Gemini 3.6-Flash)
-    print("\n[2] Testing Agent 1: Idea Expansion & Technical Description...")
-    test_name = "Assam SilkTech"
-    test_idea = "A direct-to-consumer digital marketplace for authentic Assam Muga silk with provenance verification and weavers portal."
+    # Phase 1: Idea Expansion & Logo Options & Approval Gate
+    print("\n[2] Testing Phase 1: Idea Architecture & 5 Logo Variations...")
+    test_name = "AnamCara Health Cloud"
+    test_idea = "AI-powered telehealth platform with real-time biometric tracking, clinician notes, and patient records."
     analysis = await web_app_agent_service.generate_detailed_description(test_name, test_idea)
     print(f"   Detailed Description Length: {len(analysis['detailed_description'])} chars")
-    print(f"   Logo Prompt: {analysis['logo_prompt']}")
-    assert len(analysis["detailed_description"]) > 100, "Detailed description was too short"
+    assert len(analysis["detailed_description"]) > 100, "Detailed description too short"
     assert len(analysis["logo_prompt"]) > 10, "Logo prompt missing"
-    print("   ✅ Agent 1 Idea Architecture completed.")
 
-    # Test 3: Agent 2 (5 Real-Time Vector Logos via Gemini 3.6-Flash)
-    print("\n[3] Testing Agent 2: 5 Logo Variations Generator...")
     logos = await web_app_agent_service.generate_5_logos(test_name, analysis["logo_prompt"])
-    print(f"   Logos Generated: {len(logos)}")
     assert len(logos) == 5, f"Expected 5 logos, got {len(logos)}"
     for idx, l in enumerate(logos):
-        print(f"     Logo {idx+1}: {l['name']} ({l['style']})")
-        assert "<svg" in l["svg"], f"Logo {l['id']} does not contain SVG"
-    print("   ✅ Agent 2 generated 5 valid vector logos.")
+        assert "<svg" in l["svg"], f"Logo {l['id']} missing SVG"
+    print(f"   ✅ Phase 1: Generated 5 distinct vector logos.")
 
-    # Test 4: Neon DB Project Persistence
-    print("\n[4] Testing Neon DB / Database Project Creation & Logging...")
-    proj_id = "test_prj_silktech_001"
-    saved_proj = await db_service.create_web_app_project(
-        project_id=proj_id,
-        user_id="test_user_01",
-        name=test_name,
-        summary_idea=test_idea,
-        detailed_description=analysis["detailed_description"],
-        logo_prompt=analysis["logo_prompt"],
-        logos=logos
-    )
-    assert saved_proj["id"] == proj_id, "Project ID mismatch"
-    assert len(saved_proj["logos"]) == 5, "Logos count mismatch in DB"
-    print(f"   Saved project in DB with status: {saved_proj['status']}, current_step: {saved_proj['current_step']}")
-
-    # Test 5: Agent 3 (5 Real-Time Collage Layouts via Gemini 3.6-Flash)
-    print("\n[5] Testing Agent 3: Web App Collage Page Generator...")
-    collages = await web_app_agent_service.generate_5_collages(test_name, logos[0], analysis["detailed_description"])
+    # Phase 2: Web Page Design & Figma Integration
+    print("\n[3] Testing Phase 2: Web Design Collages & Figma Design Specs...")
+    selected_logo = logos[0]
+    collages = await web_app_agent_service.generate_5_collages(test_name, selected_logo, analysis["detailed_description"])
     assert len(collages) == 5, f"Expected 5 collages, got {len(collages)}"
     for c in collages:
-        print(f"     Collage: {c['title']} - {c['theme']}")
         assert "<svg" in c["layout_preview_svg"], "Collage SVG missing"
-    print("   ✅ Agent 3 generated 5 diverse web collage themes.")
 
-    # Test 6: Agent 4 (Google Stitch Enhancement)
-    print("\n[6] Testing Agent 4: Google Stitch Authorization & Screen Enhancement...")
-    screens = await web_app_agent_service.generate_stitch_enhanced_screens(test_name, collages[0], user_social_token="test_google_token")
+    figma_specs = web_app_agent_service.generate_figma_design_specs(test_name, selected_logo, collages[0])
+    assert "design_tokens" in figma_specs, "Figma design tokens missing"
+    assert "colors" in figma_specs["design_tokens"], "Figma color tokens missing"
+    assert "typography" in figma_specs["design_tokens"], "Figma typography tokens missing"
+    print(f"   ✅ Phase 2: Generated 5 collage themes & Figma design system tokens (Status: {figma_specs['export_status']}).")
+
+    # Phase 3: Google Stitch Enhancement & Multi-Page Screens
+    print("\n[4] Testing Phase 3: Google Stitch Authorization & Screen Enhancement...")
+    screens = await web_app_agent_service.generate_stitch_enhanced_screens(
+        test_name,
+        collages[0],
+        user_social_token="mock_google_oauth_token"
+    )
     assert len(screens) == 5, f"Expected 5 screens, got {len(screens)}"
-    for s in screens:
-        print(f"     Screen: {s['page_name']} - {s['purpose'][:50]}...")
-    print("   ✅ Agent 4 generated 5 enhanced web screens.")
+    screen_ids = [s["id"] for s in screens]
+    assert "screen_home" in screen_ids, "screen_home missing"
+    assert "screen_dashboard" in screen_ids, "screen_dashboard missing"
+    assert "screen_studio" in screen_ids, "screen_studio missing"
+    assert "screen_analytics" in screen_ids, "screen_analytics missing"
+    assert "screen_settings" in screen_ids, "screen_settings missing"
+    print(f"   ✅ Phase 3: Synthesized 5 enhanced screens across Landing, Dashboard, Studio, Analytics, Settings.")
 
-    # Test 7: Agent 5 (GitHub MCP & Human-in-the-Loop Branching)
-    print("\n[7] Testing Agent 5: GitHub MCP Repository & Feature Branches...")
+    # Phase 4: Coding Agent Defaults & Options
+    print("\n[5] Testing Phase 4: Coding Agent Selection...")
+    coding_agents = [
+        {"id": "gemini", "model": "gemini-3.8-flash", "name": "Gemini 3.8 Flash Medium", "recommended": True},
+        {"id": "gpt", "model": "gpt-4o", "name": "GPT-4o", "recommended": False},
+        {"id": "claude", "model": "claude-3.7-sonnet", "name": "Claude 3.7 Sonnet", "recommended": False},
+        {"id": "deepseek", "model": "deepseek-v3", "name": "DeepSeek-V3", "recommended": False},
+    ]
+    default_agent = next(a for a in coding_agents if a["recommended"])
+    assert default_agent["model"] == "gemini-3.8-flash", "Gemini 3.8 Flash Medium must be default"
+    print(f"   Pre-selected Default Agent: {default_agent['name']} ({default_agent['model']})")
+    print(f"   ✅ Phase 4: 4 Coding Agents validated with Gemini 3.8 Flash Medium as pre-selected default.")
+
+    # Phase 5: GitHub MCP & Decoupled Microservices Sandbox
+    print("\n[6] Testing Phase 5: GitHub MCP & Decoupled Microservices Sandbox...")
+    microservices = web_app_agent_service.generate_microservices_codebases(
+        project_name=test_name,
+        selected_screens=screens,
+        coding_agent=default_agent["model"]
+    )
+    assert "ui_service" in microservices, "ui_service missing"
+    assert "backend_service" in microservices, "backend_service missing"
+    assert "api_service" in microservices, "api_service missing"
+    assert microservices["ui_service"]["port"] == 3000, "UI service port mismatch"
+    assert microservices["backend_service"]["port"] == 8001, "Backend service port mismatch"
+    assert microservices["api_service"]["port"] == 8080, "API Gateway port mismatch"
+    assert len(microservices["ui_service"]["files"]) >= 3, "UI service files missing"
+    assert len(microservices["backend_service"]["files"]) >= 3, "Backend service files missing"
+    assert len(microservices["api_service"]["files"]) >= 3, "API Gateway files missing"
+
+    # Git Repo & Pull Request to develop
+    slug = test_name.lower().replace(" ", "-")
     git_setup = web_app_agent_service.initialize_github_repo_and_branches(test_name)
     assert git_setup["repo"]["html_url"], "Git repo url missing"
-    assert len(git_setup["branches"]) == 4, "Expected 4 feature branches"
-    print(f"   Git Repo: {git_setup['repo']['html_url']}")
-    for b in git_setup["branches"]:
-        print(f"     Branch: {b['name']} ({b['status']})")
 
-    # Test Human-in-the-loop branch merge
+    pr_res = web_app_agent_service.create_microservices_pr(test_name, branch_name="feature/microservices-arch")
+    assert pr_res["status"] == "open", "PR status should be open"
+    assert pr_res["base_branch"] == "develop", "PR target should be develop"
+    print(f"   Feature Branch: {pr_res['branch']} -> Target: {pr_res['base_branch']}")
+    print(f"   Pull Request: {pr_res['title']} ({pr_res['html_url']})")
+
+    # Human-in-the-loop PR Approval
     merge_res = web_app_agent_service.merge_feature_branch_to_develop(
-        repo_name="assam-silktech",
-        branch_name="feature/stitch-design-screens",
+        repo_name=slug,
+        branch_name="feature/microservices-arch",
         approved=True
     )
-    assert merge_res["status"] == "merged", "Merge failed"
-    print(f"   Human-in-the-loop merged feature/stitch-design-screens to develop: SHA {merge_res['merge_commit_sha']}")
+    assert merge_res["status"] == "merged", "Merge to develop failed"
+    print(f"   Human-in-the-loop PR Approval Gate: Merged to develop (SHA: {merge_res['merge_commit_sha']})")
+    print(f"   ✅ Phase 5: Decoupled microservices (UI, Backend, Gateway) + PR merge verified.")
 
-    # Test 8: Agent 6 (Vercel MCP Deployment & Promotion)
-    print("\n[8] Testing Agent 6: Vercel MCP Preview Deployment & Production Promotion...")
+    # Phase 6: Vercel MCP Live Preview & Production Promotion
+    print("\n[7] Testing Phase 6: Vercel MCP Sandbox Live Preview & Production Promotion...")
     deployment = web_app_agent_service.trigger_vercel_deployment(test_name, git_branch="develop")
-    assert "preview_url" in deployment, "Vercel preview url missing"
-    print(f"   Vercel Preview URL: {deployment['preview_url']}")
+    assert "preview_url" in deployment, "Preview URL missing"
+    print(f"   Preview URL: {deployment['preview_url']} (Framework: {deployment['framework']})")
 
     prod_res = web_app_agent_service.promote_vercel_to_production(test_name, deployment["deployment_id"])
-    assert "production_url" in prod_res, "Production url missing"
-    print(f"   Vercel Production URL: {prod_res['production_url']}")
-    print("   ✅ Agent 6 Vercel deployment pipeline verified.")
-
-    # Clean up test project
-    await db_service.delete_web_app_project(proj_id)
-    print(f"\n[9] Cleaned up test project {proj_id}.")
+    assert "production_url" in prod_res, "Production URL missing"
+    assert prod_res["ssl_active"] is True, "SSL should be active"
+    print(f"   Production URL: {prod_res['production_url']} (DNS: {prod_res['dns_status']})")
+    print(f"   ✅ Phase 6: Live interactive preview & production promotion verified.")
 
     print("\n==================================================")
-    print("🎉 All Web App Agent Platform Tests Passed Cleanly!")
+    print("🎉 All 6 Web App Agent Platform Workflow Phases Passed Cleanly!")
     print("==================================================")
 
 if __name__ == "__main__":

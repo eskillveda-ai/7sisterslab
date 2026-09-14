@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { UserProfile, WebAppProject, WebAppLogo, WebAppCollage } from '../types';
-import { webAppAgentService } from '../services/webAppAgentService';
+import type { UserProfile, WebAppProject, WebAppLogo, WebAppCollage, CodingAgentOption } from '../types';
+import { webAppAgentService, DEFAULT_CODING_AGENTS } from '../services/webAppAgentService';
 import { authService } from '../services/authService';
 import {
   Sparkles,
@@ -29,7 +29,12 @@ import {
   ChevronRight,
   Settings,
   Key,
-  X
+  X,
+  Cpu,
+  Server,
+  Box,
+  Share2,
+  Activity
 } from 'lucide-react';
 
 interface WebAppAgentViewProps {
@@ -55,9 +60,25 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
   const [summaryIdea, setSummaryIdea] = useState<string>('');
   const [aiGenerating, setAiGenerating] = useState<boolean>(false);
 
-  // Active step in left console
+  // Active phase in left console (1 to 6)
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [liveLogs, setLiveLogs] = useState<any[]>([]);
+
+  // Step 2: Figma & Design subtabs
+  const [designSubTab, setDesignSubTab] = useState<'collages' | 'figma'>('collages');
+  const [figmaUrlInput, setFigmaUrlInput] = useState<string>('');
+
+  // Step 3: Selected stitch screen for canvas inspection
+  const [selectedScreenIndex, setSelectedScreenIndex] = useState<number>(0);
+
+  // Step 4: Coding Agent Selection (Gemini 3.8 Flash Medium default)
+  const [selectedAgentOption, setSelectedAgentOption] = useState<CodingAgentOption>(DEFAULT_CODING_AGENTS[0]);
+
+  // Step 5: Microservices Sandbox Explorer tab
+  const [sandboxTab, setSandboxTab] = useState<'ui' | 'backend' | 'api' | 'pr'>('ui');
+
+  // Step 6: Live Sandbox interactive view tab
+  const [sandboxLiveView, setSandboxLiveView] = useState<'home' | 'dashboard' | 'telemetry' | 'gateway'>('home');
 
   // Real MCP Cloud Credentials & Tool Authentication
   const [mcpStatus, setMcpStatus] = useState<any>(null);
@@ -66,6 +87,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
   const [vercelTokenInput, setVercelTokenInput] = useState<string>(authService.getVercelToken());
   const [isTestingCredentials, setIsTestingCredentials] = useState<boolean>(false);
   const [credentialFeedback, setCredentialFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [copiedNotification, setCopiedNotification] = useState<string | null>(null);
 
   // Load projects and MCP connection status on mount
   useEffect(() => {
@@ -119,9 +141,6 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     const userId = currentUser?.id || 'guest';
     const list = await webAppAgentService.fetchProjects(userId);
     setProjects(list);
-    if (list.length > 0 && !activeProject) {
-      // Keep dashboard as landing if multiple, or pick latest
-    }
     setIsLoading(false);
   };
 
@@ -136,7 +155,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     setLiveLogs(logs);
   };
 
-  // Step 1: Create Project with AI Guidance (Gemini 3.6-Flash)
+  // Phase 1: Create Project with AI Guidance (Gemini 3.6-Flash)
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectName.trim() || !summaryIdea.trim()) return;
@@ -159,12 +178,19 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     }
   };
 
-  // Step 1: Select Logo -> Advances to Step 2
-  const handleSelectLogo = async (logo: WebAppLogo) => {
+  // Phase 1: Preview Logo in Right Canvas (Visual Inspection)
+  const handlePreviewLogo = (logo: WebAppLogo) => {
+    if (!activeProject) return;
+    const updated = webAppAgentService.previewLogo(activeProject.id, logo);
+    if (updated) setActiveProject({ ...updated });
+  };
+
+  // Phase 1: Approve Logo Gate -> Advances to Phase 2 (Web Page Design & Figma)
+  const handleApproveLogo = async (logo: WebAppLogo) => {
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.selectLogo(activeProject.id, logo);
+      const updated = await webAppAgentService.approveLogo(activeProject.id, logo);
       setActiveProject({ ...updated });
       setCurrentStep(2);
       loadProjectLogs(activeProject.id);
@@ -173,12 +199,19 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     }
   };
 
-  // Step 2: Select Collage Design -> Advances to Step 3
-  const handleSelectCollage = async (collage: WebAppCollage) => {
+  // Phase 2: Preview Collage in Right Canvas (Layout & Figma Inspector)
+  const handlePreviewCollage = (collage: WebAppCollage) => {
+    if (!activeProject) return;
+    const updated = webAppAgentService.previewCollage(activeProject.id, collage);
+    if (updated) setActiveProject({ ...updated });
+  };
+
+  // Phase 2: Approve Web Design Gate -> Advances to Phase 3 (Google Stitch)
+  const handleApproveWebDesign = async (collage: WebAppCollage) => {
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.selectCollage(activeProject.id, collage);
+      const updated = await webAppAgentService.approveWebDesign(activeProject.id, collage, figmaUrlInput);
       setActiveProject({ ...updated });
       setCurrentStep(3);
       loadProjectLogs(activeProject.id);
@@ -187,7 +220,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     }
   };
 
-  // Step 3: Trigger Google Stitch Enhancement
+  // Phase 3: Trigger Google Stitch Enhancement
   const handleRunStitchEnhance = async () => {
     if (!activeProject) return;
     setAiGenerating(true);
@@ -204,28 +237,42 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     }
   };
 
-  // Step 3: Approve Final Screens -> Advances to Step 4
-  const handleSelectFinalScreens = async () => {
-    if (!activeProject || !activeProject.stitch_screens) return;
+  // Phase 3: Approve Screens Gate -> Advances to Phase 4 (Coding Agent Selection)
+  const handleProceedToCodingAgent = () => {
+    if (!activeProject) return;
+    setCurrentStep(4);
+  };
+
+  // Phase 4: Confirm Coding Agent -> Advances to Phase 5 (GitHub MCP & Microservices Sandbox)
+  const handleSelectCodingAgent = async (agent: CodingAgentOption) => {
+    if (!activeProject) return;
+    setSelectedAgentOption(agent);
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.selectFinalScreens(activeProject.id, activeProject.stitch_screens);
+      const updated = await webAppAgentService.selectCodingAgent(activeProject.id, agent);
       setActiveProject({ ...updated });
-      setCurrentStep(4);
+      setCurrentStep(5);
+      loadProjectLogs(activeProject.id);
+      
+      // Implement decoupled microservices architecture in sandbox
+      const withMicro = await webAppAgentService.implementMicroservicesSandbox(
+        activeProject.id,
+        authService.getGitHubToken()
+      );
+      setActiveProject({ ...withMicro });
       loadProjectLogs(activeProject.id);
     } finally {
       setAiGenerating(false);
     }
   };
 
-  // Step 4: GitHub MCP Repository & Feature Branches
-  const handleCreateGitHubRepo = async () => {
+  // Phase 5: Re-trigger microservices generation if needed
+  const handleImplementMicroservices = async () => {
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.connectGitHubAndCreateRepo(
+      const updated = await webAppAgentService.implementMicroservicesSandbox(
         activeProject.id,
-        activeProject.name,
         authService.getGitHubToken()
       );
       setActiveProject({ ...updated });
@@ -235,25 +282,25 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     }
   };
 
-  // Step 4: Human-in-the-loop Branch Merge
-  const handleMergeBranch = async (branchName: string) => {
+  // Phase 5: Human-in-the-Loop PR Merge Gate -> Merges into develop & advances to Phase 6
+  const handleApprovePR = async () => {
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.mergeBranchToDevelop(
+      const updated = await webAppAgentService.approvePullRequest(
         activeProject.id,
-        branchName,
-        true,
+        'feature/microservices-arch',
         authService.getGitHubToken()
       );
       setActiveProject({ ...updated });
+      setCurrentStep(6);
       loadProjectLogs(activeProject.id);
     } finally {
       setAiGenerating(false);
     }
   };
 
-  // Step 5: Vercel MCP Deploy Preview
+  // Phase 6: Vercel MCP Deploy Preview
   const handleDeployVercelPreview = async () => {
     if (!activeProject) return;
     setAiGenerating(true);
@@ -270,7 +317,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     }
   };
 
-  // Step 5: Vercel Promote to Production
+  // Phase 6: Vercel Promote to Production Gate
   const handlePromoteToProduction = async () => {
     if (!activeProject) return;
     setAiGenerating(true);
@@ -296,6 +343,12 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
         setActiveProject(null);
       }
     }
+  };
+
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedNotification(label);
+    setTimeout(() => setCopiedNotification(null), 2500);
   };
 
   // Format AI Markdown with rich symbols and syntax blocks
@@ -352,6 +405,18 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     });
   };
 
+  // Current previewed logo in Phase 1
+  const currentLogoPreview: WebAppLogo | null =
+    activeProject?.pending_logo_preview ||
+    activeProject?.selected_logo ||
+    (activeProject?.logos && activeProject.logos.length > 0 ? activeProject.logos[0] : null);
+
+  // Current previewed collage in Phase 2
+  const currentCollagePreview: WebAppCollage | null =
+    activeProject?.pending_collage_preview ||
+    activeProject?.selected_collage ||
+    (activeProject?.collages && activeProject.collages.length > 0 ? activeProject.collages[0] : null);
+
   return (
     <div className="min-h-[calc(100vh-64px)] flex flex-col bg-[#F8FAFC]">
       {/* Platform Top Header Ribbon */}
@@ -366,11 +431,11 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                 Web App Agent Platform
               </h1>
               <span className="text-[10px] bg-[#087E8B]/10 text-[#087E8B] border border-[#087E8B]/20 font-bold px-2 py-0.5 rounded-full uppercase">
-                /web-app-agent
+                6-Phase Engine
               </span>
             </div>
             <p className="text-xs text-gray-500">
-              End-to-End Autonomous Web App Builder powered by Gemini 3.6-Flash & Neon DB
+              Autonomous & Human-in-the-Loop Web App Platform • Gemini 3.8 Flash Medium Default
             </p>
           </div>
         </div>
@@ -387,7 +452,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
             <button
               onClick={onOpenAuth}
               className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full text-xs font-semibold transition-colors cursor-pointer"
-              title="Sign In with Google for Social Auth"
+              title="Sign In with Google for Stitch OAuth"
             >
               <span className="w-2 h-2 rounded-full bg-blue-400"></span>
               <span>Google Sign-In</span>
@@ -463,11 +528,18 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
         </div>
       </div>
 
+      {/* Copied Notification Toast */}
+      {copiedNotification && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#063B45] text-white px-4 py-2 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+          <Check size={14} className="text-[#FFD166]" />
+          <span>Copied {copiedNotification} to clipboard!</span>
+        </div>
+      )}
+
       {/* Configure MCP Cloud Credentials Modal */}
       {isCredentialsModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-gray-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
             <div className="bg-[#063B45] text-white p-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-white/10 text-[#FFD166]">
@@ -486,9 +558,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
-              {/* Google Status */}
               <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
@@ -518,7 +588,6 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                 )}
               </div>
 
-              {/* GitHub PAT */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <label className="font-bold text-[#063B45] flex items-center gap-1.5">
@@ -547,7 +616,6 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                 </p>
               </div>
 
-              {/* Vercel Token */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <label className="font-bold text-[#063B45] flex items-center gap-1.5">
@@ -576,7 +644,6 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                 </p>
               </div>
 
-              {/* Feedback Message */}
               {credentialFeedback && (
                 <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
                   credentialFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
@@ -587,7 +654,6 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
               )}
             </div>
 
-            {/* Modal Footer */}
             <div className="p-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
               <button
                 onClick={() => {
@@ -637,14 +703,13 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
       {!activeProject ? (
         /* ==================== DASHBOARD VIEW ==================== */
         <div className="flex-1 max-w-7xl mx-auto w-full p-4 lg:p-8">
-          {/* Dashboard Header Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <h2 className="text-2xl font-bold text-[#063B45]">
                 {currentUser ? `Welcome back, ${(currentUser.name || (currentUser as any).fullName || 'Builder').split(' ')[0]}` : 'Your Web Applications'}
               </h2>
               <p className="text-sm text-gray-500">
-                Manage, design, and deploy your full-stack applications to Vercel with Neon DB.
+                Manage, design, and deploy full-stack decoupled microservices to Vercel with Neon DB.
               </p>
             </div>
             <button
@@ -656,7 +721,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
             </button>
           </div>
 
-          {/* New Project Modal / Expansion */}
+          {/* New Project Expansion */}
           {isCreating && (
             <div className="mb-8 bg-white border border-[#087E8B]/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#063B45] via-[#087E8B] to-[#FFD166]"></div>
@@ -683,7 +748,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="e.g., AnamCara Health, PulseLogix, BioNortheast AI"
+                    placeholder="e.g., AnamCara Health Cloud, PulseLogix, BioNortheast AI"
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#087E8B] focus:border-transparent outline-none text-sm font-medium text-gray-800"
@@ -704,13 +769,12 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                   />
                 </div>
 
-                {/* Quick Templates */}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="text-xs text-gray-500 font-medium">Quick Starters:</span>
                   {[
-                    { name: 'Dr. Agarwal Telehealth', idea: 'Online doctor booking portal with real-time slot calendar and WhatsApp notifications' },
-                    { name: 'Northeast CraftHub', idea: 'Direct-to-consumer marketplace for artisan handlooms from Assam and Manipur' },
-                    { name: 'SaaS Metrics Hub', idea: 'Live financial analytics platform with Neon DB serverless sync and automated reporting' }
+                    { name: 'AnamCara Health Cloud', idea: 'Decoupled patient records, telemedicine video gateway, and clinician telemetry.' },
+                    { name: 'Northeast CraftHub', idea: 'Direct-to-consumer marketplace for artisan handlooms from Assam and Manipur with microservice checkout.' },
+                    { name: 'SaaS Metrics Hub', idea: 'Live financial analytics platform with Neon DB serverless sync and automated reporting microservices.' }
                   ].map((tpl, i) => (
                     <button
                       key={i}
@@ -753,23 +817,20 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
             </div>
           )}
 
-          {/* Project List */}
+          {/* Loading or Projects Grid */}
           {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center text-gray-400">
+            <div className="flex flex-col items-center justify-center py-20">
               <RotateCw size={32} className="animate-spin text-[#087E8B] mb-3" />
-              <p className="text-sm font-medium">Querying Neon DB for your web applications...</p>
+              <p className="text-sm font-semibold text-gray-500">Loading your web applications...</p>
             </div>
           ) : projects.length === 0 ? (
-            /* Empty State */
-            <div className="border-2 border-dashed border-gray-300 rounded-3xl p-12 text-center bg-white shadow-xs">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 text-[#087E8B] flex items-center justify-center mx-auto mb-4">
+            <div className="text-center py-16 bg-white border border-dashed border-gray-300 rounded-3xl p-8">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-[#087E8B] flex items-center justify-center mx-auto mb-4">
                 <Rocket size={32} />
               </div>
-              <h3 className="text-xl font-bold text-[#063B45] mb-2">
-                No Web App Projects Found
-              </h3>
-              <p className="text-gray-500 text-sm max-w-md mx-auto mb-6">
-                Start your first project! The Gemini 3.6-Flash agent will help you conceptualize your idea, design 5 logos, build web page collages, and deploy to Vercel.
+              <h3 className="text-lg font-bold text-[#063B45] mb-1">No Projects Built Yet</h3>
+              <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
+                Start your first autonomous web application. The agent will design logos, synthesize Figma specs, enhance with Google Stitch, and scaffold decoupled microservices.
               </p>
               <button
                 onClick={() => setIsCreating(true)}
@@ -780,15 +841,15 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
               </button>
             </div>
           ) : (
-            /* Projects Grid */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {projects.map((p) => {
-                const stepNames = [
-                  '1. Ideation & Logo',
-                  '2. Collage Designs',
+                const stepLabels = [
+                  '1. Logo Design',
+                  '2. Web Page & Figma',
                   '3. Google Stitch',
-                  '4. GitHub MCP',
-                  '5. Vercel Production'
+                  '4. Coding Agent',
+                  '5. Microservices Sandbox',
+                  '6. Live Sandbox App'
                 ];
                 return (
                   <div
@@ -835,9 +896,9 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
 
                     <div className="border-t border-gray-100 pt-3">
                       <div className="flex items-center justify-between text-xs mb-2">
-                        <span className="text-gray-400 font-medium">Stage:</span>
+                        <span className="text-gray-400 font-medium">Pipeline Phase:</span>
                         <span className="font-semibold text-[#087E8B] bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          {stepNames[(p.current_step || 1) - 1]}
+                          {stepLabels[(p.current_step || 1) - 1] || `Phase ${p.current_step}`}
                         </span>
                       </div>
 
@@ -851,14 +912,14 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                             onClick={(e) => e.stopPropagation()}
                             className="text-purple-600 hover:underline flex items-center gap-1 font-mono"
                           >
-                            <span>Live Preview</span>
+                            <span>Live Sandbox</span>
                             <ExternalLink size={10} />
                           </a>
                         </div>
                       )}
 
                       <div className="mt-2 flex items-center justify-end text-xs font-bold text-[#063B45] group-hover:translate-x-1 transition-transform">
-                        <span>Continue Building</span>
+                        <span>Continue Pipeline</span>
                         <ArrowRight size={14} className="ml-1" />
                       </div>
                     </div>
@@ -869,7 +930,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
           )}
         </div>
       ) : (
-        /* ==================== DUAL CONSOLE WORKSPACE ==================== */
+        /* ==================== 6-PHASE DUAL CONSOLE WORKSPACE ==================== */
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
           
           {/* LEFT CONSOLE: WORKFLOW CONTROLS & PIPELINE (Width: 45%) */}
@@ -888,19 +949,20 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                   </div>
                 </div>
 
-                <div className="text-xs font-bold text-[#087E8B]">
-                  Phase {currentStep} of 5
+                <div className="text-xs font-bold text-[#087E8B] bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                  Phase {currentStep} of 6
                 </div>
               </div>
 
-              {/* 5-Step Progress Pills */}
-              <div className="grid grid-cols-5 gap-1 text-center">
+              {/* 6-Phase Progress Pills */}
+              <div className="grid grid-cols-6 gap-1 text-center">
                 {[
-                  { step: 1, label: 'Ideation' },
-                  { step: 2, label: 'Collages' },
-                  { step: 3, label: 'Stitch' },
-                  { step: 4, label: 'GitHub' },
-                  { step: 5, label: 'Vercel' }
+                  { step: 1, label: '1. Logo' },
+                  { step: 2, label: '2. Design' },
+                  { step: 3, label: '3. Stitch' },
+                  { step: 4, label: '4. Agent' },
+                  { step: 5, label: '5. Services' },
+                  { step: 6, label: '6. Live' }
                 ].map((s) => {
                   const isDone = (activeProject.current_step || 1) > s.step;
                   const isCurrent = currentStep === s.step;
@@ -908,12 +970,12 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                     <button
                       key={s.step}
                       onClick={() => setCurrentStep(s.step)}
-                      className={`py-1 px-1 rounded text-[11px] font-semibold transition-all ${
+                      className={`py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                         isCurrent
-                          ? 'bg-[#063B45] text-white shadow-xs'
+                          ? 'bg-[#063B45] text-white shadow-xs ring-2 ring-[#087E8B]'
                           : isDone
                           ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-gray-200 text-gray-500'
+                          : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
                       }`}
                     >
                       {s.label}
@@ -923,35 +985,36 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
               </div>
             </div>
 
-            {/* Left Console Dynamic Step Content */}
+            {/* Left Console Dynamic Phase Content */}
             <div className="p-5 flex-1 overflow-y-auto space-y-6">
               
-              {/* STEP 1: IDEATION & 5 LOGO VARIATIONS */}
+              {/* PHASE 1: IDEATION & 5 LOGO VARIATIONS */}
               {currentStep === 1 && (
                 <div className="space-y-4">
                   <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3.5">
                     <h3 className="text-xs font-bold text-[#063B45] flex items-center gap-1.5 uppercase tracking-wider mb-1">
                       <Sparkles size={14} className="text-[#087E8B]" />
-                      Idea Architecture & 5 Logo Options
+                      Phase 1: Brand Logo Options
                     </h3>
                     <p className="text-xs text-gray-600">
-                      Gemini 3.6-Flash has analyzed your idea and formulated 5 distinct brand logos. Select your favorite logo to proceed to Web Application Collage Design.
+                      Click any logo variation below to load it into the <strong>Right Canvas</strong> for inspection. When satisfied, click the prominent <strong>Approve Logo</strong> button on the canvas to unlock Web Page Design.
                     </p>
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-bold text-gray-700 mb-2">Select 1 of 5 Generated Logos:</h4>
+                    <h4 className="text-xs font-bold text-gray-700 mb-2">Select a Logo to Inspect:</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {(activeProject.logos || []).map((logo) => {
-                        const isSelected = activeProject.selected_logo?.id === logo.id;
+                        const isSelected = (activeProject.pending_logo_preview?.id || activeProject.selected_logo?.id) === logo.id;
+                        const isApproved = activeProject.selected_logo?.id === logo.id;
                         return (
                           <div
                             key={logo.id}
-                            onClick={() => handleSelectLogo(logo)}
+                            onClick={() => handlePreviewLogo(logo)}
                             className={`border-2 rounded-xl p-3 cursor-pointer transition-all flex flex-col justify-between ${
                               isSelected
                                 ? 'border-[#087E8B] bg-emerald-50/50 shadow-md ring-2 ring-[#087E8B]/20'
-                                : 'border-gray-200 hover:border-gray-300 bg-white hover:shadow-sm'
+                                : 'border-gray-200 hover:border-gray-300 bg-white hover:shadow-xs'
                             }`}
                           >
                             <div className="w-full h-24 bg-gray-50 rounded-lg flex items-center justify-center p-2 mb-2">
@@ -963,7 +1026,11 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                             <div>
                               <div className="flex items-center justify-between">
                                 <span className="font-bold text-xs text-gray-900">{logo.name}</span>
-                                {isSelected && <CheckCircle2 size={16} className="text-[#087E8B]" />}
+                                {isApproved ? (
+                                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">Approved</span>
+                                ) : isSelected ? (
+                                  <span className="text-[10px] bg-cyan-100 text-cyan-800 font-bold px-1.5 py-0.5 rounded">In Canvas</span>
+                                ) : null}
                               </div>
                               <span className="text-[10px] text-gray-500">{logo.style}</span>
                             </div>
@@ -975,69 +1042,190 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                 </div>
               )}
 
-              {/* STEP 2: 5 COLLAGE DESIGNS */}
+              {/* PHASE 2: WEB PAGE DESIGN & FIGMA STUDIO */}
               {currentStep === 2 && (
                 <div className="space-y-4">
                   <div className="bg-purple-50/50 border border-purple-200 rounded-xl p-3.5">
                     <h3 className="text-xs font-bold text-purple-900 flex items-center gap-1.5 uppercase tracking-wider mb-1">
                       <Layers size={14} className="text-purple-600" />
-                      Web Application Design Collages
+                      Phase 2: Web Page Design & Figma
                     </h3>
                     <p className="text-xs text-gray-600">
-                      Our design agent paired your selected logo with your technical specifications to render 5 distinct collage layout themes. Choose one to send to Google Stitch.
+                      Explore AI layout collages or inspect Figma design system tokens. Click any theme to load its wireframe in the Right Canvas, then click <strong>Approve Web Design</strong> to advance to Google Stitch.
                     </p>
                   </div>
 
-                  <div className="space-y-3">
-                    {(activeProject.collages || []).map((col) => {
-                      const isSelected = activeProject.selected_collage?.id === col.id;
-                      return (
-                        <div
-                          key={col.id}
-                          onClick={() => handleSelectCollage(col)}
-                          className={`border-2 rounded-xl p-4 cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-[#087E8B] bg-emerald-50/30 shadow-md ring-2 ring-[#087E8B]/20'
-                              : 'border-gray-200 hover:border-gray-300 bg-white'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <div>
-                              <h4 className="font-bold text-sm text-[#063B45]">{col.title}</h4>
-                              <p className="text-xs text-gray-500">{col.tagline}</p>
+                  {/* Sub-Tabs: Collages vs Figma */}
+                  <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
+                    <button
+                      onClick={() => setDesignSubTab('collages')}
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                        designSubTab === 'collages'
+                          ? 'bg-white text-[#063B45] shadow-xs'
+                          : 'text-gray-500 hover:text-gray-800'
+                      }`}
+                    >
+                      AI Design Collages (5 Themes)
+                    </button>
+                    <button
+                      onClick={() => setDesignSubTab('figma')}
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                        designSubTab === 'figma'
+                          ? 'bg-purple-700 text-white shadow-xs'
+                          : 'text-gray-500 hover:text-gray-800'
+                      }`}
+                    >
+                      <Share2 size={13} />
+                      <span>Figma Studio Tokens</span>
+                    </button>
+                  </div>
+
+                  {designSubTab === 'collages' ? (
+                    <div className="space-y-3">
+                      {(activeProject.collages || []).map((col) => {
+                        const isSelected = (activeProject.pending_collage_preview?.id || activeProject.selected_collage?.id) === col.id;
+                        const isApproved = activeProject.selected_collage?.id === col.id;
+                        return (
+                          <div
+                            key={col.id}
+                            onClick={() => handlePreviewCollage(col)}
+                            className={`border-2 rounded-xl p-3.5 cursor-pointer transition-all ${
+                              isSelected
+                                ? 'border-purple-600 bg-purple-50/40 shadow-md ring-2 ring-purple-600/20'
+                                : 'border-gray-200 hover:border-gray-300 bg-white'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between mb-2">
+                              <div>
+                                <h4 className="font-bold text-sm text-[#063B45]">{col.title}</h4>
+                                <p className="text-xs text-gray-500">{col.tagline}</p>
+                              </div>
+                              {isApproved ? (
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">Approved</span>
+                              ) : isSelected ? (
+                                <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded">In Canvas</span>
+                              ) : null}
                             </div>
-                            {isSelected && <CheckCircle2 size={18} className="text-[#087E8B]" />}
-                          </div>
 
-                          <div className="w-full mb-3 rounded-lg overflow-hidden border border-gray-100">
-                            <div dangerouslySetInnerHTML={{ __html: col.layout_preview_svg }} />
-                          </div>
+                            <div className="w-full mb-3 rounded-lg overflow-hidden border border-gray-100">
+                              <div dangerouslySetInnerHTML={{ __html: col.layout_preview_svg }} />
+                            </div>
 
-                          <div className="flex flex-wrap gap-1">
-                            {col.components.map((comp, ci) => (
-                              <span key={ci} className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
-                                {comp}
-                              </span>
-                            ))}
+                            <div className="flex flex-wrap gap-1">
+                              {col.components.map((comp, ci) => (
+                                <span key={ci} className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+                                  {comp}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* Figma Studio Tab */
+                    <div className="space-y-4 border border-purple-200 rounded-2xl p-4 bg-purple-50/20">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-purple-700 text-white flex items-center justify-center font-bold text-xs">
+                            F
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-bold text-purple-900">Figma Design System</h4>
+                            <p className="text-[11px] text-gray-500 font-mono">Tokens synchronized with brand palette</p>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                        <a
+                          href={activeProject.figma_design?.figma_url || '#'}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-purple-700 hover:underline flex items-center gap-1 font-bold"
+                        >
+                          <span>Open Figma</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-gray-700">Figma File or Frame Link (Optional):</label>
+                        <input
+                          type="text"
+                          value={figmaUrlInput}
+                          onChange={(e) => setFigmaUrlInput(e.target.value)}
+                          placeholder="https://figma.com/file/..."
+                          className="w-full px-3 py-2 text-xs border border-purple-200 rounded-xl bg-white font-mono outline-none focus:border-purple-600"
+                        />
+                        <p className="text-[10px] text-gray-500">Attach an existing Figma community or workspace template to sync frame layouts.</p>
+                      </div>
+
+                      <div className="space-y-2 pt-2 border-t border-purple-100">
+                        <h5 className="text-[11px] font-bold text-gray-700 uppercase">Figma Design System Tokens:</h5>
+                        <div className="grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="p-2 bg-white rounded-lg border border-gray-200">
+                            <span className="text-gray-400 block text-[10px]">Primary Color</span>
+                            <span className="font-mono font-bold text-[#087E8B]">
+                              {activeProject.selected_logo?.colors?.primary || '#087E8B'}
+                            </span>
+                          </div>
+                          <div className="p-2 bg-white rounded-lg border border-gray-200">
+                            <span className="text-gray-400 block text-[10px]">Accent Color</span>
+                            <span className="font-mono font-bold text-[#00F5D4]">
+                              {activeProject.selected_logo?.colors?.accent || '#00F5D4'}
+                            </span>
+                          </div>
+                          <div className="p-2 bg-white rounded-lg border border-gray-200">
+                            <span className="text-gray-400 block text-[10px]">Typography (Display)</span>
+                            <span className="font-semibold text-gray-800">Outfit 48px Bold</span>
+                          </div>
+                          <div className="p-2 bg-white rounded-lg border border-gray-200">
+                            <span className="text-gray-400 block text-[10px]">Typography (Body)</span>
+                            <span className="font-semibold text-gray-800">Inter 14px Medium</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* STEP 3: GOOGLE STITCH ENHANCEMENT */}
+              {/* PHASE 3: GOOGLE STITCH ENHANCEMENT */}
               {currentStep === 3 && (
                 <div className="space-y-4">
                   <div className="bg-cyan-50/50 border border-cyan-200 rounded-xl p-3.5">
                     <h3 className="text-xs font-bold text-cyan-900 flex items-center gap-1.5 uppercase tracking-wider mb-1">
                       <Globe size={14} className="text-cyan-600" />
-                      Google Stitch Authorization & Enhancement
+                      Phase 3: Google Stitch Enhancement
                     </h3>
                     <p className="text-xs text-gray-600">
-                      Connect to Google Stitch with social login authorization. Stitch generates multi-page wireframes and applies design enhancements.
+                      Google Stitch synthesizes 5 responsive multi-page screens based on your approved brand and layout tokens.
                     </p>
+                  </div>
+
+                  {/* Google OAuth Verification Banner */}
+                  <div className="p-3.5 rounded-xl border bg-white flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+                        G
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-gray-900">Google OAuth Identity</div>
+                        <div className="text-[11px] text-gray-500">
+                          {currentUser ? `Signed in as ${currentUser.email}` : 'Sign in with Google OAuth to authorize Stitch'}
+                        </div>
+                      </div>
+                    </div>
+                    {currentUser ? (
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full uppercase flex items-center gap-1">
+                        <Check size={11} /> Verified
+                      </span>
+                    ) : (
+                      <button
+                        onClick={onOpenAuth}
+                        className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        Google Login
+                      </button>
+                    )}
                   </div>
 
                   {activeProject.stitch_status !== 'enhanced' ? (
@@ -1047,7 +1235,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                       </div>
                       <h4 className="font-bold text-sm text-gray-800">Authorize Google Stitch Engine</h4>
                       <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                        Authorize with social login to generate individual page screens (Landing, Dashboard, Studio, Analytics, Settings).
+                        Synthesize tailored multi-page screens (Landing, Dashboard, Studio, Analytics, Settings).
                       </p>
                       <button
                         onClick={handleRunStitchEnhance}
@@ -1062,7 +1250,7 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                         ) : (
                           <>
                             <Check size={14} />
-                            <span>Authorize & Generate Enhanced Screens</span>
+                            <span>Generate Enhanced Screens</span>
                           </>
                         )}
                       </button>
@@ -1077,8 +1265,14 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                         </span>
                       </div>
 
-                      {(activeProject.stitch_screens || []).map((scr) => (
-                        <div key={scr.id} className="border border-gray-200 rounded-xl p-3.5 bg-white shadow-2xs">
+                      {(activeProject.stitch_screens || []).map((scr, idx) => (
+                        <div
+                          key={scr.id}
+                          onClick={() => setSelectedScreenIndex(idx)}
+                          className={`border rounded-xl p-3 bg-white shadow-2xs cursor-pointer transition-all ${
+                            selectedScreenIndex === idx ? 'border-[#087E8B] ring-2 ring-[#087E8B]/20' : 'border-gray-200 hover:border-gray-300'
+                          }`}
+                        >
                           <div className="flex items-center justify-between mb-1.5">
                             <span className="font-bold text-xs text-[#063B45]">{scr.page_name}</span>
                             <span className="text-[10px] bg-emerald-50 text-emerald-700 font-mono px-2 py-0.5 rounded">
@@ -1098,11 +1292,10 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                       ))}
 
                       <button
-                        onClick={handleSelectFinalScreens}
-                        disabled={aiGenerating}
+                        onClick={handleProceedToCodingAgent}
                         className="w-full mt-4 py-2.5 bg-[#063B45] hover:bg-[#087E8B] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        <span>Approve Final Screens & Open GitHub MCP</span>
+                        <span>Approve Screens & Proceed to Coding Agent</span>
                         <ChevronRight size={14} />
                       </button>
                     </div>
@@ -1110,126 +1303,231 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                 </div>
               )}
 
-              {/* STEP 4: GITHUB MCP & HUMAN-IN-THE-LOOP */}
+              {/* PHASE 4: CODING AGENT SELECTION */}
               {currentStep === 4 && (
+                <div className="space-y-4">
+                  <div className="bg-indigo-50/60 border border-indigo-200 rounded-xl p-3.5">
+                    <h3 className="text-xs font-bold text-indigo-900 flex items-center gap-1.5 uppercase tracking-wider mb-1">
+                      <Cpu size={14} className="text-indigo-600" />
+                      Phase 4: Select Coding Agent
+                    </h3>
+                    <p className="text-xs text-gray-600">
+                      Select an autonomous coding agent to scaffold your independent microservices. <strong>Gemini 3.8 Flash Medium</strong> is pre-selected by default with the highest token velocity and native microservice templates.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {DEFAULT_CODING_AGENTS.map((agent) => {
+                      const isSelected = selectedAgentOption.id === agent.id;
+                      return (
+                        <div
+                          key={agent.id}
+                          onClick={() => setSelectedAgentOption(agent)}
+                          className={`border-2 rounded-xl p-4 cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-indigo-600 bg-indigo-50/30 shadow-md ring-2 ring-indigo-600/20'
+                              : 'border-gray-200 hover:border-gray-300 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">
+                                {agent.avatar}
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <h4 className="font-bold text-xs text-gray-900">{agent.name}</h4>
+                                  {agent.badge && (
+                                    <span className="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full">
+                                      {agent.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-gray-400 font-mono">{agent.model}</span>
+                              </div>
+                            </div>
+                            {isSelected && <CheckCircle2 size={18} className="text-indigo-600" />}
+                          </div>
+
+                          <p className="text-xs text-gray-600 mb-2">{agent.description}</p>
+
+                          <div className="flex items-center gap-2 mb-2">
+                            <Activity size={12} className="text-emerald-600" />
+                            <span className="text-[11px] font-bold text-emerald-700 font-mono">{agent.token_velocity}</span>
+                          </div>
+
+                          <div className="space-y-1 bg-white/70 rounded-lg p-2 border border-gray-100">
+                            {agent.capabilities.map((cap, ci) => (
+                              <div key={ci} className="text-[11px] text-gray-600 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                                <span>{cap}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    onClick={() => handleSelectCodingAgent(selectedAgentOption)}
+                    disabled={aiGenerating}
+                    className="w-full mt-4 py-2.5 bg-gradient-to-r from-[#063B45] to-[#087E8B] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {aiGenerating ? (
+                      <>
+                        <RotateCw size={14} className="animate-spin" />
+                        <span>Initializing Microservices with {selectedAgentOption.name}...</span>
+                      </>
+                    ) : (
+                      <>
+                        <GitBranch size={14} />
+                        <span>Confirm {selectedAgentOption.name} & Open GitHub MCP</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* PHASE 5: GITHUB MCP & MICROSERVICES SANDBOX */}
+              {currentStep === 5 && (
                 <div className="space-y-4">
                   <div className="bg-slate-900 text-white rounded-xl p-3.5">
                     <h3 className="text-xs font-bold text-[#FFD166] flex items-center gap-1.5 uppercase tracking-wider mb-1">
                       <Code2 size={14} />
-                      GitHub MCP Integration & Human-in-the-Loop
+                      Phase 5: GitHub MCP & Microservices Sandbox
                     </h3>
                     <p className="text-xs text-gray-300">
-                      The GitHub MCP tool links your repository, organizes modular feature branches, and waits for your human review before merging into the develop branch.
+                      Creates repository <span className="font-mono text-[#FFD166]">{activeProject.name.toLowerCase().replace(/\s+/g, '-')}</span>, stages decoupled microservices in sandbox, and opens a formal PR to <span className="font-mono text-cyan-400">develop</span>.
                     </p>
                   </div>
 
-                  {!activeProject.github_repo ? (
-                    <div className="border border-gray-200 rounded-xl p-6 text-center bg-gray-50 space-y-3">
-                      <GitBranch size={28} className="mx-auto text-gray-600" />
-                      <h4 className="font-bold text-sm text-gray-800">Initialize GitHub Repository</h4>
-                      <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                        Create repository <span className="font-mono font-bold text-[#063B45]">{activeProject.name.toLowerCase().replace(/\s+/g, '-')}</span> and establish feature branch hierarchy.
-                      </p>
-                      <button
-                        onClick={handleCreateGitHubRepo}
-                        disabled={aiGenerating}
-                        className="px-5 py-2.5 bg-[#063B45] hover:bg-[#087E8B] text-white rounded-xl text-xs font-bold shadow-md transition-all inline-flex items-center gap-2 cursor-pointer"
-                      >
-                        {aiGenerating ? <RotateCw size={14} className="animate-spin" /> : <GitPullRequest size={14} />}
-                        <span>Create Repo & Feature Branches via MCP</span>
-                      </button>
+                  {/* GitHub Repo Status */}
+                  <div className="flex items-center justify-between p-3.5 bg-gray-50 border border-gray-200 rounded-xl text-xs">
+                    <div className="flex items-center gap-2">
+                      <GitBranch size={16} className="text-[#087E8B]" />
+                      <div>
+                        <div className="font-bold text-gray-900">
+                          {activeProject.github_repo?.full_name || `${activeProject.name.toLowerCase().replace(/\s+/g, '-')}`}
+                        </div>
+                        <span className="text-[10px] text-gray-400 font-mono">Target branch: develop</span>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-xl">
-                        <div className="flex items-center gap-2">
-                          <Code2 size={16} className="text-gray-700" />
-                          <span className="text-xs font-mono font-bold text-gray-800">
-                            {activeProject.github_repo.full_name}
+                    {activeProject.github_repo?.html_url && (
+                      <a
+                        href={activeProject.github_repo.html_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#087E8B] hover:underline flex items-center gap-1 font-bold text-[11px]"
+                      >
+                        <span>GitHub</span>
+                        <ExternalLink size={11} />
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Decoupled Microservices Cards */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-gray-700">Decoupled Microservices Architecture:</h4>
+                    
+                    <div className="p-3 bg-white border border-gray-200 rounded-xl space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-[#063B45] flex items-center gap-1.5">
+                          <Laptop size={13} className="text-[#087E8B]" /> UI Service
+                        </span>
+                        <span className="text-[10px] bg-blue-50 text-blue-700 font-mono px-1.5 py-0.5 rounded font-bold">Port 3000</span>
+                      </div>
+                      <p className="text-[11px] text-gray-500">Vite 6 + React 19 + TailwindCSS decoupled presentation layer</p>
+                    </div>
+
+                    <div className="p-3 bg-white border border-gray-200 rounded-xl space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-[#063B45] flex items-center gap-1.5">
+                          <Server size={13} className="text-emerald-600" /> Backend Service
+                        </span>
+                        <span className="text-[10px] bg-emerald-50 text-emerald-700 font-mono px-1.5 py-0.5 rounded font-bold">Port 8001</span>
+                      </div>
+                      <p className="text-[11px] text-gray-500">FastAPI async domain logic & Neon Serverless Postgres persistence</p>
+                    </div>
+
+                    <div className="p-3 bg-white border border-gray-200 rounded-xl space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-[#063B45] flex items-center gap-1.5">
+                          <Box size={13} className="text-purple-600" /> API Gateway
+                        </span>
+                        <span className="text-[10px] bg-purple-50 text-purple-700 font-mono px-1.5 py-0.5 rounded font-bold">Port 8080</span>
+                      </div>
+                      <p className="text-[11px] text-gray-500">Reverse proxy, CORS, and Google OAuth JWT validation contracts</p>
+                    </div>
+                  </div>
+
+                  {/* Human-in-the-Loop Pull Request Review Card */}
+                  <div className="p-4 bg-emerald-50/70 border border-emerald-300 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <GitPullRequest size={18} className="text-emerald-700" />
+                        <div>
+                          <div className="font-bold text-xs text-emerald-900">
+                            Pull Request: Merge feature/microservices-arch into develop
+                          </div>
+                          <span className="text-[10px] text-emerald-700 font-mono">
+                            Human-in-the-Loop Review Gate
                           </span>
                         </div>
-                        <a
-                          href={activeProject.github_repo.html_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs text-purple-600 hover:underline flex items-center gap-1 font-semibold"
-                        >
-                          <span>Open Git</span>
-                          <ExternalLink size={12} />
-                        </a>
                       </div>
+                      <span className="text-[10px] bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded-full uppercase">
+                        Ready
+                      </span>
+                    </div>
 
-                      <div className="flex items-center justify-between pt-1">
-                        <h4 className="text-xs font-bold text-gray-700">Feature Branches (Human-in-the-Loop):</h4>
-                        <span className="text-[10px] text-gray-400 font-mono">Target: develop</span>
-                      </div>
+                    <p className="text-xs text-gray-600">
+                      {activeProject.microservices_architecture?.pull_request?.summary ||
+                        'Decoupled UI service, Backend service, and API gateway code verified in sandbox. Inspect files on the Right Canvas and approve merge.'}
+                    </p>
 
-                      {(activeProject.github_branches || []).map((branch) => {
-                        const isMerged = branch.status === 'merged_to_develop';
-                        return (
-                          <div key={branch.name} className="border border-gray-200 rounded-xl p-3 bg-white space-y-2">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
-                                <GitBranch size={14} className="text-[#087E8B]" />
-                                <span className="font-mono font-bold text-xs text-gray-900">{branch.name}</span>
-                              </div>
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                  isMerged
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {isMerged ? 'Merged to develop' : 'Pending Approval'}
-                              </span>
-                            </div>
-
-                            <p className="text-xs text-gray-500">{branch.description}</p>
-
-                            <div className="flex items-center justify-between pt-1 text-[11px] border-t border-gray-100">
-                              <span className="text-gray-400 font-mono">{branch.changes_summary}</span>
-                              {!isMerged ? (
-                                <button
-                                  onClick={() => handleMergeBranch(branch.name)}
-                                  disabled={aiGenerating}
-                                  className="px-3 py-1 bg-[#087E8B] hover:bg-[#063B45] text-white rounded-lg font-bold text-[10px] transition-all flex items-center gap-1 cursor-pointer"
-                                >
-                                  <ShieldCheck size={12} />
-                                  <span>Approve & Merge</span>
-                                </button>
-                              ) : (
-                                <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                                  <Check size={12} />
-                                  <span>Merged</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="flex flex-col gap-2 pt-1">
+                      <button
+                        onClick={handleApprovePR}
+                        disabled={aiGenerating}
+                        className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {aiGenerating ? (
+                          <>
+                            <RotateCw size={14} className="animate-spin" />
+                            <span>Merging into develop & opening Vercel...</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck size={15} />
+                            <span>Approve Merge to Develop & Deploy Live</span>
+                          </>
+                        )}
+                      </button>
 
                       <button
-                        onClick={() => setCurrentStep(5)}
-                        className="w-full mt-4 py-2.5 bg-[#063B45] hover:bg-[#087E8B] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        onClick={handleImplementMicroservices}
+                        disabled={aiGenerating}
+                        className="w-full py-2 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        title="Re-run coding agent to update microservices codebase in sandbox"
                       >
-                        <span>Proceed to Vercel Deployment Tab</span>
-                        <ChevronRight size={14} />
+                        <RotateCw size={13} className={aiGenerating ? "animate-spin" : ""} />
+                        <span>Re-Scaffold Microservices in Sandbox</span>
                       </button>
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
 
-              {/* STEP 5: VERCEL MCP & PRODUCTION PROMOTION */}
-              {currentStep === 5 && (
+              {/* PHASE 6: VERCEL MCP & PRODUCTION PROMOTION */}
+              {currentStep === 6 && (
                 <div className="space-y-4">
                   <div className="bg-black text-white rounded-xl p-3.5">
                     <h3 className="text-xs font-bold text-white flex items-center gap-1.5 uppercase tracking-wider mb-1">
                       <Terminal size={14} className="text-cyan-400" />
-                      Vercel Deployment & Production Promotion
+                      Phase 6: Vercel Live Preview & Production
                     </h3>
                     <p className="text-xs text-gray-400">
-                      The Vercel MCP tool syncs with your <span className="text-cyan-400 font-mono">develop</span> branch, deploys a preview version, and allows one-click promotion to production.
+                      The live interactive sandbox application is rendered on the Right Canvas with real-time UI widgets, mock API responses, and database telemetry.
                     </p>
                   </div>
 
@@ -1403,10 +1701,10 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                   <div
                     className={`transition-all duration-300 bg-white border border-gray-300 rounded-2xl shadow-xl overflow-hidden flex flex-col ${
                       deviceMode === 'desktop'
-                        ? 'w-full min-h-[500px]'
+                        ? 'w-full min-h-[520px]'
                         : deviceMode === 'tablet'
-                        ? 'w-[480px] min-h-[500px]'
-                        : 'w-[320px] min-h-[500px]'
+                        ? 'w-[480px] min-h-[520px]'
+                        : 'w-[320px] min-h-[520px]'
                     }`}
                   >
                     {/* Simulated Browser URL Bar */}
@@ -1424,78 +1722,459 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
                     {/* Canvas Stage Content depending on current active step */}
                     <div className="p-6 flex-1 flex flex-col items-center justify-center bg-[#FAFAFA]">
                       
-                      {/* If Vercel Live or Preview exists, show preview card */}
-                      {activeProject.vercel_project?.preview_url ? (
-                        <div className="w-full text-center space-y-4">
-                          <div className="w-20 h-20 mx-auto rounded-2xl overflow-hidden shadow-md">
-                            {activeProject.selected_logo && (
-                              <div
-                                className="w-full h-full"
-                                dangerouslySetInnerHTML={{ __html: activeProject.selected_logo.svg }}
-                              />
-                            )}
-                          </div>
-                          <h3 className="text-lg font-black text-[#063B45]">{activeProject.name}</h3>
-                          <p className="text-xs text-gray-500 max-w-sm mx-auto">{activeProject.summary_idea}</p>
-
-                          <div className="p-4 bg-white border border-emerald-200 rounded-xl shadow-xs max-w-sm mx-auto text-left space-y-2">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-gray-700">Deployment Status:</span>
-                              <span className="text-emerald-600 font-bold">READY (Vercel)</span>
-                            </div>
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-gray-700">Database:</span>
-                              <span className="text-[#087E8B] font-bold">Neon Serverless Postgres</span>
-                            </div>
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-gray-700">AI Model:</span>
-                              <span className="text-purple-600 font-bold">Gemini 3.6-Flash</span>
-                            </div>
-                          </div>
-
-                          <a
-                            href={activeProject.vercel_project.preview_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#063B45] text-white text-xs font-bold rounded-xl hover:bg-[#087E8B] shadow-md transition-all"
-                          >
-                            <span>Launch Live Web Application</span>
-                            <ExternalLink size={14} />
-                          </a>
-                        </div>
-                      ) : activeProject.selected_collage ? (
-                        /* Selected Collage Preview */
-                        <div className="w-full space-y-4">
+                      {/* ================= PHASE 1 CANVAS: LOGO INSPECTOR & APPROVAL GATE ================= */}
+                      {currentStep === 1 && currentLogoPreview && (
+                        <div className="w-full max-w-md mx-auto text-center space-y-4 animate-in fade-in zoom-in-95 duration-150">
                           <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-                            <span className="text-xs font-bold text-gray-700">Selected Layout:</span>
-                            <span className="text-xs font-bold text-[#087E8B]">{activeProject.selected_collage.title}</span>
+                            <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Logo Visual Inspector</span>
+                            <span className="text-[11px] font-bold text-[#087E8B] bg-emerald-50 px-2 py-0.5 rounded-full">
+                              {currentLogoPreview.style}
+                            </span>
                           </div>
-                          <div
-                            className="w-full rounded-xl overflow-hidden shadow-md"
-                            dangerouslySetInnerHTML={{ __html: activeProject.selected_collage.layout_preview_svg }}
-                          />
-                        </div>
-                      ) : activeProject.selected_logo ? (
-                        /* Selected Logo Preview */
-                        <div className="text-center space-y-3">
-                          <span className="text-xs text-gray-400 font-medium">Selected Logo Design</span>
-                          <div className="w-40 h-40 mx-auto rounded-2xl overflow-hidden shadow-lg border border-gray-200">
+
+                          {/* High-Res Vector Glyph */}
+                          <div className="w-48 h-48 mx-auto rounded-3xl overflow-hidden shadow-xl border border-gray-200 bg-white p-3 flex items-center justify-center group hover:scale-105 transition-transform">
                             <div
-                              className="w-full h-full"
-                              dangerouslySetInnerHTML={{ __html: activeProject.selected_logo.svg }}
+                              className="w-40 h-40"
+                              dangerouslySetInnerHTML={{ __html: currentLogoPreview.svg }}
                             />
                           </div>
-                          <h4 className="font-bold text-sm text-[#063B45]">{activeProject.selected_logo.name}</h4>
-                          <span className="text-xs text-gray-500">{activeProject.selected_logo.style}</span>
+
+                          <div>
+                            <h3 className="text-lg font-black text-[#063B45]">{currentLogoPreview.name}</h3>
+                            <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1">{currentLogoPreview.concept}</p>
+                          </div>
+
+                          {/* Color Palette Swatches */}
+                          <div className="p-3 bg-white border border-gray-200 rounded-2xl shadow-2xs space-y-2 text-left">
+                            <span className="text-[11px] font-bold text-gray-700 uppercase tracking-wider block">Palette Swatches:</span>
+                            <div className="grid grid-cols-3 gap-2">
+                              {Object.entries(currentLogoPreview.colors || {}).map(([key, hex]) => (
+                                <div
+                                  key={key}
+                                  onClick={() => copyToClipboard(hex, `${key} color`)}
+                                  className="p-2 rounded-xl border border-gray-100 bg-gray-50 flex items-center gap-2 cursor-pointer hover:bg-gray-100 transition-colors"
+                                  title="Click to copy hex"
+                                >
+                                  <div className="w-5 h-5 rounded-lg border border-gray-300 shadow-2xs" style={{ backgroundColor: hex }}></div>
+                                  <div>
+                                    <span className="block text-[9px] uppercase text-gray-400 font-bold">{key}</span>
+                                    <span className="font-mono text-[10px] font-bold text-gray-800">{hex}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Approval Gate Button */}
+                          <button
+                            onClick={() => handleApproveLogo(currentLogoPreview)}
+                            disabled={aiGenerating}
+                            className="w-full py-3 bg-gradient-to-r from-[#063B45] to-[#087E8B] hover:from-[#087E8B] hover:to-[#063B45] text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <CheckCircle2 size={16} className="text-[#FFD166]" />
+                            <span>Approve Logo & Proceed to Web Design</span>
+                          </button>
                         </div>
-                      ) : (
-                        /* Default Ideation Hero Preview */
-                        <div className="text-center space-y-3 py-10">
-                          <Palette size={48} className="mx-auto text-gray-300" />
-                          <h4 className="font-bold text-sm text-gray-700">Visual Stage Ready</h4>
-                          <p className="text-xs text-gray-500 max-w-xs mx-auto">
-                            Choose a logo in the Left Console to watch the real-time visual canvas update.
-                          </p>
+                      )}
+
+                      {/* ================= PHASE 2 CANVAS: WEB DESIGN & FIGMA INSPECTOR ================= */}
+                      {currentStep === 2 && currentCollagePreview && (
+                        <div className="w-full space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                          <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                            <div>
+                              <span className="text-xs font-bold text-gray-700">Selected Layout Theme:</span>
+                              <h4 className="text-sm font-black text-[#063B45]">{currentCollagePreview.title}</h4>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
+                                {currentCollagePreview.theme}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Layout Wireframe Preview */}
+                          <div
+                            className="w-full rounded-2xl overflow-hidden shadow-md border border-gray-200"
+                            dangerouslySetInnerHTML={{ __html: currentCollagePreview.layout_preview_svg }}
+                          />
+
+                          {/* Components & Tokens Bar */}
+                          <div className="p-3 bg-white border border-gray-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="text-gray-500 text-[11px]">{currentCollagePreview.tagline}</span>
+                            <div className="flex items-center gap-1.5">
+                              {currentCollagePreview.color_palette.map((c, i) => (
+                                <span
+                                  key={i}
+                                  className="w-4 h-4 rounded-full border border-gray-300 shadow-2xs"
+                                  style={{ backgroundColor: c }}
+                                  title={c}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Approval Gate Button */}
+                          <button
+                            onClick={() => handleApproveWebDesign(currentCollagePreview)}
+                            disabled={aiGenerating}
+                            className="w-full py-3 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <CheckCircle2 size={16} className="text-[#00F5D4]" />
+                            <span>Approve Web Design & Proceed to Google Stitch</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* ================= PHASE 3 CANVAS: GOOGLE STITCH MULTI-PAGE SCREENS ================= */}
+                      {currentStep === 3 && activeProject.stitch_screens && activeProject.stitch_screens.length > 0 && (
+                        <div className="w-full space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                          <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                            <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Google Stitch Screen Inspector</span>
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              5 Pages Ready
+                            </span>
+                          </div>
+
+                          {/* Screen Navigation Tabs */}
+                          <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl overflow-x-auto">
+                            {activeProject.stitch_screens.map((scr, idx) => (
+                              <button
+                                key={scr.id}
+                                onClick={() => setSelectedScreenIndex(idx)}
+                                className={`px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                                  selectedScreenIndex === idx
+                                    ? 'bg-[#063B45] text-white shadow-xs'
+                                    : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                              >
+                                {scr.page_name.split('&')[0].trim()}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Screen Preview Detail Card */}
+                          {activeProject.stitch_screens[selectedScreenIndex] && (
+                            <div className="p-5 bg-white border border-gray-200 rounded-2xl shadow-sm space-y-3">
+                              <div className="flex items-center justify-between">
+                                <h4 className="font-black text-sm text-[#063B45]">
+                                  {activeProject.stitch_screens[selectedScreenIndex].page_name}
+                                </h4>
+                                <span className="text-xs font-mono text-gray-400">
+                                  {activeProject.stitch_screens[selectedScreenIndex].id}
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-600">
+                                {activeProject.stitch_screens[selectedScreenIndex].purpose}
+                              </p>
+
+                              <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                <span className="text-[11px] font-bold text-gray-700 uppercase block mb-1">Visual Mockup Architecture:</span>
+                                <p className="text-xs text-gray-700 italic">
+                                  "{activeProject.stitch_screens[selectedScreenIndex].mockup_preview}"
+                                </p>
+                              </div>
+
+                              <div className="space-y-1">
+                                <span className="text-[11px] font-bold text-gray-700 uppercase block">Feature Enhancements:</span>
+                                {activeProject.stitch_screens[selectedScreenIndex].enhancements.map((enh, i) => (
+                                  <div key={i} className="text-xs text-gray-700 flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#087E8B]"></span>
+                                    <span>{enh}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Approval Gate Button */}
+                          <button
+                            onClick={handleProceedToCodingAgent}
+                            className="w-full py-3 bg-[#063B45] hover:bg-[#087E8B] text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <span>Approve All 5 Screens & Select Coding Agent</span>
+                            <ChevronRight size={16} />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* ================= PHASE 4 CANVAS: CODING AGENT CAPABILITY BREAKDOWN ================= */}
+                      {currentStep === 4 && (
+                        <div className="w-full max-w-md mx-auto space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                          <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                            <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Agent Architecture Breakdown</span>
+                            <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
+                              {selectedAgentOption.model}
+                            </span>
+                          </div>
+
+                          <div className="p-5 bg-white border border-indigo-200 rounded-2xl shadow-md space-y-3 text-left">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg font-bold">
+                                {selectedAgentOption.avatar}
+                              </div>
+                              <div>
+                                <h4 className="font-black text-sm text-gray-900">{selectedAgentOption.name}</h4>
+                                <span className="text-xs text-emerald-600 font-mono font-bold">{selectedAgentOption.token_velocity}</span>
+                              </div>
+                            </div>
+
+                            <p className="text-xs text-gray-600 leading-relaxed">{selectedAgentOption.description}</p>
+
+                            <div className="p-3 bg-gray-50 rounded-xl border border-gray-100 space-y-1">
+                              <span className="text-[10px] font-bold text-gray-500 uppercase">Architecture Focus:</span>
+                              <p className="text-xs font-bold text-[#063B45]">{selectedAgentOption.architecture_focus}</p>
+                            </div>
+
+                            <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-1">
+                              <span className="text-[10px] font-bold text-indigo-800 uppercase">Microservices Template:</span>
+                              <p className="text-xs font-mono text-indigo-900">{selectedAgentOption.microservices_template}</p>
+                            </div>
+                          </div>
+
+                          {/* Approval Gate Button */}
+                          <button
+                            onClick={() => handleSelectCodingAgent(selectedAgentOption)}
+                            disabled={aiGenerating}
+                            className="w-full py-3 bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <GitBranch size={16} />
+                            <span>Confirm {selectedAgentOption.name} & Create GitHub Repository</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* ================= PHASE 5 CANVAS: MICROSERVICES ARCHITECTURE INSPECTOR ================= */}
+                      {currentStep === 5 && (
+                        <div className="w-full space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                          <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                            <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Microservices Codebase Inspector</span>
+                            <span className="text-[11px] font-mono font-bold text-[#087E8B]">
+                              feature/microservices-arch
+                            </span>
+                          </div>
+
+                          {/* Microservice Tabs */}
+                          <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
+                            {[
+                              { id: 'ui', label: 'ui-service (3000)' },
+                              { id: 'backend', label: 'backend-service (8001)' },
+                              { id: 'api', label: 'api-gateway (8080)' },
+                              { id: 'pr', label: 'PR #1 Review' }
+                            ].map((tab) => (
+                              <button
+                                key={tab.id}
+                                onClick={() => setSandboxTab(tab.id as any)}
+                                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                                  sandboxTab === tab.id
+                                    ? 'bg-[#063B45] text-white shadow-xs'
+                                    : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                              >
+                                {tab.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Service Detail */}
+                          {sandboxTab === 'ui' && (
+                            <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-sm text-left space-y-3 font-mono text-xs">
+                              <div className="flex items-center justify-between font-sans">
+                                <span className="font-bold text-[#063B45]">services/ui-service</span>
+                                <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded">Vite React 19</span>
+                              </div>
+                              <div className="space-y-1.5 text-gray-700">
+                                <div>📁 src/components/Navigation.tsx (Responsive brand navbar & Google OAuth session)</div>
+                                <div>📁 src/views/DashboardView.tsx (Telemetry telemetry canvas & real-time widgets)</div>
+                                <div>📁 src/App.tsx (Client router & React 19 layout shell)</div>
+                                <div>📄 package.json (Vite 6, TailwindCSS 4, React 19 standalone runtime)</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {sandboxTab === 'backend' && (
+                            <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-sm text-left space-y-3 font-mono text-xs">
+                              <div className="flex items-center justify-between font-sans">
+                                <span className="font-bold text-[#063B45]">services/backend-service</span>
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">FastAPI Async</span>
+                              </div>
+                              <div className="space-y-1.5 text-gray-700">
+                                <div>📄 main.py (FastAPI domain microservice with health & CORS)</div>
+                                <div>📄 database.py (Neon Serverless Postgres pooling with asyncpg)</div>
+                                <div>📁 routers/data.py (CRUD endpoints for projects, analytics & telemetry)</div>
+                                <div>📄 requirements.txt (fastapi, uvicorn, asyncpg, pydantic)</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {sandboxTab === 'api' && (
+                            <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-sm text-left space-y-3 font-mono text-xs">
+                              <div className="flex items-center justify-between font-sans">
+                                <span className="font-bold text-[#063B45]">services/api-gateway</span>
+                                <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded">Reverse Proxy</span>
+                              </div>
+                              <div className="space-y-1.5 text-gray-700">
+                                <div>📄 main.py (Unified Reverse Proxy & routing gateway)</div>
+                                <div>📁 middleware/auth.py (Google OAuth JWT token verification middleware)</div>
+                                <div>📁 contracts/openapi.json (Decoupled OpenAPI 3.1 REST contracts specifications)</div>
+                                <div>📄 requirements.txt (httpx, starlette, pyjwt)</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {sandboxTab === 'pr' && (
+                            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-left space-y-2">
+                              <span className="font-bold text-xs text-emerald-900 block">PR Comparison: feature/microservices-arch ➔ develop</span>
+                              <div className="font-mono text-xs text-gray-700 bg-white p-3 rounded-xl border border-emerald-200 space-y-1">
+                                <div className="text-emerald-700 font-bold">+ 12 files created across 3 decoupled services</div>
+                                <div className="text-gray-600">• contracts/openapi.json verified without conflicts</div>
+                                <div className="text-gray-600">• Neon DB connection pool test passed</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Approval Gate Button */}
+                          <button
+                            onClick={handleApprovePR}
+                            disabled={aiGenerating}
+                            className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <ShieldCheck size={16} />
+                            <span>Approve PR Merge to Develop & Deploy Live</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* ================= PHASE 6 CANVAS: INTERACTIVE LIVE SANDBOX WEB APP ================= */}
+                      {currentStep === 6 && (
+                        <div className="w-full space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                          {/* Live App Sandbox Navigation Tabs */}
+                          <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                              <span className="text-xs font-bold text-gray-900">{activeProject.name} Live Sandbox</span>
+                            </div>
+                            <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
+                              SSL Active
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
+                            {[
+                              { id: 'home', label: 'Landing' },
+                              { id: 'dashboard', label: 'Dashboard' },
+                              { id: 'telemetry', label: 'Neon DB' },
+                              { id: 'gateway', label: 'API Gateway' }
+                            ].map((tab) => (
+                              <button
+                                key={tab.id}
+                                onClick={() => setSandboxLiveView(tab.id as any)}
+                                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                                  sandboxLiveView === tab.id
+                                    ? 'bg-[#063B45] text-white shadow-xs'
+                                    : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                              >
+                                {tab.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Interactive Views */}
+                          {sandboxLiveView === 'home' && (
+                            <div className="p-6 bg-white border border-gray-200 rounded-2xl shadow-sm text-center space-y-4">
+                              <div className="w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-md">
+                                {activeProject.selected_logo && (
+                                  <div
+                                    className="w-full h-full"
+                                    dangerouslySetInnerHTML={{ __html: activeProject.selected_logo.svg }}
+                                  />
+                                )}
+                              </div>
+                              <h3 className="text-lg font-black text-[#063B45]">{activeProject.name}</h3>
+                              <p className="text-xs text-gray-600 max-w-sm mx-auto">{activeProject.summary_idea}</p>
+                              <div className="flex items-center justify-center gap-2">
+                                <button className="px-4 py-2 bg-[#063B45] text-white rounded-xl text-xs font-bold shadow-xs">
+                                  Get Started Free
+                                </button>
+                                <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold">
+                                  Live Documentation
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {sandboxLiveView === 'dashboard' && (
+                            <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-sm text-left space-y-3">
+                              <h4 className="font-bold text-xs text-[#063B45]">Live Telemetry Console</h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                  <span className="text-gray-400 text-[10px] block">Active Services</span>
+                                  <span className="text-sm font-black text-[#063B45]">3 Microservices</span>
+                                </div>
+                                <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                  <span className="text-gray-400 text-[10px] block">Average Latency</span>
+                                  <span className="text-sm font-black text-emerald-600">18 ms</span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {sandboxLiveView === 'telemetry' && (
+                            <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-sm text-left space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-xs text-emerald-800 flex items-center gap-1.5">
+                                  <Database size={14} className="text-emerald-600" />
+                                  Neon Postgres Serverless Sync
+                                </span>
+                                <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Healthy</span>
+                              </div>
+                              <div className="font-mono text-xs text-gray-600 bg-gray-50 p-3 rounded-xl border border-gray-100 space-y-1">
+                                <div>• Pool: asyncpg (Max 20 connections)</div>
+                                <div>• Tables: users, projects, telemetry, contracts</div>
+                                <div>• Replication: Real-time multi-region sync</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {sandboxLiveView === 'gateway' && (
+                            <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-sm text-left space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-xs text-[#063B45]">API Gateway Contracts</span>
+                                <span className="text-[10px] font-mono text-purple-700 bg-purple-50 px-2 py-0.5 rounded">OpenAPI 3.1</span>
+                              </div>
+                              <div className="font-mono text-xs text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-100 space-y-1.5">
+                                <div>GET /api/v1/health (200 OK - 8ms)</div>
+                                <div>POST /api/v1/auth/verify (JWT bearer token verified)</div>
+                                <div>GET /api/v1/data/telemetry (Neon asyncpg stream)</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Production Promotion Action */}
+                          {activeProject.vercel_project?.production_url ? (
+                            <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-center">
+                              <span className="text-xs font-bold text-purple-900 block">Application Live in Production!</span>
+                              <a
+                                href={activeProject.vercel_project.production_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs font-mono font-bold text-purple-700 hover:underline inline-flex items-center gap-1 mt-1"
+                              >
+                                <span>{activeProject.vercel_project.production_url}</span>
+                                <ExternalLink size={12} />
+                              </a>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={handlePromoteToProduction}
+                              disabled={aiGenerating}
+                              className="w-full py-3 bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              {aiGenerating ? <RotateCw size={14} className="animate-spin" /> : <Rocket size={14} />}
+                              <span>Approve & Promote to Production Domain</span>
+                            </button>
+                          )}
                         </div>
                       )}
 

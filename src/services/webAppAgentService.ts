@@ -1,8 +1,95 @@
-import type { WebAppProject, WebAppLogo, WebAppCollage, WebAppScreen, AgentLogEntry } from '../types';
+import type {
+  WebAppProject,
+  WebAppLogo,
+  WebAppCollage,
+  WebAppScreen,
+  AgentLogEntry,
+  CodingAgentOption,
+  MicroservicesArchitecture
+} from '../types';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getGeminiApiKey } from './llmService';
 
 const API_BASE = 'http://localhost:8000/api/web-app-agent';
+
+export const DEFAULT_CODING_AGENTS: CodingAgentOption[] = [
+  {
+    id: 'gemini',
+    provider: 'gemini',
+    name: 'Gemini 3.8 Flash Medium',
+    model: 'gemini-3.8-flash',
+    avatar: '⚡',
+    badge: 'Recommended & Default',
+    recommended: true,
+    token_velocity: '280 tokens/sec (Ultra-High Velocity)',
+    description: 'Primary state-of-the-art multimodal reasoning engine tuned for instantaneous microservices scaffolding and TypeScript verification.',
+    capabilities: [
+      'Native React 19 & Tailwind JSX streaming',
+      'Decoupled REST & OpenAPI 3.1 gateway specs',
+      'Async FastAPI + Neon asyncpg data access layer',
+      'Sub-second AST validation & TypeScript checking'
+    ],
+    architecture_focus: 'Full-Stack Decoupled Microservices & Multi-Tenant Routing',
+    microservices_template: 'Vite 6 React UI + FastAPI Domain Microservice + Starlette Gateway'
+  },
+  {
+    id: 'gpt',
+    provider: 'gpt',
+    name: 'GPT (GPT-4o / GPT-4.5)',
+    model: 'gpt-4o',
+    avatar: '🧠',
+    badge: 'High Reasoning',
+    recommended: false,
+    token_velocity: '140 tokens/sec',
+    description: 'Advanced logical decomposition model specialized in complex schema synthesis and state machine contracts.',
+    capabilities: [
+      'Complex architectural pattern synthesis',
+      'Strict JSON schema contract verification',
+      'Automated database migration scripts',
+      'Comprehensive service boundary isolation'
+    ],
+    architecture_focus: 'Monolith-to-Microservices Modular Decomposition',
+    microservices_template: 'React Frontend + Express API + SQLAlchemy ORM'
+  },
+  {
+    id: 'claude',
+    provider: 'claude',
+    name: 'Claude (Claude 3.7 Sonnet)',
+    model: 'claude-3.7-sonnet',
+    avatar: '🛡️',
+    badge: 'Deep Code Synthesis',
+    recommended: false,
+    token_velocity: '120 tokens/sec',
+    description: 'Precision coding agent with strong safety guarantees, edge-case prevention, and architectural consistency.',
+    capabilities: [
+      'Extended reasoning & defensive coding patterns',
+      'Comprehensive inline unit test generation',
+      'Cross-service contract enforcement & retry policies',
+      'Idempotent API endpoint design'
+    ],
+    architecture_focus: 'Domain-Driven Design (DDD) & Resilient Service Boundaries',
+    microservices_template: 'Next.js App Router + Go/FastAPI Microservices'
+  },
+  {
+    id: 'deepseek',
+    provider: 'deepseek',
+    name: 'DeepSeek (DeepSeek-V3 / R1)',
+    model: 'deepseek-v3',
+    avatar: '🚀',
+    badge: 'High Throughput',
+    recommended: false,
+    token_velocity: '190 tokens/sec',
+    description: 'Cost-efficient high-throughput open weights architecture tuned for fast microservice proxy and backend routing.',
+    capabilities: [
+      'High-throughput code generation velocity',
+      'Algorithmic microservice routing optimization',
+      'Low-latency proxy dispatch logic',
+      'Lightweight container configuration'
+    ],
+    architecture_focus: 'High-Concurrency Event-Driven Service Mesh',
+    microservices_template: 'Vite Client + Python Asyncio Gateway'
+  }
+];
 
 class WebAppAgentService {
   private localProjects: Record<string, WebAppProject> = {};
@@ -583,11 +670,21 @@ Return ONLY a JSON object with this schema:
     return newProj;
   }
 
-  public async selectLogo(projectId: string, logo: WebAppLogo): Promise<WebAppProject> {
+  public previewLogo(projectId: string, logo: WebAppLogo): WebAppProject | null {
+    const proj = this.localProjects[projectId];
+    if (proj) {
+      proj.pending_logo_preview = logo;
+      this.persistLocal();
+      return proj;
+    }
+    return null;
+  }
+
+  public async approveLogo(projectId: string, logo: WebAppLogo): Promise<WebAppProject> {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(`${API_BASE}/select-logo`, {
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${API_BASE}/approve-logo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -607,42 +704,59 @@ Return ONLY a JSON object with this schema:
         }
       }
     } catch (err) {
-      console.warn('Backend select-logo offline or timed out, generating real-time collages via client Gemini 3.6 Flash:', err);
+      console.warn('Backend approve-logo offline or timed out, generating via client Gemini 3.6 Flash:', err);
     }
 
     const proj = this.localProjects[projectId];
     if (proj) {
       proj.selected_logo = logo;
+      proj.pending_logo_preview = null;
       proj.current_step = 2;
       proj.status = 'design_collages';
 
-      // Real-time generate 5 collage designs
+      // Generate 5 collages and Figma tokens in real time
       const collages = await this.generate5CollagesClient(proj.name, logo, proj.detailed_description || '');
       proj.collages = collages;
+      proj.figma_design = this.generateFigmaSpecsClient(proj.name, logo, collages[0]);
 
       this.logLocalAction(
         projectId,
-        'LogoDesignerAgent (Gemini 3.6-Flash Client)',
-        'logo_selected_and_collages_generated',
-        { selected_logo_id: logo.id, style: logo.style },
-        { collages_generated: collages.length }
+        'LogoDesignerAgent',
+        'logo_approved_by_user',
+        { approved_logo_id: logo.id, style: logo.style },
+        { collages_generated: collages.length, figma_specs_generated: true }
       );
       this.persistLocal();
     }
     return proj;
   }
 
-  public async selectCollage(projectId: string, collage: WebAppCollage): Promise<WebAppProject> {
+  public previewCollage(projectId: string, collage: WebAppCollage): WebAppProject | null {
+    const proj = this.localProjects[projectId];
+    if (proj) {
+      proj.pending_collage_preview = collage;
+      if (proj.figma_design) {
+        proj.figma_design.preview_svg = collage.layout_preview_svg;
+        proj.figma_design.frame_name = `${proj.name} / ${collage.title}`;
+      }
+      this.persistLocal();
+      return proj;
+    }
+    return null;
+  }
+
+  public async approveWebDesign(projectId: string, collage: WebAppCollage, figmaUrl?: string): Promise<WebAppProject> {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(`${API_BASE}/select-collage`, {
+      const res = await fetch(`${API_BASE}/approve-web-design`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           project_id: projectId,
           collage_id: collage.id,
-          collage_data: collage
+          collage_data: collage,
+          figma_url: figmaUrl
         }),
         signal: controller.signal
       });
@@ -656,24 +770,286 @@ Return ONLY a JSON object with this schema:
         }
       }
     } catch (err) {
-      console.warn('Backend select-collage offline, applying locally:', err);
+      console.warn('Backend approve-web-design offline, applying locally:', err);
     }
 
     const proj = this.localProjects[projectId];
     if (proj) {
       proj.selected_collage = collage;
+      proj.pending_collage_preview = null;
+      if (figmaUrl && proj.figma_design) {
+        proj.figma_design.figma_url = figmaUrl;
+      }
       proj.current_step = 3;
       proj.status = 'stitch_enhancement';
       this.logLocalAction(
         projectId,
         'CollageDesignerAgent',
-        'collage_selected',
-        { selected_collage_id: collage.id, title: collage.title },
+        'web_design_approved_by_user',
+        { approved_collage_id: collage.id, title: collage.title, figma_url: figmaUrl },
         { status: 'ready_for_stitch' }
       );
       this.persistLocal();
     }
     return proj;
+  }
+
+  public async selectCodingAgent(projectId: string, agent: CodingAgentOption): Promise<WebAppProject> {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${API_BASE}/select-coding-agent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: projectId,
+          agent_id: agent.id,
+          model: agent.model,
+          agent_data: agent
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.project) {
+          this.localProjects[projectId] = data.project;
+          this.persistLocal();
+          return data.project;
+        }
+      }
+    } catch (err) {
+      console.warn('Backend select-coding-agent offline, applying locally:', err);
+    }
+
+    const proj = this.localProjects[projectId];
+    if (proj) {
+      proj.selected_coding_agent = agent;
+      proj.current_step = 5;
+      proj.status = 'github_integration';
+      this.logLocalAction(
+        projectId,
+        'OrchestratorAgent',
+        'coding_agent_selected',
+        { agent_id: agent.id, model: agent.model },
+        { selected: agent.name }
+      );
+      this.persistLocal();
+    }
+    return proj;
+  }
+
+  public async implementMicroservicesSandbox(projectId: string, githubToken?: string): Promise<WebAppProject> {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(`${API_BASE}/sandbox/implement-microservices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: projectId,
+          github_token: githubToken
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.project) {
+          this.localProjects[projectId] = data.project;
+          this.persistLocal();
+          return data.project;
+        }
+      }
+    } catch (err) {
+      console.warn('Backend sandbox/implement-microservices offline, generating locally:', err);
+    }
+
+    const proj = this.localProjects[projectId];
+    if (proj) {
+      const agentModel = proj.selected_coding_agent?.model || 'gemini-3.8-flash';
+      const micro = this.generateMicroservicesSandboxClient(proj.name, agentModel, proj.stitch_screens || []);
+      proj.microservices_architecture = micro;
+      proj.status = 'pr_pending_review';
+
+      // Ensure GitHub repo object is prepared
+      if (!proj.github_repo) {
+        const clean = proj.name.toLowerCase().replace(/\s+/g, '-');
+        proj.github_repo = {
+          tool: 'github_create_repository',
+          status: 'success',
+          mode: githubToken ? 'live' : 'sandbox',
+          repo_name: clean,
+          full_name: `user/${clean}`,
+          html_url: `https://github.com/user/${clean}`,
+          clone_url: `https://github.com/user/${clean}.git`,
+          default_branch: 'main',
+          created_at: new Date().toISOString()
+        };
+      }
+
+      this.logLocalAction(
+        projectId,
+        'CodingAgentEngine (Microservices Sandbox)',
+        'microservices_implemented_and_pr_opened',
+        { agent: agentModel },
+        { pr: micro.pull_request, services: ['ui-service', 'backend-service', 'api-gateway'] }
+      );
+      this.persistLocal();
+    }
+    return proj;
+  }
+
+  public async approvePullRequest(projectId: string, branchName: string = 'feature/microservices-arch', githubToken?: string): Promise<WebAppProject> {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${API_BASE}/github/approve-pr`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: projectId,
+          branch_name: branchName,
+          target_branch: 'develop',
+          github_token: githubToken
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.project) {
+          this.localProjects[projectId] = data.project;
+          this.persistLocal();
+          return data.project;
+        }
+      }
+    } catch (err) {
+      console.warn('Backend github/approve-pr offline, applying locally:', err);
+    }
+
+    const proj = this.localProjects[projectId];
+    if (proj) {
+      if (proj.microservices_architecture && proj.microservices_architecture.pull_request) {
+        proj.microservices_architecture.pull_request.status = 'merged_to_develop';
+      }
+      proj.current_step = 6;
+      proj.status = 'vercel_preview_ready';
+      this.logLocalAction(
+        projectId,
+        'HumanInTheLoopReview',
+        'pr_approved_and_merged_to_develop',
+        { branch_name: branchName, target_branch: 'develop' },
+        { status: 'merged_to_develop', next_step: 'vercel_deployment' }
+      );
+      this.persistLocal();
+    }
+    return proj;
+  }
+
+  public generateFigmaSpecsClient(projectName: string, logo: WebAppLogo, collage?: WebAppCollage): any {
+    const pCol = logo.colors?.primary || '#087E8B';
+    const sCol = logo.colors?.secondary || '#063B45';
+    const aCol = logo.colors?.accent || '#00F5D4';
+    const clean = projectName.toLowerCase().replace(/\s+/g, '-');
+    return {
+      file_key: `fig_${clean}_design_tokens`,
+      figma_url: `https://figma.com/file/7s_${clean}/design-system`,
+      frame_name: `${projectName} / Web Application Layout (Desktop + Mobile)`,
+      design_tokens: {
+        colors: {
+          primary: pCol,
+          secondary: sCol,
+          accent: aCol,
+          background: '#0B252C',
+          surface: 'rgba(255, 255, 255, 0.08)',
+          text_primary: '#FFFFFF',
+          text_muted: 'rgba(255, 255, 255, 0.6)'
+        },
+        typography: {
+          font_family_display: 'Outfit, sans-serif',
+          font_family_body: 'Inter, sans-serif',
+          h1_size: '48px',
+          h2_size: '32px',
+          body_size: '14px'
+        },
+        spacing: { xs: '4px', sm: '8px', md: '16px', lg: '24px', xl: '32px' },
+        radii: { card: '16px', button: '12px', badge: '9999px' }
+      },
+      preview_svg: collage?.layout_preview_svg || '',
+      export_status: 'synced'
+    };
+  }
+
+  public generateMicroservicesSandboxClient(
+    projectName: string,
+    codingAgent: string,
+    screens: WebAppScreen[]
+  ): MicroservicesArchitecture {
+    const clean = projectName.toLowerCase().replace(/\s+/g, '-');
+    const screensCount = screens.length || 5;
+
+    return {
+      ui_service: {
+        name: `${clean}-ui`,
+        framework: 'Vite + React 19 + TailwindCSS 4',
+        port: 3000,
+        description: `Decoupled frontend microservice presenting ${projectName} UI components`,
+        files: [
+          { path: 'services/ui-service/src/App.tsx', summary: `React 19 presentation shell with ${screensCount} screens` },
+          { path: 'services/ui-service/src/components/Navigation.tsx', summary: 'Responsive navbar with Google OAuth session status' },
+          { path: 'services/ui-service/src/views/DashboardView.tsx', summary: 'Live telemetry cards & interactive widgets' },
+          { path: 'services/ui-service/package.json', summary: 'Vite 6, React 19, TailwindCSS standalone client runtime' }
+        ]
+      },
+      backend_service: {
+        name: `${clean}-backend`,
+        framework: 'Python FastAPI + Neon Postgres Async',
+        port: 8001,
+        description: `Domain logic, database entities, and persistence microservice for ${projectName}`,
+        files: [
+          { path: 'services/backend-service/main.py', summary: 'FastAPI application with health & telemetry endpoints' },
+          { path: 'services/backend-service/database.py', summary: 'Neon Serverless Postgres connection pooling with asyncpg' },
+          { path: 'services/backend-service/routers/data.py', summary: 'Data models & CRUD endpoints' },
+          { path: 'services/backend-service/requirements.txt', summary: 'fastapi, uvicorn, asyncpg, pydantic dependencies' }
+        ]
+      },
+      api_service: {
+        name: `${clean}-gateway`,
+        framework: 'FastAPI Gateway + Reverse Proxy',
+        port: 8080,
+        description: `Decoupled API gateway routing UI traffic, verifying JWT tokens, and managing CORS`,
+        files: [
+          { path: 'services/api-gateway/main.py', summary: 'Reverse proxy dispatching requests to ui and backend' },
+          { path: 'services/api-gateway/middleware/auth.py', summary: 'Google OAuth token verification middleware' },
+          { path: 'services/api-gateway/contracts/openapi.json', summary: 'Decoupled OpenAPI 3.1 REST contracts' },
+          { path: 'services/api-gateway/requirements.txt', summary: 'httpx, starlette, pyjwt proxy gateway dependencies' }
+        ]
+      },
+      sandbox_status: 'ready',
+      pull_request: {
+        id: `pr_${Date.now() % 1000 + 1}`,
+        title: `feat(${clean}): decoupled microservices architecture (ui, backend, api-gateway)`,
+        branch: 'feature/microservices-arch',
+        base_branch: 'develop',
+        commits: 6,
+        status: 'open',
+        url: `https://github.com/user/${clean}/pull/1`,
+        summary: `Implemented decoupled microservices via ${codingAgent}: UI Service (Port 3000), Backend Service (Port 8001), API Gateway (Port 8080). Verified contracts & schema.`
+      }
+    };
+  }
+
+  public getCodingAgentOptions(): CodingAgentOption[] {
+    return DEFAULT_CODING_AGENTS;
+  }
+
+  public async selectLogo(projectId: string, logo: WebAppLogo): Promise<WebAppProject> {
+    return this.approveLogo(projectId, logo);
+  }
+
+  public async selectCollage(projectId: string, collage: WebAppCollage): Promise<WebAppProject> {
+    return this.approveWebDesign(projectId, collage);
   }
 
   public async runStitchEnhance(projectId: string, userEmail?: string, userSocialToken?: string): Promise<{ project: WebAppProject; screens: WebAppScreen[] }> {

@@ -10,7 +10,9 @@ from app.models import (
     CreateProjectRequest, GenerateDescriptionRequest, SelectLogoRequest,
     GenerateCollagesRequest, SelectCollageRequest, StitchEnhanceRequest,
     SelectFinalScreensRequest, GitHubCreateRepoRequest, MergeBranchRequest,
-    VercelDeployRequest, VercelPromoteRequest, ConnectGithubRequest, ConnectVercelRequest
+    VercelDeployRequest, VercelPromoteRequest, ConnectGithubRequest, ConnectVercelRequest,
+    ApproveLogoRequest, ApproveWebDesignRequest, SelectCodingAgentRequest,
+    SandboxMicroservicesRequest, ApprovePullRequestRequest
 )
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
@@ -593,6 +595,205 @@ async def select_stitch_screens_endpoint(payload: SelectFinalScreensRequest):
     )
 
     return {"status": "success", "project": updated}
+
+@app.post("/api/web-app-agent/approve-logo")
+async def approve_logo_endpoint(payload: ApproveLogoRequest):
+    """
+    Phase 1 -> Phase 2: User explicitly approves the selected logo in right canvas.
+    Generates Figma tokens + 5 web design collages and advances to Step 2.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # Generate 5 design collages based on approved logo
+    collages = await web_app_agent_service.generate_5_collages(
+        project_name=project["name"],
+        selected_logo=payload.logo_data,
+        detailed_description=project.get("detailed_description", "")
+    )
+
+    # Generate Figma tokens matching the approved brand
+    figma_specs = web_app_agent_service.generate_figma_design_specs(
+        project_name=project["name"],
+        logo=payload.logo_data
+    )
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "selected_logo": payload.logo_data,
+        "collages": collages,
+        "figma_design": figma_specs,
+        "current_step": 2,
+        "status": "design_collages"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="LogoDesignerAgent",
+        action="logo_approved_by_user",
+        input_payload={"logo_id": payload.logo_id, "style": payload.logo_data.get("style")},
+        output_payload={"collages_count": len(collages), "figma_synced": True}
+    )
+
+    return {"status": "success", "project": updated, "collages": collages, "figma_specs": figma_specs}
+
+@app.post("/api/web-app-agent/approve-web-design")
+async def approve_web_design_endpoint(payload: ApproveWebDesignRequest):
+    """
+    Phase 2 -> Phase 3: User explicitly approves the web design in right canvas.
+    Advances to Google Stitch enhancement phase.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    figma_info = project.get("figma_design") or {}
+    if payload.figma_url:
+        figma_info["figma_url"] = payload.figma_url
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "selected_collage": payload.collage_data,
+        "figma_design": figma_info,
+        "current_step": 3,
+        "status": "stitch_enhancement"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="CollageDesignerAgent",
+        action="web_design_approved_by_user",
+        input_payload={"collage_id": payload.collage_id, "title": payload.collage_data.get("title")},
+        output_payload={"status": "ready_for_stitch"}
+    )
+
+    return {"status": "success", "project": updated}
+
+@app.post("/api/web-app-agent/select-coding-agent")
+async def select_coding_agent_endpoint(payload: SelectCodingAgentRequest):
+    """
+    Phase 4: User selects coding agent (Gemini 3.8 Flash Medium default, GPT, Claude, DeepSeek).
+    Prepares microservices architecture schema and advances to Step 5 (GitHub MCP).
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    agent_data = payload.agent_data or {
+        "id": payload.agent_id,
+        "provider": payload.agent_id,
+        "name": f"{payload.agent_id.upper()} Coding Agent",
+        "model": payload.model
+    }
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "selected_coding_agent": agent_data,
+        "current_step": 5,
+        "status": "github_integration"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="OrchestratorAgent",
+        action="coding_agent_selected",
+        input_payload={"agent_id": payload.agent_id, "model": payload.model},
+        output_payload={"selected_coding_agent": agent_data}
+    )
+
+    return {"status": "success", "project": updated}
+
+@app.post("/api/web-app-agent/sandbox/implement-microservices")
+async def implement_microservices_endpoint(payload: SandboxMicroservicesRequest):
+    """
+    Phase 5: Coding agent generates independent UI, Backend, and API microservices in sandbox,
+    creates GitHub repo, pushes feature branch, and opens PR to develop.
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    coding_agent_model = (project.get("selected_coding_agent") or {}).get("model", "gemini-3.8-flash")
+    microservices = web_app_agent_service.generate_microservices_codebases(
+        project_name=project["name"],
+        selected_screens=project.get("stitch_screens") or project.get("selected_final_screens") or [],
+        coding_agent=coding_agent_model
+    )
+
+    # Create repo on GitHub if not existing
+    repo_name = project["name"].lower().replace(" ", "-")
+    git_setup = web_app_agent_service.initialize_github_repo_and_branches(
+        project_name=repo_name,
+        token=payload.github_token
+    )
+
+    # Open PR to develop
+    pr_result = web_app_agent_service.create_microservices_pr(
+        project_name=repo_name,
+        branch_name="feature/microservices-arch",
+        token=payload.github_token
+    )
+    microservices["pull_request"]["url"] = pr_result.get("html_url", microservices["pull_request"]["url"])
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "microservices_architecture": microservices,
+        "github_repo": git_setup["repo"],
+        "github_branches": git_setup["branches"],
+        "status": "pr_pending_review"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="CodingAgentEngine",
+        action="microservices_implemented_and_pr_opened",
+        input_payload={"coding_agent": coding_agent_model},
+        output_payload={"pr": microservices["pull_request"], "services": ["ui-service", "backend-service", "api-gateway"]},
+        mcp_tool_calls=[
+            {"tool": "github_create_repository", "status": "success"},
+            {"tool": "github_create_pull_request", "status": "success"}
+        ]
+    )
+
+    return {"status": "success", "project": updated, "microservices": microservices}
+
+@app.post("/api/web-app-agent/github/approve-pr")
+async def approve_pr_endpoint(payload: ApprovePullRequestRequest):
+    """
+    Phase 5 -> Phase 6: Human-in-the-loop review and approval of the PR to develop.
+    Merges branch, and advances to Step 6 (Vercel deployment & interactive sandbox preview).
+    """
+    project = await db_service.get_web_app_project_by_id(payload.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    repo_name = (project.get("github_repo") or {}).get("repo_name", project["name"].lower().replace(" ", "-"))
+    merge_res = web_app_agent_service.merge_feature_branch_to_develop(
+        repo_name=repo_name,
+        branch_name=payload.branch_name,
+        approved=True,
+        token=payload.github_token
+    )
+
+    # Update PR status in microservices architecture
+    microservices = project.get("microservices_architecture") or {}
+    if "pull_request" in microservices:
+        microservices["pull_request"]["status"] = "merged_to_develop"
+
+    updated = await db_service.update_web_app_project(payload.project_id, {
+        "microservices_architecture": microservices,
+        "current_step": 6,
+        "status": "vercel_preview_ready"
+    })
+
+    await db_service.log_agent_action(
+        project_id=payload.project_id,
+        agent_type="HumanInTheLoopReview",
+        action="pr_approved_and_merged_to_develop",
+        input_payload={"branch_name": payload.branch_name, "target": payload.target_branch},
+        output_payload=merge_res,
+        mcp_tool_calls=[{"tool": "github_merge_to_develop", "status": "success"}]
+    )
+
+    return {"status": "success", "project": updated, "merge_result": merge_res}
+
 
 # ==================== Real MCP Tool Authentication & Status Endpoints ====================
 

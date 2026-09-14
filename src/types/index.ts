@@ -244,6 +244,56 @@ export interface GitBranchItem {
   changes_summary: string;
 }
 
+export interface CodingAgentOption {
+  id: 'gemini' | 'gpt' | 'claude' | 'deepseek';
+  provider: 'gemini' | 'gpt' | 'claude' | 'deepseek';
+  name: string;
+  model: string;
+  avatar: string;
+  badge?: string;
+  description: string;
+  capabilities: string[];
+  token_velocity?: string;
+  architecture_focus?: string;
+  microservices_template?: string;
+  recommended?: boolean;
+}
+
+export interface MicroservicesArchitecture {
+  ui_service: {
+    name: string;
+    framework: string;
+    port: number;
+    description: string;
+    files: { path: string; summary: string }[];
+  };
+  backend_service: {
+    name: string;
+    framework: string;
+    port: number;
+    description: string;
+    files: { path: string; summary: string }[];
+  };
+  api_service: {
+    name: string;
+    framework: string;
+    port: number;
+    description: string;
+    files: { path: string; summary: string }[];
+  };
+  sandbox_status: 'ready' | 'generating' | 'compiled' | 'running';
+  pull_request?: {
+    id: string;
+    title: string;
+    branch: string;
+    base_branch: string;
+    commits: number;
+    status: 'open' | 'merged_to_develop' | 'closed';
+    url?: string;
+    summary: string;
+  };
+}
+
 export interface WebAppProject {
   id: string;
   user_id: string;
@@ -253,11 +303,28 @@ export interface WebAppProject {
   logo_prompt?: string;
   logos?: WebAppLogo[];
   selected_logo?: WebAppLogo | null;
+  pending_logo_preview?: WebAppLogo | null;
   collages?: WebAppCollage[];
   selected_collage?: WebAppCollage | null;
+  pending_collage_preview?: WebAppCollage | null;
+  figma_design?: {
+    file_key?: string;
+    figma_url?: string;
+    frame_name?: string;
+    design_tokens?: {
+      colors: Record<string, string>;
+      typography: Record<string, string>;
+      spacing: Record<string, string>;
+      radii: Record<string, string>;
+    };
+    preview_svg?: string;
+    export_status?: string;
+  } | null;
   stitch_status?: string;
   stitch_screens?: WebAppScreen[];
   selected_final_screens?: WebAppScreen[];
+  selected_coding_agent?: CodingAgentOption | null;
+  microservices_architecture?: MicroservicesArchitecture | null;
   github_repo?: {
     tool?: string;
     status?: string;
@@ -283,7 +350,7 @@ export interface WebAppProject {
     target?: string;
     deployed_at?: string;
   } | null;
-  current_step: number; // 1 to 5
+  current_step: number; // 1 to 6
   status: string;
   created_at?: string;
   updated_at?: string;

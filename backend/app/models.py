@@ -203,5 +203,34 @@ class ConnectGithubRequest(BaseModel):
 class ConnectVercelRequest(BaseModel):
     vercel_token: str
 
+class ApproveLogoRequest(BaseModel):
+    project_id: str
+    logo_id: str
+    logo_data: Dict[str, Any]
+
+class ApproveWebDesignRequest(BaseModel):
+    project_id: str
+    collage_id: str
+    collage_data: Dict[str, Any]
+    figma_url: Optional[str] = None
+
+class SelectCodingAgentRequest(BaseModel):
+    project_id: str
+    agent_id: str = "gemini" # gemini, gpt, claude, deepseek
+    model: str = "gemini-3.8-flash"
+    agent_data: Optional[Dict[str, Any]] = None
+
+class SandboxMicroservicesRequest(BaseModel):
+    project_id: str
+    github_token: Optional[str] = None
+
+class ApprovePullRequestRequest(BaseModel):
+    project_id: str
+    pr_id: Optional[str] = None
+    branch_name: str = "feature/microservices-arch"
+    target_branch: str = "develop"
+    github_token: Optional[str] = None
+
+
 
 
