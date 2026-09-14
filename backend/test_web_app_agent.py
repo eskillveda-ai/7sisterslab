@@ -41,9 +41,9 @@ async def run_tests():
     assert len(analysis["logo_prompt"]) > 10, "Logo prompt missing"
     print("   ✅ Agent 1 Idea Architecture completed.")
 
-    # Test 3: Agent 2 (5 Vector Logos)
+    # Test 3: Agent 2 (5 Real-Time Vector Logos via Gemini 3.6-Flash)
     print("\n[3] Testing Agent 2: 5 Logo Variations Generator...")
-    logos = web_app_agent_service.generate_5_logos(test_name, analysis["logo_prompt"])
+    logos = await web_app_agent_service.generate_5_logos(test_name, analysis["logo_prompt"])
     print(f"   Logos Generated: {len(logos)}")
     assert len(logos) == 5, f"Expected 5 logos, got {len(logos)}"
     for idx, l in enumerate(logos):
@@ -67,9 +67,9 @@ async def run_tests():
     assert len(saved_proj["logos"]) == 5, "Logos count mismatch in DB"
     print(f"   Saved project in DB with status: {saved_proj['status']}, current_step: {saved_proj['current_step']}")
 
-    # Test 5: Agent 3 (5 Collage Layouts)
+    # Test 5: Agent 3 (5 Real-Time Collage Layouts via Gemini 3.6-Flash)
     print("\n[5] Testing Agent 3: Web App Collage Page Generator...")
-    collages = web_app_agent_service.generate_5_collages(test_name, logos[0], analysis["detailed_description"])
+    collages = await web_app_agent_service.generate_5_collages(test_name, logos[0], analysis["detailed_description"])
     assert len(collages) == 5, f"Expected 5 collages, got {len(collages)}"
     for c in collages:
         print(f"     Collage: {c['title']} - {c['theme']}")

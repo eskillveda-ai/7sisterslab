@@ -440,8 +440,8 @@ async def create_web_app_project_endpoint(payload: CreateProjectRequest):
     detailed_desc = analysis["detailed_description"]
     logo_prompt = analysis["logo_prompt"]
 
-    # 2. Generate 5 logo options
-    logos = web_app_agent_service.generate_5_logos(payload.name, logo_prompt)
+    # 2. Generate 5 logo options via Gemini 3.6-Flash
+    logos = await web_app_agent_service.generate_5_logos(payload.name, logo_prompt)
 
     # 3. Save to Neon DB
     project = await db_service.create_web_app_project(
@@ -493,8 +493,8 @@ async def select_logo_endpoint(payload: SelectLogoRequest):
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    # Generate 5 collage designs based on selected logo and detailed description
-    collages = web_app_agent_service.generate_5_collages(
+    # Generate 5 collage designs based on selected logo and detailed description via Gemini 3.6-Flash
+    collages = await web_app_agent_service.generate_5_collages(
         project_name=project["name"],
         selected_logo=payload.logo_data,
         detailed_description=project.get("detailed_description", "")

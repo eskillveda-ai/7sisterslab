@@ -14,27 +14,46 @@ logger = logging.getLogger("7sisterslabs.web_app_agent")
 if settings.GEMINI_API_KEY:
     genai.configure(api_key=settings.GEMINI_API_KEY)
 
-MODEL_NAME = "gemini-2.5-flash"  # Active compatible Gemini Flash model representing Gemini 3.6-Flash capabilities
+MODEL_NAME = "gemini-3.6-flash"  # Primary state-of-the-art multimodal Gemini model
 
 class WebAppAgentService:
     def __init__(self):
         self.model_name = "gemini-3.6-flash"
 
-    def _get_gemini_model(self):
-        try:
-            return genai.GenerativeModel(
-                model_name=MODEL_NAME,
-                generation_config={
-                    "temperature": 0.7,
+    async def _call_gemini(
+        self,
+        prompt: str,
+        json_mode: bool = False,
+        temperature: float = 0.7,
+        timeout: float = 55.0
+    ) -> Optional[str]:
+        """
+        Executes Gemini model call prioritizing gemini-3.6-flash, with automatic fallback
+        to gemini-3.7-flash, gemini-2.5-flash, or gemini-flash-latest if needed.
+        """
+        import asyncio
+        for m_name in ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-2.5-flash", "gemini-flash-latest"]:
+            try:
+                config = {
+                    "temperature": temperature,
                     "top_p": 0.95,
-                    "max_output_tokens": 4096,
+                    "max_output_tokens": 8192,
                 }
-            )
-        except Exception as e:
-            logger.warning(f"Could not initialize GenerativeModel {MODEL_NAME}: {e}")
-            return None
+                if json_mode:
+                    config["response_mime_type"] = "application/json"
+                model = genai.GenerativeModel(model_name=m_name, generation_config=config)
+                response = await asyncio.wait_for(
+                    asyncio.to_thread(model.generate_content, prompt),
+                    timeout=timeout
+                )
+                if response and response.text:
+                    logger.info(f"Gemini model {m_name} generated response ({len(response.text)} chars)")
+                    return response.text
+            except Exception as e:
+                logger.warning(f"Model {m_name} call failed: {e}")
+        return None
 
-    # ==================== Step 1: Idea Expansion & 5 Logos ====================
+    # ==================== Step 1: Idea Expansion & Architecture ====================
 
     async def generate_detailed_description(self, name: str, summary_idea: str) -> Dict[str, Any]:
         """
@@ -42,7 +61,7 @@ class WebAppAgentService:
         technical & architectural description and a specialized logo prompt using Gemini 3.6-Flash.
         """
         prompt = f"""
-You are the Lead AI System Architect & Product Strategist at 7SistersLabs using Gemini 3.6-Flash.
+You are the Lead AI System Architect & Product Strategist at 7SistersLabs powered by Gemini 3.6-Flash.
 The user wants to build a state-of-the-art web application.
 
 Project/Company Name: "{name}"
@@ -53,7 +72,7 @@ Generate an extensive, professional, and visually engaging markdown specificatio
 2. 👥 Target Audience & User Personas
 3. ⚡ Key Features & Core User Flows
 4. 🧱 Technical Architecture & Tech Stack (Vite React Frontend, Python FastAPI /web-app-agent Backend, Vercel Neon Postgres DB)
-5. 📊 Neon Postgres Database Schema Model
+5. 📊 Neon Postgres Database Schema Model (with SQL codeblock)
 6. 🎨 Visual Design System (Color Palette, Typography, UI Glassmorphic styling)
 7. 🏷️ LOGO_GENERATION_PROMPT: A detailed prompt describing the visual style, metaphors, colors, and layout for generating 5 logo variations.
 
@@ -62,31 +81,28 @@ Format your response cleanly in markdown. End with a distinct section titled:
 Followed by the exact prompt to pass to the Logo Designer Agent.
 """
         detailed_desc = ""
-        logo_prompt = f"Modern minimalist logo for {name}, representing {summary_idea}, vector svg, clean geometric lines"
+        logo_prompt = f"Modern minimalist vector logo mark for {name}, symbolizing {summary_idea}, vector svg, clean geometric lines"
 
         try:
-            model = self._get_gemini_model()
-            if model:
-                import asyncio
-                response = await asyncio.wait_for(
-                    asyncio.to_thread(model.generate_content, prompt),
-                    timeout=12.0
-                )
-                if response and response.text:
-                    detailed_desc = response.text
-                    if "### LOGO_GENERATION_PROMPT" in detailed_desc:
-                        parts = detailed_desc.split("### LOGO_GENERATION_PROMPT")
-                        detailed_desc = parts[0].strip()
-                        logo_prompt = parts[1].strip()
+            resp_text = await self._call_gemini(prompt, json_mode=False, temperature=0.7, timeout=50.0)
+            if resp_text:
+                detailed_desc = resp_text
+                if "### LOGO_GENERATION_PROMPT" in detailed_desc:
+                    parts = detailed_desc.split("### LOGO_GENERATION_PROMPT")
+                    detailed_desc = parts[0].strip()
+                    logo_prompt = parts[1].strip()
+                elif "LOGO_GENERATION_PROMPT:" in detailed_desc:
+                    parts = detailed_desc.split("LOGO_GENERATION_PROMPT:")
+                    detailed_desc = parts[0].strip()
+                    logo_prompt = parts[1].strip()
         except Exception as e:
-            logger.warning(f"Gemini generation error or timeout: {e}")
+            logger.warning(f"Gemini architecture generation error: {e}")
 
         if not detailed_desc:
-            # High quality fallback markdown
             detailed_desc = f"""# 🚀 {name} - Architectural Blueprint & Product Specification
 
 ## 🎯 Executive Overview
-**{name}** is a next-generation web application designed to empower users with:
+**{name}** is a next-generation web application engineered for:
 > {summary_idea}
 
 Engineered with high performance, resilience, and modern design aesthetics, {name} integrates seamlessly with **Neon Serverless Postgres** and **Vercel Cloud Deployment**.
@@ -141,179 +157,232 @@ CREATE TABLE projects (
             "logo_prompt": logo_prompt
         }
 
-    def generate_5_logos(self, name: str, logo_prompt: str) -> List[Dict[str, Any]]:
+    async def generate_5_logos(self, name: str, logo_prompt: str) -> List[Dict[str, Any]]:
         """
-        Agent 2: Generates 5 distinct, high quality SVG logo options.
-        User selects one logo to proceed.
+        Agent 2: Real-time generation of 5 distinct, high-quality SVG logos using Gemini 3.6-Flash.
         """
-        clean_name = name.strip()
-        first_letter = clean_name[0].upper() if clean_name else "A"
-        second_letter = clean_name[1].upper() if len(clean_name) > 1 else "S"
+        prompt = f"""
+You are the Lead Visual Brand Designer & SVG Artist at 7SistersLabs powered by Gemini 3.6-Flash.
+Create 5 completely unique, creative, visually stunning, production-ready vector SVG logos for:
+Company / Project Name: "{name}"
+Design Concept & Direction: "{logo_prompt}"
 
-        logos = [
-            {
-                "id": "logo_opt_1",
-                "name": "Modern Minimalist Vector",
-                "style": "Minimalist Geometric",
-                "concept": "Clean line-art glyph with centered typographic balance",
-                "colors": {"primary": "#087E8B", "secondary": "#063B45", "accent": "#00F5D4"},
-                "svg": f'''<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-  <defs>
-    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#087E8B"/>
-      <stop offset="100%" stop-color="#063B45"/>
-    </linearGradient>
-  </defs>
-  <rect width="200" height="200" rx="40" fill="url(#grad1)"/>
-  <circle cx="100" cy="100" r="55" fill="none" stroke="#00F5D4" stroke-width="6" stroke-dasharray="10 5"/>
-  <polygon points="100,60 135,125 65,125" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
-  <circle cx="100" cy="105" r="12" fill="#00F5D4"/>
-</svg>'''
-            },
-            {
-                "id": "logo_opt_2",
-                "name": "Abstract Tech Gradient Mesh",
-                "style": "Fluid Tech Gradient",
-                "concept": "Vibrant interconnected neural or digital nodes with glowing accents",
-                "colors": {"primary": "#7928CA", "secondary": "#FF0080", "accent": "#00DFD8"},
-                "svg": f'''<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-  <defs>
-    <linearGradient id="grad2" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7928CA"/>
-      <stop offset="50%" stop-color="#FF0080"/>
-      <stop offset="100%" stop-color="#00DFD8"/>
-    </linearGradient>
-  </defs>
-  <rect width="200" height="200" rx="40" fill="#0F172A"/>
-  <path d="M 60 140 C 60 70, 140 70, 140 140 C 140 100, 60 100, 100 60" fill="none" stroke="url(#grad2)" stroke-width="12" stroke-linecap="round"/>
-  <circle cx="60" cy="140" r="10" fill="#00DFD8"/>
-  <circle cx="140" cy="140" r="10" fill="#FF0080"/>
-  <circle cx="100" cy="60" r="10" fill="#7928CA"/>
-</svg>'''
-            },
-            {
-                "id": "logo_opt_3",
-                "name": "Futuristic Hex Emblem",
-                "style": "Cyber Shield & Hexagon",
-                "concept": "Sturdy hexagonal security & infrastructure shield with monogram core",
-                "colors": {"primary": "#1E293B", "secondary": "#3B82F6", "accent": "#60A5FA"},
-                "svg": f'''<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-  <defs>
-    <linearGradient id="grad3" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
-    </linearGradient>
-  </defs>
-  <rect width="200" height="200" rx="40" fill="#0B132B"/>
-  <polygon points="100,35 155,67 155,133 100,165 45,133 45,67" fill="none" stroke="url(#grad3)" stroke-width="8"/>
-  <polygon points="100,55 138,77 138,123 100,145 62,123 62,77" fill="#1E293B" opacity="0.7"/>
-  <text x="100" y="115" font-family="system-ui, sans-serif" font-size="44" font-weight="900" fill="#60A5FA" text-anchor="middle">{first_letter}</text>
-</svg>'''
-            },
-            {
-                "id": "logo_opt_4",
-                "name": "Dynamic Organic Monogram",
-                "style": "Interlocking Kinetic Mark",
-                "concept": "Warm fluid ribbon monogram indicating growth and adaptability",
-                "colors": {"primary": "#059669", "secondary": "#10B981", "accent": "#F59E0B"},
-                "svg": f'''<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-  <defs>
-    <linearGradient id="grad4" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#059669"/>
-    </linearGradient>
-  </defs>
-  <rect width="200" height="200" rx="40" fill="#ECFDF5"/>
-  <path d="M 60 70 Q 100 40 140 70 T 140 130 Q 100 160 60 130 Z" fill="url(#grad4)"/>
-  <circle cx="100" cy="100" r="28" fill="#FFFFFF"/>
-  <text x="100" y="108" font-family="system-ui, sans-serif" font-size="28" font-weight="bold" fill="#065F46" text-anchor="middle">{first_letter}{second_letter}</text>
-</svg>'''
-            },
-            {
-                "id": "logo_opt_5",
-                "name": "Sleek Neo-SaaS Isometric",
-                "style": "Isometric Cube & Portal",
-                "concept": "High-velocity 3D isometric platform symbol with enterprise poise",
-                "colors": {"primary": "#0284C7", "secondary": "#0369A1", "accent": "#38BDF8"},
-                "svg": f'''<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-  <rect width="200" height="200" rx="40" fill="#0F172A"/>
-  <!-- Top Face -->
-  <polygon points="100,45 150,75 100,105 50,75" fill="#38BDF8"/>
-  <!-- Left Face -->
-  <polygon points="50,75 100,105 100,160 50,130" fill="#0284C7"/>
-  <!-- Right Face -->
-  <polygon points="100,105 150,75 150,130 100,160" fill="#0369A1"/>
-  <!-- Core Sparkle -->
-  <circle cx="100" cy="105" r="8" fill="#FFFFFF"/>
-</svg>'''
-            }
+Return ONLY a JSON object matching this schema:
+{{
+  "logos": [
+    {{
+      "id": "logo_opt_1",
+      "name": "Creative name for variation 1",
+      "style": "Visual style name (e.g. Minimalist Geometric, Abstract Tech Gradient, Modern Monogram, Cyber Emblem, Organic Kinetic)",
+      "concept": "1-sentence design rationale specifically tailored to {name}",
+      "colors": {{
+        "primary": "#HEX",
+        "secondary": "#HEX",
+        "accent": "#HEX"
+      }},
+      "svg": "<svg viewBox=\\"0 0 200 200\\" xmlns=\\"http://www.w3.org/2000/svg\\" class=\\"w-full h-full\\">...</svg>"
+    }}
+  ]
+}}
+
+STRICT SVG REQUIREMENTS:
+1. Return EXACTLY 5 distinct logos with IDs logo_opt_1 through logo_opt_5.
+2. Every SVG MUST start with `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">` and end with `</svg>`.
+3. Use modern, beautiful design techniques: linear gradients, sleek rounded cards (rx="40"), clean vector shapes (path, circle, polygon, rect), high contrast typography or geometric monograms.
+4. Each of the 5 variations must have a noticeably different concept and color combination tailored to "{name}".
+5. Ensure valid, self-contained SVG syntax with no unescaped characters.
+"""
+        try:
+            raw_json = await self._call_gemini(prompt, json_mode=True, temperature=0.75, timeout=50.0)
+            if raw_json:
+                parsed = json.loads(raw_json)
+                logos_list = parsed.get("logos", [])
+                valid_logos = []
+                for i, l in enumerate(logos_list):
+                    svg_content = l.get("svg", "").strip()
+                    if "<svg" in svg_content and "</svg>" in svg_content:
+                        valid_logos.append({
+                            "id": f"logo_opt_{i+1}",
+                            "name": l.get("name", f"Design Option {i+1}"),
+                            "style": l.get("style", "Custom Vector"),
+                            "concept": l.get("concept", f"Custom brand mark for {name}"),
+                            "colors": l.get("colors", {"primary": "#087E8B", "secondary": "#063B45", "accent": "#00F5D4"}),
+                            "svg": svg_content
+                        })
+                if len(valid_logos) >= 3:
+                    logger.info(f"Gemini 3.6-Flash generated {len(valid_logos)} real-time custom SVG logos for '{name}'")
+                    return valid_logos[:5]
+        except Exception as e:
+            logger.warning(f"Real-time logo generation via Gemini failed: {e}")
+
+        # Dynamic project-tailored fallback generator
+        clean_name = name.strip() or "App"
+        f1 = clean_name[0].upper()
+        f2 = clean_name[1].upper() if len(clean_name) > 1 else "S"
+        palettes = [
+            ("#087E8B", "#063B45", "#00F5D4", "Minimalist Geometric", "Clean geometric badge with centered glyph"),
+            ("#7928CA", "#FF0080", "#00DFD8", "Fluid Tech Gradient", "Vibrant gradient wave with dynamic nodes"),
+            ("#1E293B", "#3B82F6", "#60A5FA", "Cyber Shield Emblem", "Hexagonal infrastructure emblem with monogram"),
+            ("#059669", "#10B981", "#F59E0B", "Dynamic Organic Monogram", "Fluid interconnected ribbon mark"),
+            ("#0284C7", "#0369A1", "#38BDF8", "Sleek Neo-SaaS Isometric", "Isometric dimensional portal cube")
         ]
-        return logos
+        fallback_logos = []
+        for idx, (p, s, a, st, cp) in enumerate(palettes):
+            gid = f"dyn_g_{idx+1}"
+            fallback_logos.append({
+                "id": f"logo_opt_{idx+1}",
+                "name": f"{clean_name} {st.split()[0]} Mark",
+                "style": st,
+                "concept": f"{cp} customized for {clean_name}",
+                "colors": {"primary": p, "secondary": s, "accent": a},
+                "svg": f'''<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+  <defs>
+    <linearGradient id="{gid}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{p}"/>
+      <stop offset="100%" stop-color="{s}"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="40" fill="url(#{gid})"/>
+  <circle cx="100" cy="100" r="54" fill="none" stroke="{a}" stroke-width="5" stroke-dasharray="8 4"/>
+  <rect x="65" y="65" width="70" height="70" rx="18" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="100" y="114" font-family="system-ui, -apple-system, sans-serif" font-size="40" font-weight="900" fill="#FFFFFF" text-anchor="middle">{f1}{f2}</text>
+  <circle cx="140" cy="65" r="7" fill="{a}"/>
+</svg>'''
+            })
+        return fallback_logos
 
     # ==================== Step 2: 5 Collage Page Designs ====================
 
-    def generate_5_collages(self, project_name: str, selected_logo: Dict[str, Any], detailed_description: str) -> List[Dict[str, Any]]:
+    async def generate_5_collages(
+        self,
+        project_name: str,
+        selected_logo: Dict[str, Any],
+        detailed_description: str
+    ) -> List[Dict[str, Any]]:
         """
-        Agent 3: Design agent accepts selected logo and detailed description,
-        generates 5 different versions of collage pages images / layouts for user to preview.
+        Agent 3: Real-time generation of 5 distinct web application collage designs and layout
+        preview SVGs using Gemini 3.6-Flash based on selected logo and project specs.
         """
-        collages = [
+        logo_name = selected_logo.get("name", "Brand Mark")
+        logo_style = selected_logo.get("style", "Modern")
+        colors = selected_logo.get("colors", {})
+        c_primary = colors.get("primary", "#087E8B")
+        c_secondary = colors.get("secondary", "#063B45")
+        c_accent = colors.get("accent", "#00F5D4")
+
+        prompt = f"""
+You are the Principal UI/UX Architect at 7SistersLabs powered by Gemini 3.6-Flash.
+Generate 5 completely unique web application collage design themes and interactive layout wireframe SVGs for:
+Project Name: "{project_name}"
+Selected Brand Logo: "{logo_name}" ({logo_style})
+Primary Brand Palette: Primary {c_primary}, Secondary {c_secondary}, Accent {c_accent}
+Architecture Summary: "{detailed_description[:1000]}"
+
+Return ONLY a valid JSON object matching this schema:
+{{
+  "collages": [
+    {{
+      "id": "collage_1",
+      "title": "Creative theme title (e.g. Modern Glassmorphic Studio, High-Velocity FinTech Grid, Dark Mode Cyber Console, Warm Neo-Brutalism, Executive Bento Architecture)",
+      "theme": "Visual design philosophy",
+      "tagline": "Specific UX benefit tailored to {project_name}",
+      "color_palette": ["#HEX1", "#HEX2", "#HEX3", "#HEX4"],
+      "components": [
+        "4 specific interactive UI components tailored to {project_name}"
+      ],
+      "layout_preview_svg": "<svg viewBox=\\"0 0 400 260\\" xmlns=\\"http://www.w3.org/2000/svg\\" class=\\"w-full h-auto rounded-lg shadow-md\\">...</svg>"
+    }}
+  ]
+}}
+
+CRITICAL SVG REQUIREMENTS:
+1. Return EXACTLY 5 collages with IDs collage_1 through collage_5.
+2. Each `layout_preview_svg` MUST have viewBox="0 0 400 260" and depict an attractive, realistic web application wireframe:
+   - Header with browser navigation dots and `{project_name}` title
+   - Main content cards, metric panels, search bars, charts, or dual consoles
+   - Colored accents using the theme's palette ({c_primary}, {c_secondary}, {c_accent})
+3. Each of the 5 layouts must have a radically different UI architecture (Split console, Bento modular grid, Data dashboard, Hero showcase, Minimalist card stack).
+4. SVGs must be valid and self-contained.
+"""
+        try:
+            raw_json = await self._call_gemini(prompt, json_mode=True, temperature=0.75, timeout=50.0)
+            if raw_json:
+                parsed = json.loads(raw_json)
+                collages_list = parsed.get("collages", [])
+                valid_collages = []
+                for i, c in enumerate(collages_list):
+                    svg_content = c.get("layout_preview_svg", "").strip()
+                    if "<svg" in svg_content and "</svg>" in svg_content:
+                        valid_collages.append({
+                            "id": f"collage_{i+1}",
+                            "title": c.get("title", f"Design Theme {i+1}"),
+                            "theme": c.get("theme", "Modern Web Design"),
+                            "tagline": c.get("tagline", f"Engineered for {project_name}"),
+                            "color_palette": c.get("color_palette", [c_primary, c_secondary, "#F0FDF4", "#0B252C"]),
+                            "components": c.get("components", [
+                                f"{project_name} Command Center",
+                                "Real-Time Telemetry Multi-Card Carousel",
+                                "Dual-Pane Stream & Output Console",
+                                "Interactive Action Drawer"
+                            ]),
+                            "layout_preview_svg": svg_content
+                        })
+                if len(valid_collages) >= 3:
+                    logger.info(f"Gemini 3.6-Flash generated {len(valid_collages)} real-time collage designs for '{project_name}'")
+                    return valid_collages[:5]
+        except Exception as e:
+            logger.warning(f"Real-time collage generation via Gemini failed: {e}")
+
+        # Dynamic fallback collages tailored to project name & brand colors
+        return [
             {
                 "id": "collage_1",
-                "title": "Modern SaaS Glassmorphism",
+                "title": f"{project_name} Glassmorphic Studio",
                 "theme": "Frosted Glass & Ambient Neon",
-                "tagline": "Sleek semi-transparent surfaces with soft glowing background meshes",
-                "color_palette": ["#087E8B", "#063B45", "#F0FDF4", "#0B252C"],
+                "tagline": f"Sleek semi-transparent surfaces with soft glowing meshes for {project_name}",
+                "color_palette": [c_primary, c_secondary, "#F0FDF4", "#0B252C"],
                 "components": [
-                    "Hero Banner with Glassmorphic Floating Metric Pill",
+                    f"{project_name} Hero Header with Metric Pill",
                     "Real-Time Telemetry Multi-Card Carousel",
                     "Dual-Pane Command Terminal & Output Stream",
                     "Interactive Action Drawer with Quick Prompts"
                 ],
-                "layout_preview_svg": '''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
+                "layout_preview_svg": f'''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
   <rect width="400" height="260" fill="#0B252C"/>
-  <circle cx="80" cy="60" r="90" fill="#087E8B" opacity="0.25" filter="blur(20px)"/>
-  <circle cx="340" cy="200" r="100" fill="#00F5D4" opacity="0.2" filter="blur(20px)"/>
-  <!-- Nav header -->
+  <circle cx="80" cy="60" r="90" fill="{c_primary}" opacity="0.25" filter="blur(20px)"/>
+  <circle cx="340" cy="200" r="100" fill="{c_accent}" opacity="0.2" filter="blur(20px)"/>
   <rect x="20" y="15" width="360" height="28" rx="8" fill="#FFFFFF" fill-opacity="0.1" stroke="#FFFFFF" stroke-opacity="0.2"/>
-  <circle cx="35" cy="29" r="6" fill="#00F5D4"/>
-  <rect x="50" y="25" width="60" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.6"/>
-  <!-- Left Side: Hero Card -->
+  <circle cx="35" cy="29" r="6" fill="{c_accent}"/>
+  <text x="52" y="33" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF">{project_name}</text>
   <rect x="20" y="55" width="170" height="185" rx="12" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.15"/>
   <rect x="35" y="75" width="100" height="12" rx="4" fill="#FFFFFF"/>
   <rect x="35" y="95" width="140" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.5"/>
   <rect x="35" y="110" width="120" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.5"/>
-  <rect x="35" y="135" width="80" height="24" rx="6" fill="#087E8B"/>
-  <rect x="35" y="175" width="140" height="45" rx="8" fill="#000000" fill-opacity="0.3"/>
-  <!-- Right Side: Dashboard Tiles -->
+  <rect x="35" y="135" width="80" height="24" rx="6" fill="{c_primary}"/>
   <rect x="205" y="55" width="175" height="88" rx="12" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.15"/>
-  <rect x="220" y="70" width="80" height="10" rx="3" fill="#00F5D4"/>
+  <rect x="220" y="70" width="80" height="10" rx="3" fill="{c_accent}"/>
   <rect x="220" y="90" width="145" height="35" rx="6" fill="#FFFFFF" fill-opacity="0.05"/>
   <rect x="205" y="152" width="175" height="88" rx="12" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.15"/>
-  <circle cx="230" cy="180" r="14" fill="#087E8B" fill-opacity="0.5"/>
-  <rect x="255" y="175" width="90" height="8" rx="3" fill="#FFFFFF" fill-opacity="0.8"/>
-  <rect x="255" y="190" width="60" height="6" rx="2" fill="#FFFFFF" fill-opacity="0.4"/>
+  <circle cx="230" cy="180" r="14" fill="{c_primary}" fill-opacity="0.5"/>
 </svg>'''
             },
             {
                 "id": "collage_2",
-                "title": "Clean Minimalist FinTech",
+                "title": f"{project_name} Precision FinTech Grid",
                 "theme": "High Contrast & Precision Grids",
-                "tagline": "Crisp monochrome palette with emerald highlights and dense data readability",
+                "tagline": f"Crisp monochrome palette with emerald highlights and dense data readability",
                 "color_palette": ["#0F172A", "#10B981", "#F8FAFC", "#64748B"],
                 "components": [
-                    "Precision Metric Strip with Sparklines",
+                    f"{project_name} Metric Strip with Sparklines",
                     "Compact Tabular Data Explorer",
                     "Filterable Search & Tag Hub",
                     "Structured Audit Log Drawer"
                 ],
-                "layout_preview_svg": '''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
+                "layout_preview_svg": f'''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
   <rect width="400" height="260" fill="#F8FAFC"/>
-  <!-- Header -->
   <rect x="20" y="15" width="360" height="30" rx="6" fill="#FFFFFF" stroke="#E2E8F0"/>
   <circle cx="36" cy="30" r="7" fill="#0F172A"/>
-  <rect x="52" y="26" width="70" height="8" rx="3" fill="#0F172A"/>
-  <!-- Top 3 Stat Cards -->
+  <text x="52" y="34" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#0F172A">{project_name}</text>
   <rect x="20" y="55" width="112" height="50" rx="6" fill="#FFFFFF" stroke="#E2E8F0"/>
   <rect x="30" y="65" width="40" height="6" rx="2" fill="#64748B"/>
   <rect x="30" y="78" width="60" height="14" rx="3" fill="#0F172A"/>
@@ -323,17 +392,13 @@ CREATE TABLE projects (
   <rect x="268" y="55" width="112" height="50" rx="6" fill="#FFFFFF" stroke="#E2E8F0"/>
   <rect x="278" y="65" width="40" height="6" rx="2" fill="#64748B"/>
   <rect x="278" y="78" width="60" height="14" rx="3" fill="#0F172A"/>
-  <!-- Data Table -->
   <rect x="20" y="115" width="360" height="125" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
   <rect x="35" y="130" width="330" height="20" rx="4" fill="#F1F5F9"/>
-  <rect x="35" y="160" width="330" height="1" fill="#E2E8F0"/>
-  <rect x="35" y="185" width="330" height="1" fill="#E2E8F0"/>
-  <rect x="35" y="210" width="330" height="1" fill="#E2E8F0"/>
 </svg>'''
             },
             {
                 "id": "collage_3",
-                "title": "Dark Mode Cyber AI Studio",
+                "title": f"{project_name} Cyber AI Studio",
                 "theme": "Deep Obsidian with Electric Cyan & Violet",
                 "tagline": "Command console design engineered for developers and generative AI operators",
                 "color_palette": ["#050811", "#00DFD8", "#7928CA", "#1E293B"],
@@ -343,95 +408,77 @@ CREATE TABLE projects (
                     "Multi-Modal Media Output Carousel",
                     "Git Branch & MCP Tool Invocation Panel"
                 ],
-                "layout_preview_svg": '''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
+                "layout_preview_svg": f'''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
   <rect width="400" height="260" fill="#050811"/>
-  <!-- Top Bar -->
   <rect x="15" y="12" width="370" height="26" rx="6" fill="#0F172A" stroke="#1E293B"/>
   <circle cx="30" cy="25" r="5" fill="#EF4444"/>
   <circle cx="45" cy="25" r="5" fill="#F59E0B"/>
   <circle cx="60" cy="25" r="5" fill="#10B981"/>
-  <text x="200" y="29" font-family="monospace" font-size="10" fill="#00DFD8" text-anchor="middle">terminal://{project_name}.ai</text>
-  <!-- Left Side: Code/Prompt Editor -->
+  <text x="200" y="29" font-family="monospace" font-size="10" fill="#00DFD8" text-anchor="middle">terminal://{project_name.lower().replace(" ", "-")}.ai</text>
   <rect x="15" y="48" width="180" height="195" rx="8" fill="#0A0F1D" stroke="#1E293B"/>
   <rect x="25" y="60" width="80" height="8" rx="2" fill="#7928CA"/>
   <rect x="25" y="80" width="140" height="6" rx="2" fill="#334155"/>
   <rect x="25" y="95" width="120" height="6" rx="2" fill="#334155"/>
-  <rect x="25" y="110" width="150" height="6" rx="2" fill="#334155"/>
-  <rect x="25" y="130" width="60" height="6" rx="2" fill="#00DFD8"/>
-  <!-- Right Side: Visual Canvas -->
   <rect x="205" y="48" width="180" height="195" rx="8" fill="#0A0F1D" stroke="#1E293B"/>
   <rect x="220" y="60" width="150" height="100" rx="6" fill="#1E293B" fill-opacity="0.4"/>
   <circle cx="295" cy="110" r="30" fill="#00DFD8" fill-opacity="0.2"/>
-  <polygon points="295,95 315,120 275,120" fill="#00DFD8"/>
-  <rect x="220" y="175" width="150" height="20" rx="4" fill="#7928CA" fill-opacity="0.3" stroke="#7928CA"/>
 </svg>'''
             },
             {
                 "id": "collage_4",
-                "title": "Warm Neo-Brutalism & Playful Cards",
-                "theme": "Bold 2px Outlines, Pastel Fills & Chunky Buttons",
+                "title": f"{project_name} Warm Creative Agency",
+                "theme": "Bold Outlines & Pastel Fills",
                 "tagline": "Modern creative agency aesthetic with high personality and tactile warmth",
                 "color_palette": ["#FFFBEB", "#F59E0B", "#1E1B4B", "#EC4899"],
                 "components": [
-                    "High-Contrast Sticker Badges",
+                    f"{project_name} High-Contrast Sticker Badges",
                     "Chunky 3D Shadow CTAs",
                     "Asymmetric Grid Card Stack",
                     "Floating Micro-Testimonial Avatars"
                 ],
-                "layout_preview_svg": '''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
+                "layout_preview_svg": f'''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
   <rect width="400" height="260" fill="#FFFBEB"/>
-  <!-- Header -->
   <rect x="20" y="15" width="360" height="32" rx="4" fill="#FEF3C7" stroke="#1E1B4B" stroke-width="2"/>
-  <rect x="35" y="24" width="70" height="14" rx="2" fill="#1E1B4B"/>
-  <!-- Card 1 -->
+  <text x="35" y="35" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#1E1B4B">{project_name}</text>
   <rect x="24" y="64" width="170" height="175" rx="6" fill="#1E1B4B"/>
   <rect x="20" y="60" width="170" height="175" rx="6" fill="#FEF08A" stroke="#1E1B4B" stroke-width="2"/>
   <rect x="35" y="80" width="100" height="14" fill="#1E1B4B"/>
   <rect x="35" y="105" width="130" height="8" fill="#1E1B4B" fill-opacity="0.7"/>
-  <rect x="35" y="125" width="90" height="28" rx="4" fill="#F43F5E" stroke="#1E1B4B" stroke-width="2"/>
-  <!-- Card 2 -->
   <rect x="214" y="64" width="166" height="80" rx="6" fill="#1E1B4B"/>
   <rect x="210" y="60" width="166" height="80" rx="6" fill="#BAE6FD" stroke="#1E1B4B" stroke-width="2"/>
-  <!-- Card 3 -->
   <rect x="214" y="158" width="166" height="77" rx="6" fill="#1E1B4B"/>
   <rect x="210" y="154" width="166" height="77" rx="6" fill="#BBF7D0" stroke="#1E1B4B" stroke-width="2"/>
 </svg>'''
             },
             {
                 "id": "collage_5",
-                "title": "Executive Bento Grid Architecture",
+                "title": f"{project_name} Executive Bento Grid",
                 "theme": "Modular Asymmetric Bento Tiles",
                 "tagline": "Apple-inspired modular information architecture with clean rounded tiles",
                 "color_palette": ["#F1F5F9", "#0F172A", "#3B82F6", "#64748B"],
                 "components": [
-                    "Hero Banner Bento Tile",
+                    f"{project_name} Hero Banner Bento Tile",
                     "Live Neon DB Sync Telemetry Tile",
                     "Interactive Feature Showcase Tile",
                     "Direct Git & Deployment Status Capsule"
                 ],
-                "layout_preview_svg": '''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
+                "layout_preview_svg": f'''<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto rounded-lg shadow-md">
   <rect width="400" height="260" fill="#0F172A"/>
-  <!-- Top Big Tile -->
   <rect x="20" y="20" width="230" height="120" rx="14" fill="#1E293B"/>
-  <rect x="35" y="40" width="100" height="12" rx="4" fill="#38BDF8"/>
-  <rect x="35" y="60" width="160" height="8" rx="3" fill="#94A3B8"/>
-  <rect x="35" y="75" width="130" height="8" rx="3" fill="#94A3B8"/>
-  <!-- Side Top Tile -->
+  <text x="35" y="48" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#38BDF8">{project_name}</text>
+  <rect x="35" y="64" width="160" height="8" rx="3" fill="#94A3B8"/>
+  <rect x="35" y="79" width="130" height="8" rx="3" fill="#94A3B8"/>
   <rect x="260" y="20" width="120" height="120" rx="14" fill="#1E293B"/>
   <circle cx="320" cy="65" r="25" fill="#3B82F6" fill-opacity="0.3"/>
   <circle cx="320" cy="65" r="14" fill="#38BDF8"/>
-  <rect x="280" y="105" width="80" height="8" rx="3" fill="#94A3B8"/>
-  <!-- Bottom 3 Tiles -->
   <rect x="20" y="150" width="110" height="90" rx="14" fill="#1E293B"/>
   <rect x="140" y="150" width="110" height="90" rx="14" fill="#1E293B"/>
   <rect x="260" y="150" width="120" height="90" rx="14" fill="#3B82F6"/>
-  <rect x="275" y="175" width="80" height="12" rx="4" fill="#FFFFFF"/>
 </svg>'''
             }
         ]
-        return collages
 
-    # ==================== Step 3: Google Stitch Enhancement ====================
+    # ==================== Step 3: Real-Time Google Stitch Enhancement ====================
 
     async def generate_stitch_enhanced_screens(
         self,
@@ -441,8 +488,8 @@ CREATE TABLE projects (
     ) -> List[Dict[str, Any]]:
         """
         Agent 4: Connects to Google Stitch with user social login for authorization,
-        generates individual images of each web page (Landing, Dashboard, Studio, Analytics, Settings),
-        enhances the designs, and returns all enhanced designs for user selection.
+        generates individual pages (Landing, Dashboard, Studio, Analytics, Settings)
+        customized specifically for the project using Gemini 3.6-Flash.
         """
         # Execute Google Stitch MCP tool
         stitch_res = mcp_service.google_stitch_generate_screens(
@@ -451,23 +498,82 @@ CREATE TABLE projects (
             google_token=user_social_token
         )
 
+        theme_title = collage_info.get("title", "Modern Web Design")
+        prompt = f"""
+You are the Google Stitch Visual Design Enhancer powered by Gemini 3.6-Flash.
+Synthesize the tailored screens specification for:
+Project Name: "{project_name}"
+Design Theme: "{theme_title}"
+
+Return ONLY a JSON object with this schema:
+{{
+  "screens": [
+    {{
+      "id": "screen_home",
+      "page_name": "Landing & Hero Page",
+      "purpose": "1-sentence tailored purpose for {project_name}",
+      "enhancements": ["4 tailored feature enhancements"],
+      "mockup_preview": "Tailored visual description"
+    }},
+    {{
+      "id": "screen_dashboard",
+      "page_name": "Command Dashboard",
+      "purpose": "1-sentence tailored purpose for {project_name}",
+      "enhancements": ["4 tailored feature enhancements"],
+      "mockup_preview": "Tailored visual description"
+    }},
+    {{
+      "id": "screen_studio",
+      "page_name": "AI Studio & Creative Canvas",
+      "purpose": "1-sentence tailored purpose for {project_name}",
+      "enhancements": ["4 tailored feature enhancements"],
+      "mockup_preview": "Tailored visual description"
+    }},
+    {{
+      "id": "screen_analytics",
+      "page_name": "Analytics & Performance Hub",
+      "purpose": "1-sentence tailored purpose for {project_name}",
+      "enhancements": ["4 tailored feature enhancements"],
+      "mockup_preview": "Tailored visual description"
+    }},
+    {{
+      "id": "screen_settings",
+      "page_name": "Integration & Settings Portal",
+      "purpose": "1-sentence tailored purpose for {project_name}",
+      "enhancements": ["4 tailored feature enhancements"],
+      "mockup_preview": "Tailored visual description"
+    }}
+  ]
+}}
+"""
+        try:
+            raw_json = await self._call_gemini(prompt, json_mode=True, temperature=0.7, timeout=40.0)
+            if raw_json:
+                parsed = json.loads(raw_json)
+                screens = parsed.get("screens", [])
+                if len(screens) == 5:
+                    logger.info(f"Gemini 3.6-Flash generated tailored stitch screens for '{project_name}'")
+                    return screens
+        except Exception as e:
+            logger.warning(f"Tailored stitch screen generation error: {e}")
+
         pages = [
             {
                 "id": "screen_home",
                 "page_name": "Landing & Hero Page",
-                "purpose": "Primary user acquisition surface with value proposition and interactive CTA",
+                "purpose": f"Primary user acquisition surface for {project_name} with value proposition and interactive CTA",
                 "enhancements": [
-                    "Responsive dynamic navbar with Google social login integration",
-                    "Hero gradient typography with micro-animated illustration",
-                    "Interactive live demo showcase widget",
-                    "Social proof testimonials and security trust badges"
+                    f"Responsive dynamic navbar featuring {project_name} branding & Google social login",
+                    "Hero gradient typography with micro-animated interactive illustration",
+                    "Interactive live demo showcase widget reflecting core capabilities",
+                    "Social proof testimonials, trust badges and enterprise compliance certifications"
                 ],
                 "mockup_preview": f"Home landing page featuring {project_name} branding, hero section, feature cards, and social sign-in."
             },
             {
                 "id": "screen_dashboard",
                 "page_name": "Command Dashboard",
-                "purpose": "User control center displaying active projects, metrics, and agent tasks",
+                "purpose": f"{project_name} user control center displaying active projects, metrics, and agent tasks",
                 "enhancements": [
                     "KPI telemetry cards synced with Neon Serverless Postgres",
                     "Agentic pipeline runner with status step tracker",
@@ -479,7 +585,7 @@ CREATE TABLE projects (
             {
                 "id": "screen_studio",
                 "page_name": "AI Studio & Creative Canvas",
-                "purpose": "Dual-console prompt editor, generative preview, and markdown viewer",
+                "purpose": f"Dual-console prompt editor, generative preview, and markdown viewer for {project_name}",
                 "enhancements": [
                     "Left console: Contextual controls, parameters, and prompt history",
                     "Right console: Live responsive preview and symbol-formatted markdown",
@@ -491,7 +597,7 @@ CREATE TABLE projects (
             {
                 "id": "screen_analytics",
                 "page_name": "Analytics & Performance Hub",
-                "purpose": "Usage telemetry, response latency monitoring, and audit trails",
+                "purpose": f"Usage telemetry, response latency monitoring, and audit trails for {project_name}",
                 "enhancements": [
                     "Time-series charts for agent step execution speed",
                     "Error rate tracking and automatic retry telemetry",
@@ -503,7 +609,7 @@ CREATE TABLE projects (
             {
                 "id": "screen_settings",
                 "page_name": "Integration & Settings Portal",
-                "purpose": "GitHub MCP connection, Vercel deployments, and Neon DB management",
+                "purpose": f"GitHub MCP connection, Vercel deployments, and Neon DB management for {project_name}",
                 "enhancements": [
                     "GitHub OAuth integration & branch management portal",
                     "Vercel preview & production promotion controls",
