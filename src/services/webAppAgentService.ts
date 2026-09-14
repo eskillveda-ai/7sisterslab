@@ -274,12 +274,16 @@ class WebAppAgentService {
     return proj;
   }
 
-  public async connectGitHubAndCreateRepo(projectId: string, repoName?: string): Promise<WebAppProject> {
+  public async connectGitHubAndCreateRepo(projectId: string, repoName?: string, githubToken?: string): Promise<WebAppProject> {
     try {
       const res = await fetch(`${API_BASE}/github/create-repo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id: projectId, repo_name: repoName })
+        body: JSON.stringify({
+          project_id: projectId,
+          repo_name: repoName,
+          github_token: githubToken
+        })
       });
       if (res.ok) {
         const data = await res.json();
@@ -299,6 +303,7 @@ class WebAppAgentService {
       proj.github_repo = {
         tool: 'github_create_repository',
         status: 'success',
+        mode: githubToken ? 'live' : 'sandbox',
         repo_name: clean,
         full_name: `user/${clean}`,
         html_url: `https://github.com/user/${clean}`,
@@ -317,7 +322,7 @@ class WebAppAgentService {
     return proj;
   }
 
-  public async mergeBranchToDevelop(projectId: string, branchName: string, approved: boolean = true): Promise<WebAppProject> {
+  public async mergeBranchToDevelop(projectId: string, branchName: string, approved: boolean = true, githubToken?: string): Promise<WebAppProject> {
     try {
       const res = await fetch(`${API_BASE}/github/merge-branch`, {
         method: 'POST',
@@ -325,7 +330,8 @@ class WebAppAgentService {
         body: JSON.stringify({
           project_id: projectId,
           branch_name: branchName,
-          approved_by_user: approved
+          approved_by_user: approved,
+          github_token: githubToken
         })
       });
       if (res.ok) {
@@ -347,12 +353,16 @@ class WebAppAgentService {
     return proj;
   }
 
-  public async deployVercelPreview(projectId: string, branch: string = 'develop'): Promise<WebAppProject> {
+  public async deployVercelPreview(projectId: string, branch: string = 'develop', vercelToken?: string): Promise<WebAppProject> {
     try {
       const res = await fetch(`${API_BASE}/vercel/deploy`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id: projectId, branch })
+        body: JSON.stringify({
+          project_id: projectId,
+          branch,
+          vercel_token: vercelToken
+        })
       });
       if (res.ok) {
         const data = await res.json();
@@ -372,6 +382,7 @@ class WebAppAgentService {
       proj.vercel_project = {
         tool: 'vercel_deploy_preview',
         status: 'ready',
+        mode: vercelToken ? 'live' : 'sandbox',
         project_name: slug,
         deployment_id: `dpl_${Date.now()}`,
         preview_url: `https://${slug}-preview.vercel.app`,
@@ -387,12 +398,16 @@ class WebAppAgentService {
     return proj;
   }
 
-  public async promoteToProduction(projectId: string): Promise<WebAppProject> {
+  public async promoteToProduction(projectId: string, previewDeploymentId?: string, vercelToken?: string): Promise<WebAppProject> {
     try {
       const res = await fetch(`${API_BASE}/vercel/promote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id: projectId })
+        body: JSON.stringify({
+          project_id: projectId,
+          preview_deployment_id: previewDeploymentId,
+          vercel_token: vercelToken
+        })
       });
       if (res.ok) {
         const data = await res.json();
@@ -415,6 +430,61 @@ class WebAppAgentService {
       this.persistLocal();
     }
     return proj;
+  }
+
+  public async fetchMcpAuthStatus(tokens?: { githubToken?: string; vercelToken?: string; googleToken?: string }): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (tokens?.githubToken) params.append('github_token', tokens.githubToken);
+      if (tokens?.vercelToken) params.append('vercel_token', tokens.vercelToken);
+      if (tokens?.googleToken) params.append('google_token', tokens.googleToken);
+
+      const res = await fetch(`http://localhost:8000/api/mcp/auth-status?${params.toString()}`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn('Backend MCP auth status offline:', err);
+    }
+    return {
+      status: 'offline',
+      google: { connected: false, mode: 'session_auth' },
+      github: { connected: false, mode: 'sandbox' },
+      vercel: { connected: false, mode: 'sandbox' },
+      database: { configured: false, provider: 'Neon Postgres' }
+    };
+  }
+
+  public async connectGitHubToken(token: string): Promise<any> {
+    try {
+      const res = await fetch('http://localhost:8000/api/mcp/connect-github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ github_token: token })
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn('Connect GitHub error:', err);
+    }
+    return { connected: false, mode: 'sandbox', error: 'Network error' };
+  }
+
+  public async connectVercelToken(token: string): Promise<any> {
+    try {
+      const res = await fetch('http://localhost:8000/api/mcp/connect-vercel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vercel_token: token })
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn('Connect Vercel error:', err);
+    }
+    return { connected: false, mode: 'sandbox', error: 'Network error' };
   }
 
   public async fetchAgentLogs(projectId: string): Promise<AgentLogEntry[]> {

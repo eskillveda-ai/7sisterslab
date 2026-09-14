@@ -67,7 +67,11 @@ Followed by the exact prompt to pass to the Logo Designer Agent.
         try:
             model = self._get_gemini_model()
             if model:
-                response = model.generate_content(prompt)
+                import asyncio
+                response = await asyncio.wait_for(
+                    asyncio.to_thread(model.generate_content, prompt),
+                    timeout=12.0
+                )
                 if response and response.text:
                     detailed_desc = response.text
                     if "### LOGO_GENERATION_PROMPT" in detailed_desc:
@@ -75,7 +79,7 @@ Followed by the exact prompt to pass to the Logo Designer Agent.
                         detailed_desc = parts[0].strip()
                         logo_prompt = parts[1].strip()
         except Exception as e:
-            logger.error(f"Gemini generation error: {e}")
+            logger.warning(f"Gemini generation error or timeout: {e}")
 
         if not detailed_desc:
             # High quality fallback markdown
@@ -441,7 +445,11 @@ CREATE TABLE projects (
         enhances the designs, and returns all enhanced designs for user selection.
         """
         # Execute Google Stitch MCP tool
-        mcp_service.google_stitch_generate_screens(project_name, collage_info.get("title", "Modern Design"))
+        stitch_res = mcp_service.google_stitch_generate_screens(
+            project_name,
+            collage_info.get("title", "Modern Design"),
+            google_token=user_social_token
+        )
 
         pages = [
             {
@@ -449,7 +457,7 @@ CREATE TABLE projects (
                 "page_name": "Landing & Hero Page",
                 "purpose": "Primary user acquisition surface with value proposition and interactive CTA",
                 "enhancements": [
-                    "Responsive dynamic navbar with social login modal",
+                    "Responsive dynamic navbar with Google social login integration",
                     "Hero gradient typography with micro-animated illustration",
                     "Interactive live demo showcase widget",
                     "Social proof testimonials and security trust badges"
@@ -509,12 +517,17 @@ CREATE TABLE projects (
 
     # ==================== Step 4: GitHub MCP & Human-in-the-Loop ====================
 
-    def initialize_github_repo_and_branches(self, project_name: str, owner: str = "user") -> Dict[str, Any]:
+    def initialize_github_repo_and_branches(self, project_name: str, owner: str = "user", token: Optional[str] = None) -> Dict[str, Any]:
         """
         Agent 5: Uses MCP tool to connect to GitHub account, create repository,
         and generate distinct feature branches ready for human-in-the-loop review.
         """
-        repo_res = mcp_service.github_create_repository(project_name, description=f"Next-gen web application created via 7SistersLabs Web App Agent", owner=owner)
+        repo_res = mcp_service.github_create_repository(
+            project_name,
+            description=f"Next-gen web application created via 7SistersLabs Web App Agent",
+            owner=owner,
+            token=token
+        )
 
         # Standard feature branches
         branches = [
@@ -548,32 +561,45 @@ CREATE TABLE projects (
             }
         ]
 
+        # In live mode, create feature branch refs on GitHub
+        if repo_res.get("mode") == "live":
+            clean_repo = repo_res.get("repo_name", project_name.lower().replace(" ", "-"))
+            for b in branches:
+                mcp_service.github_create_feature_branch(
+                    clean_repo,
+                    b["name"],
+                    base_branch="develop",
+                    owner=owner,
+                    token=token
+                )
+
         return {
             "repo": repo_res,
             "target_branch": "develop",
             "branches": branches
         }
 
-    def merge_feature_branch_to_develop(self, repo_name: str, branch_name: str, approved: bool) -> Dict[str, Any]:
+    def merge_feature_branch_to_develop(self, repo_name: str, branch_name: str, approved: bool, owner: str = "user", token: Optional[str] = None) -> Dict[str, Any]:
         """
         Human-in-the-loop: Merges an approved feature branch into develop branch.
         """
-        return mcp_service.github_merge_to_develop(repo_name, branch_name, human_approved=approved)
+        return mcp_service.github_merge_to_develop(repo_name, branch_name, human_approved=approved, owner=owner, token=token)
 
     # ==================== Step 5: Vercel MCP Deployment ====================
 
-    def trigger_vercel_deployment(self, project_name: str, git_branch: str = "develop") -> Dict[str, Any]:
+    def trigger_vercel_deployment(self, project_name: str, git_branch: str = "develop", git_repo: Optional[str] = None, token: Optional[str] = None) -> Dict[str, Any]:
         """
         Agent 6: Uses MCP tool to sync develop branch of git and deploy to Vercel preview.
         """
-        mcp_service.vercel_create_or_get_account()
-        deployment = mcp_service.vercel_deploy_preview(project_name, git_branch=git_branch)
+        mcp_service.vercel_create_or_get_account(token=token)
+        deployment = mcp_service.vercel_deploy_preview(project_name, git_branch=git_branch, git_repo=git_repo, token=token)
         return deployment
 
-    def promote_vercel_to_production(self, project_name: str, preview_deployment_id: str) -> Dict[str, Any]:
+    def promote_vercel_to_production(self, project_name: str, preview_deployment_id: str, token: Optional[str] = None) -> Dict[str, Any]:
         """
         Agent 6: Promotes verified preview deployment to live production domain.
         """
-        return mcp_service.vercel_promote_production(project_name, preview_deployment_id)
+        return mcp_service.vercel_promote_production(project_name, preview_deployment_id, token=token)
 
 web_app_agent_service = WebAppAgentService()
+

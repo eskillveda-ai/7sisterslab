@@ -10,7 +10,7 @@ from app.models import (
     CreateProjectRequest, GenerateDescriptionRequest, SelectLogoRequest,
     GenerateCollagesRequest, SelectCollageRequest, StitchEnhanceRequest,
     SelectFinalScreensRequest, GitHubCreateRepoRequest, MergeBranchRequest,
-    VercelDeployRequest, VercelPromoteRequest
+    VercelDeployRequest, VercelPromoteRequest, ConnectGithubRequest, ConnectVercelRequest
 )
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
@@ -594,6 +594,39 @@ async def select_stitch_screens_endpoint(payload: SelectFinalScreensRequest):
 
     return {"status": "success", "project": updated}
 
+# ==================== Real MCP Tool Authentication & Status Endpoints ====================
+
+@app.get("/api/mcp/auth-status")
+def get_mcp_authentication_status(
+    github_token: str = Query(None),
+    vercel_token: str = Query(None),
+    google_token: str = Query(None)
+):
+    """
+    Returns live connectivity and authentication telemetry across Google, GitHub, Vercel, and Neon DB.
+    """
+    return mcp_service.get_mcp_auth_status(
+        github_token=github_token,
+        vercel_token=vercel_token,
+        google_token=google_token
+    )
+
+@app.post("/api/mcp/connect-github")
+def connect_github_token_endpoint(payload: ConnectGithubRequest):
+    """
+    Validates GitHub Personal Access Token against GitHub REST API.
+    """
+    status = mcp_service.verify_github_connection(payload.github_token)
+    return status
+
+@app.post("/api/mcp/connect-vercel")
+def connect_vercel_token_endpoint(payload: ConnectVercelRequest):
+    """
+    Validates Vercel API Token against Vercel REST API.
+    """
+    status = mcp_service.verify_vercel_connection(payload.vercel_token)
+    return status
+
 @app.post("/api/web-app-agent/github/create-repo")
 async def github_create_repo_endpoint(payload: GitHubCreateRepoRequest):
     """
@@ -605,7 +638,10 @@ async def github_create_repo_endpoint(payload: GitHubCreateRepoRequest):
         raise HTTPException(status_code=404, detail="Project not found")
 
     repo_name = payload.repo_name or project["name"]
-    git_setup = web_app_agent_service.initialize_github_repo_and_branches(repo_name)
+    git_setup = web_app_agent_service.initialize_github_repo_and_branches(
+        project_name=repo_name,
+        token=payload.github_token
+    )
 
     updated = await db_service.update_web_app_project(payload.project_id, {
         "github_repo": git_setup["repo"],
@@ -616,9 +652,9 @@ async def github_create_repo_endpoint(payload: GitHubCreateRepoRequest):
         project_id=payload.project_id,
         agent_type="GitHubMcpAgent",
         action="repository_and_branches_created",
-        input_payload={"repo_name": repo_name},
+        input_payload={"repo_name": repo_name, "mode": git_setup["repo"].get("mode", "sandbox")},
         output_payload={"repo_url": git_setup["repo"]["html_url"], "branches": [b["name"] for b in git_setup["branches"]]},
-        mcp_tool_calls=[{"tool": "github_create_repository", "status": "success"}]
+        mcp_tool_calls=[{"tool": "github_create_repository", "status": "success", "mode": git_setup["repo"].get("mode")}]
     )
 
     return {"status": "success", "project": updated, "git_setup": git_setup}
@@ -638,7 +674,8 @@ async def github_merge_branch_endpoint(payload: MergeBranchRequest):
     merge_result = web_app_agent_service.merge_feature_branch_to_develop(
         repo_name=repo_name,
         branch_name=payload.branch_name,
-        approved=payload.approved_by_user
+        approved=payload.approved_by_user,
+        token=payload.github_token
     )
 
     # Update branches status in project
@@ -672,9 +709,12 @@ async def vercel_deploy_endpoint(payload: VercelDeployRequest):
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
+    git_repo = project.get("github_repo", {}).get("full_name")
     deployment = web_app_agent_service.trigger_vercel_deployment(
         project_name=project["name"],
-        git_branch=payload.branch
+        git_branch=payload.branch,
+        git_repo=git_repo,
+        token=payload.vercel_token
     )
 
     updated = await db_service.update_web_app_project(payload.project_id, {
@@ -687,7 +727,7 @@ async def vercel_deploy_endpoint(payload: VercelDeployRequest):
         project_id=payload.project_id,
         agent_type="VercelMcpAgent",
         action="preview_deployed",
-        input_payload={"branch": payload.branch},
+        input_payload={"branch": payload.branch, "mode": deployment.get("mode")},
         output_payload=deployment,
         mcp_tool_calls=[{"tool": "vercel_deploy_preview", "preview_url": deployment["preview_url"]}]
     )
@@ -708,7 +748,8 @@ async def vercel_promote_endpoint(payload: VercelPromoteRequest):
 
     production_res = web_app_agent_service.promote_vercel_to_production(
         project_name=project["name"],
-        preview_deployment_id=deployment_id
+        preview_deployment_id=deployment_id,
+        token=payload.vercel_token
     )
 
     vercel_info.update(production_res)

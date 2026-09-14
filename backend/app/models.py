@@ -185,6 +185,7 @@ class MergeBranchRequest(BaseModel):
     branch_name: str
     target_branch: str = "develop"
     approved_by_user: bool = True
+    github_token: Optional[str] = None
 
 class VercelDeployRequest(BaseModel):
     project_id: str
@@ -194,5 +195,13 @@ class VercelDeployRequest(BaseModel):
 class VercelPromoteRequest(BaseModel):
     project_id: str
     preview_deployment_id: Optional[str] = None
+    vercel_token: Optional[str] = None
+
+class ConnectGithubRequest(BaseModel):
+    github_token: str
+
+class ConnectVercelRequest(BaseModel):
+    vercel_token: str
+
 
 

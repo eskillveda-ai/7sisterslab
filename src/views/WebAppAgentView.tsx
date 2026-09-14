@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { UserProfile, WebAppProject, WebAppLogo, WebAppCollage } from '../types';
 import { webAppAgentService } from '../services/webAppAgentService';
+import { authService } from '../services/authService';
 import {
   Sparkles,
   Rocket,
@@ -26,7 +27,9 @@ import {
   Eye,
   Check,
   ChevronRight,
-  Server
+  Settings,
+  Key,
+  X
 } from 'lucide-react';
 
 interface WebAppAgentViewProps {
@@ -56,10 +59,60 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [liveLogs, setLiveLogs] = useState<any[]>([]);
 
-  // Load projects on mount
+  // Real MCP Cloud Credentials & Tool Authentication
+  const [mcpStatus, setMcpStatus] = useState<any>(null);
+  const [isCredentialsModalOpen, setIsCredentialsModalOpen] = useState<boolean>(false);
+  const [githubTokenInput, setGithubTokenInput] = useState<string>(authService.getGitHubToken());
+  const [vercelTokenInput, setVercelTokenInput] = useState<string>(authService.getVercelToken());
+  const [isTestingCredentials, setIsTestingCredentials] = useState<boolean>(false);
+  const [credentialFeedback, setCredentialFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Load projects and MCP connection status on mount
   useEffect(() => {
     loadProjects();
+    loadMcpStatus();
   }, [currentUser]);
+
+  const loadMcpStatus = async () => {
+    const status = await webAppAgentService.fetchMcpAuthStatus({
+      githubToken: authService.getGitHubToken(),
+      vercelToken: authService.getVercelToken(),
+      googleToken: (currentUser as any)?.token
+    });
+    setMcpStatus(status);
+  };
+
+  const handleSaveCredentials = async () => {
+    setIsTestingCredentials(true);
+    setCredentialFeedback(null);
+    try {
+      authService.setGitHubToken(githubTokenInput);
+      authService.setVercelToken(vercelTokenInput);
+
+      const status = await webAppAgentService.fetchMcpAuthStatus({
+        githubToken: githubTokenInput,
+        vercelToken: vercelTokenInput,
+        googleToken: (currentUser as any)?.token
+      });
+      setMcpStatus(status);
+
+      const parts = [];
+      if (status?.github?.connected) parts.push(`GitHub connected as @${status.github.login}`);
+      else if (githubTokenInput) parts.push(`GitHub: Token saved (sandbox fallback)`);
+
+      if (status?.vercel?.connected) parts.push(`Vercel connected as @${status.vercel.username}`);
+      else if (vercelTokenInput) parts.push(`Vercel: Token saved (sandbox fallback)`);
+
+      setCredentialFeedback({
+        type: 'success',
+        message: parts.length > 0 ? parts.join(' • ') : 'Credentials saved! Sandbox simulation active where tokens are empty.'
+      });
+    } catch (err: any) {
+      setCredentialFeedback({ type: 'error', message: err.message || 'Failed to verify credentials.' });
+    } finally {
+      setIsTestingCredentials(false);
+    }
+  };
 
   const loadProjects = async () => {
     setIsLoading(true);
@@ -141,7 +194,8 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     try {
       const result = await webAppAgentService.runStitchEnhance(
         activeProject.id,
-        currentUser?.email || 'developer@7sisterslabs.ai'
+        currentUser?.email || 'developer@7sisterslabs.ai',
+        (currentUser as any)?.token
       );
       setActiveProject({ ...result.project });
       loadProjectLogs(activeProject.id);
@@ -169,7 +223,11 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.connectGitHubAndCreateRepo(activeProject.id);
+      const updated = await webAppAgentService.connectGitHubAndCreateRepo(
+        activeProject.id,
+        activeProject.name,
+        authService.getGitHubToken()
+      );
       setActiveProject({ ...updated });
       loadProjectLogs(activeProject.id);
     } finally {
@@ -182,7 +240,12 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.mergeBranchToDevelop(activeProject.id, branchName, true);
+      const updated = await webAppAgentService.mergeBranchToDevelop(
+        activeProject.id,
+        branchName,
+        true,
+        authService.getGitHubToken()
+      );
       setActiveProject({ ...updated });
       loadProjectLogs(activeProject.id);
     } finally {
@@ -195,7 +258,11 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.deployVercelPreview(activeProject.id, 'develop');
+      const updated = await webAppAgentService.deployVercelPreview(
+        activeProject.id,
+        'develop',
+        authService.getVercelToken()
+      );
       setActiveProject({ ...updated });
       loadProjectLogs(activeProject.id);
     } finally {
@@ -208,7 +275,11 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
     if (!activeProject) return;
     setAiGenerating(true);
     try {
-      const updated = await webAppAgentService.promoteToProduction(activeProject.id);
+      const updated = await webAppAgentService.promoteToProduction(
+        activeProject.id,
+        undefined,
+        authService.getVercelToken()
+      );
       setActiveProject({ ...updated });
       loadProjectLogs(activeProject.id);
     } finally {
@@ -304,28 +375,78 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
           </div>
         </div>
 
-        {/* Status Indicators & Navigation */}
+        {/* Live MCP Cloud Connections & Platform Controls */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-700 border border-purple-200 rounded-full text-xs font-semibold">
-            <Sparkles size={13} className="text-purple-600" />
-            <span>Gemini 3.6-Flash</span>
-          </div>
+          {/* Google Auth Status */}
+          {currentUser ? (
+            <div className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+              <span>Google: {currentUser.name.split(' ')[0]}</span>
+            </div>
+          ) : (
+            <button
+              onClick={onOpenAuth}
+              className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+              title="Sign In with Google for Social Auth"
+            >
+              <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+              <span>Google Sign-In</span>
+            </button>
+          )}
 
+          {/* GitHub MCP Connection Pill */}
+          <button
+            onClick={() => setIsCredentialsModalOpen(true)}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+              mcpStatus?.github?.connected
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
+            }`}
+            title="Click to configure GitHub Personal Access Token"
+          >
+            <GitBranch size={13} className={mcpStatus?.github?.connected ? 'text-emerald-600' : 'text-slate-500'} />
+            <span>
+              {mcpStatus?.github?.connected ? `GitHub: @${mcpStatus.github.login}` : 'GitHub: Sandbox'}
+            </span>
+          </button>
+
+          {/* Vercel MCP Connection Pill */}
+          <button
+            onClick={() => setIsCredentialsModalOpen(true)}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+              mcpStatus?.vercel?.connected
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                : 'bg-cyan-50 text-cyan-800 border-cyan-200 hover:bg-cyan-100'
+            }`}
+            title="Click to configure Vercel API Token"
+          >
+            <Globe size={13} className={mcpStatus?.vercel?.connected ? 'text-emerald-600' : 'text-cyan-600'} />
+            <span>
+              {mcpStatus?.vercel?.connected ? `Vercel: @${mcpStatus.vercel.username}` : 'Vercel: Preview'}
+            </span>
+          </button>
+
+          {/* Neon DB Serverless Connection */}
           <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <Database size={13} />
-            <span>Neon DB Connected</span>
+            <span>Neon DB Active</span>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-cyan-50 text-cyan-700 border border-cyan-200 rounded-full text-xs font-semibold">
-            <Server size={13} />
-            <span>MCP Server (8 Tools)</span>
-          </div>
+          {/* Tool Credentials Settings */}
+          <button
+            onClick={() => setIsCredentialsModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1 bg-gray-100 hover:bg-gray-200 text-[#063B45] rounded-full text-xs font-semibold border border-gray-300 transition-colors cursor-pointer"
+            title="Configure GitHub and Vercel MCP Credentials"
+          >
+            <Settings size={13} />
+            <span>MCP Credentials</span>
+          </button>
 
           {activeProject && (
             <button
               onClick={() => setActiveProject(null)}
-              className="px-3 py-1.5 text-xs font-semibold text-[#063B45] hover:bg-gray-100 rounded-lg transition-colors border border-gray-300 ml-2"
+              className="px-3 py-1.5 text-xs font-semibold text-[#063B45] hover:bg-gray-100 rounded-lg transition-colors border border-gray-300 ml-1 cursor-pointer"
             >
               Dashboard
             </button>
@@ -334,13 +455,183 @@ export const WebAppAgentView: React.FC<WebAppAgentViewProps> = ({
           {!currentUser && (
             <button
               onClick={onOpenAuth}
-              className="px-3 py-1.5 bg-[#063B45] text-white text-xs font-semibold rounded-lg hover:bg-[#087E8B] transition-colors shadow-xs"
+              className="px-3 py-1.5 bg-[#063B45] text-white text-xs font-semibold rounded-lg hover:bg-[#087E8B] transition-colors shadow-xs cursor-pointer"
             >
               Sign In to Save
             </button>
           )}
         </div>
       </div>
+
+      {/* Configure MCP Cloud Credentials Modal */}
+      {isCredentialsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-gray-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="bg-[#063B45] text-white p-5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-white/10 text-[#FFD166]">
+                  <Key size={20} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base">MCP Cloud Tool Credentials</h3>
+                  <p className="text-xs text-gray-300">Connect GitHub & Vercel for real deployment sync</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsCredentialsModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              {/* Google Status */}
+              <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
+                    G
+                  </div>
+                  <div>
+                    <div className="font-bold text-blue-900">Google Social Authentication</div>
+                    <div className="text-blue-700 text-[11px]">
+                      {currentUser ? `Signed in as ${currentUser.email}` : 'Not signed in'}
+                    </div>
+                  </div>
+                </div>
+                {!currentUser ? (
+                  <button
+                    onClick={() => {
+                      setIsCredentialsModalOpen(false);
+                      onOpenAuth?.();
+                    }}
+                    className="btn-primary text-xs py-1 px-3 cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                ) : (
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full uppercase">
+                    Authorized
+                  </span>
+                )}
+              </div>
+
+              {/* GitHub PAT */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-bold text-[#063B45] flex items-center gap-1.5">
+                    <GitBranch size={14} className="text-[#087E8B]" />
+                    <span>GitHub Personal Access Token (PAT)</span>
+                  </label>
+                  <a
+                    href="https://github.com/settings/tokens/new?scopes=repo,read:user"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-[#087E8B] hover:underline flex items-center gap-1"
+                  >
+                    <span>Generate token</span>
+                    <ExternalLink size={11} />
+                  </a>
+                </div>
+                <input
+                  type="password"
+                  value={githubTokenInput}
+                  onChange={(e) => setGithubTokenInput(e.target.value)}
+                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx or github_pat_..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-mono outline-none focus:border-[#087E8B] bg-slate-50"
+                />
+                <p className="text-[10px] text-gray-500">
+                  Requires <code>repo</code> scope to create real repositories and feature branches. Leave empty for high-fidelity sandbox simulation.
+                </p>
+              </div>
+
+              {/* Vercel Token */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-bold text-[#063B45] flex items-center gap-1.5">
+                    <Globe size={14} className="text-[#087E8B]" />
+                    <span>Vercel API Token</span>
+                  </label>
+                  <a
+                    href="https://vercel.com/account/tokens"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-[#087E8B] hover:underline flex items-center gap-1"
+                  >
+                    <span>Create token</span>
+                    <ExternalLink size={11} />
+                  </a>
+                </div>
+                <input
+                  type="password"
+                  value={vercelTokenInput}
+                  onChange={(e) => setVercelTokenInput(e.target.value)}
+                  placeholder="Vercel personal access token..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-mono outline-none focus:border-[#087E8B] bg-slate-50"
+                />
+                <p className="text-[10px] text-gray-500">
+                  Used by Vercel MCP Agent to deploy preview environments and promote to production.
+                </p>
+              </div>
+
+              {/* Feedback Message */}
+              {credentialFeedback && (
+                <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                  credentialFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+                }`}>
+                  <CheckCircle2 size={15} />
+                  <span>{credentialFeedback.message}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+              <button
+                onClick={() => {
+                  authService.clearGitHubToken();
+                  authService.clearVercelToken();
+                  setGithubTokenInput('');
+                  setVercelTokenInput('');
+                  loadMcpStatus();
+                  setCredentialFeedback({ type: 'success', message: 'Credentials cleared. Sandbox mode active.' });
+                }}
+                className="text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer"
+              >
+                Clear All Tokens
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsCredentialsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-200 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  onClick={handleSaveCredentials}
+                  disabled={isTestingCredentials}
+                  className="btn-primary text-xs py-2 px-4 shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isTestingCredentials ? (
+                    <>
+                      <RotateCw size={13} className="animate-spin" />
+                      <span>Verifying...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck size={14} />
+                      <span>Save & Verify</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main View: Either Dashboard OR Dual Console Workspace */}
       {!activeProject ? (

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { TabType } from '../types';
 import { LANGUAGES } from '../data/mockData';
-import { PlusCircle, CheckCircle2, ArrowRight, ArrowLeft, Upload, FileText, Check } from 'lucide-react';
+import { PlusCircle, CheckCircle2, ArrowRight, ArrowLeft, Upload, FileText, Check, Rocket, Sparkles } from 'lucide-react';
 import { translate } from '../utils/translations';
 
 interface BuilderViewProps {
@@ -64,6 +64,32 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
             {translate('builder.subtitle', selectedLanguage)}
           </p>
         </div>
+      </div>
+
+      {/* Switch to Web App Agent Platform Banner */}
+      <div className="bg-gradient-to-r from-[#087E8B]/10 via-[#FFD166]/15 to-[#087E8B]/10 border border-[#087E8B]/25 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-center gap-3 text-left">
+          <div className="w-10 h-10 rounded-xl bg-[#063B45] text-[#FFD166] flex items-center justify-center flex-shrink-0 shadow-md">
+            <Rocket size={20} />
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-[#063B45] flex items-center gap-2">
+              <span>Web App Agent Platform (Full-Stack Creator)</span>
+              <span className="text-[9px] bg-[#FFD166] text-black px-1.5 py-0.2 rounded-full font-bold uppercase">New</span>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Build complete web applications with Neon DB, Gemini 3.6-Flash, GitHub MCP repository & Vercel deployments.
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={() => setActiveTab('web-app-agent')}
+          className="btn-primary text-xs whitespace-nowrap flex items-center gap-1.5 py-2 px-4 shadow-xs cursor-pointer"
+        >
+          <Sparkles size={13} className="text-[#FFD166]" />
+          <span>Launch Web App Agent</span>
+          <ArrowRight size={14} />
+        </button>
       </div>
 
       {/* Stepper Navigation */}

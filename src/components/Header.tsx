@@ -30,14 +30,30 @@ export const Header: React.FC<HeaderProps> = ({
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isResearchMenuOpen, setIsResearchMenuOpen] = useState(false);
+  const [isBuildMenuOpen, setIsBuildMenuOpen] = useState(false);
 
-  // Primary navigation items (Language Lab & Developer API moved under Research)
+  // Primary navigation items
   const primaryNavItems: { id: TabType; labelKey: string; icon: React.ReactNode; isNew?: boolean }[] = [
     { id: 'home', labelKey: 'nav.home', icon: <Layers size={15} /> },
-    { id: 'web-app-agent', labelKey: 'nav.webAppAgent', icon: <Rocket size={15} className="text-[#FFD166]" />, isNew: true },
     { id: 'chat', labelKey: 'nav.chat', icon: <Sparkles size={15} className="text-amber-500 animate-pulse" />, isNew: true },
     { id: 'explore', labelKey: 'nav.explore', icon: <Bot size={15} /> },
-    { id: 'builder', labelKey: 'nav.builder', icon: <PlusCircle size={15} /> },
+  ];
+
+  // Items housed under Build (Studio) header tab
+  const buildDropdownItems = [
+    {
+      id: 'web-app-agent' as TabType,
+      label: 'Web App Agent Platform',
+      desc: 'Gemini 3.6-Flash, Neon DB, GitHub MCP & Vercel Preview Deployments',
+      icon: <Rocket size={15} className="text-[#087E8B]" />,
+      isNew: true
+    },
+    {
+      id: 'builder' as TabType,
+      label: 'AI Agent Builder',
+      desc: 'Custom regional Indic voice & multi-lingual conversational agent studio',
+      icon: <PlusCircle size={15} className="text-emerald-600" />
+    }
   ];
 
   // Sub-items housed under Research tab
@@ -47,6 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'developers' as TabType, label: 'Developer API & SDK', desc: 'REST endpoints, API keys & MCP tools', icon: <Code size={15} className="text-purple-600" /> },
   ];
 
+  const isBuildActive = activeTab === 'builder' || activeTab === 'web-app-agent';
   const isResearchActive = activeTab === 'research' || activeTab === 'languages' || activeTab === 'developers';
   const currentLang = LANGUAGES[selectedLanguage] || LANGUAGES.as;
 
@@ -94,6 +111,80 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             );
           })}
+
+          {/* Build Studio Dropdown Tab (Houses Web App Agent Platform & AI Agent Builder) */}
+          <div 
+            className="relative"
+            onMouseEnter={() => setIsBuildMenuOpen(true)}
+            onMouseLeave={() => setIsBuildMenuOpen(false)}
+          >
+            <button
+              onClick={() => {
+                // If on neither build tab, default to web-app-agent
+                if (!isBuildActive) {
+                  setActiveTab('web-app-agent');
+                } else {
+                  setIsBuildMenuOpen(!isBuildMenuOpen);
+                }
+              }}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                isBuildActive
+                  ? 'bg-[#063B45] text-white shadow-md'
+                  : 'text-[#526B74] hover:text-[#063B45] hover:bg-white/60'
+              }`}
+            >
+              <Rocket size={14} className={isBuildActive ? 'text-[#FFD166]' : 'text-[#087E8B]'} />
+              <span>{translate('nav.builder', selectedLanguage)}</span>
+              <span className="text-[9px] bg-[#FFD166] text-black px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider">
+                New
+              </span>
+              <ChevronDown size={13} className={`transition-transform duration-200 ${isBuildMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Build Studio Dropdown Menu */}
+            {isBuildMenuOpen && (
+              <div className="absolute left-0 mt-1 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+                  <span>Build Studio Suite</span>
+                  <span className="text-[9px] text-[#087E8B] font-mono">Agentic + AI</span>
+                </div>
+                <div className="space-y-1 pt-1">
+                  {buildDropdownItems.map((subItem) => {
+                    const isSubActive = activeTab === subItem.id;
+                    return (
+                      <button
+                        key={subItem.id}
+                        onClick={() => {
+                          setActiveTab(subItem.id);
+                          setIsBuildMenuOpen(false);
+                        }}
+                        className={`w-full flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-all cursor-pointer ${
+                          isSubActive
+                            ? 'bg-[#087E8B]/10 text-[#063B45] font-bold border border-[#087E8B]/20'
+                            : 'hover:bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        <div className="p-1.5 rounded-lg bg-slate-100 flex-shrink-0 mt-0.5">
+                          {subItem.icon}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-bold leading-tight truncate flex items-center gap-1.5">
+                            <span>{subItem.label}</span>
+                            {subItem.isNew && (
+                              <span className="text-[8px] bg-[#FFD166] text-black px-1 py-0.2 rounded-full font-bold uppercase">
+                                New
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400 leading-tight mt-0.5">{subItem.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Research Dropdown Tab (Houses Research & Benchmarks, Language Lab, and Developer API) */}
           <div 
@@ -351,6 +442,43 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </button>
             ))}
+          </div>
+
+          {/* Build Studio Suite Sub-Section */}
+          <div className="pt-2 border-t border-slate-100">
+            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+              <span>Build Studio Suite</span>
+              <span className="text-[9px] bg-[#FFD166] text-black px-1.5 py-0.2 rounded-full font-bold uppercase">New</span>
+            </div>
+            <div className="space-y-1 pt-1">
+              {buildDropdownItems.map((subItem) => (
+                <button
+                  key={subItem.id}
+                  onClick={() => {
+                    setActiveTab(subItem.id);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === subItem.id ? 'bg-[#087E8B]/15 text-[#063B45] font-bold' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="p-1 rounded-md bg-slate-100">
+                    {subItem.icon}
+                  </div>
+                  <div className="flex-1 text-left truncate">
+                    <div className="flex items-center gap-1.5">
+                      <span>{subItem.label}</span>
+                      {subItem.isNew && (
+                        <span className="text-[8px] bg-[#FFD166] text-black px-1 py-0.2 rounded-full font-bold uppercase">
+                          New
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate">{subItem.desc}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Research & Developer Hub Sub-Section */}

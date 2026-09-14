@@ -261,6 +261,7 @@ export interface WebAppProject {
   github_repo?: {
     tool?: string;
     status?: string;
+    mode?: string;
     repo_name?: string;
     full_name?: string;
     html_url?: string;
@@ -272,6 +273,7 @@ export interface WebAppProject {
   vercel_project?: {
     tool?: string;
     status?: string;
+    mode?: string;
     project_name?: string;
     deployment_id?: string;
     preview_url?: string;
