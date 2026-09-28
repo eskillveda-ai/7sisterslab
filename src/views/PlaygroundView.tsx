@@ -1,60 +1,84 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import type { Agent, ChatMessage, TabType, MrBookingSession } from '../types';
 import { FEATURED_AGENTS, LANGUAGES } from '../data/mockData';
-import { Mic, Send, ShieldCheck, ArrowLeft, RefreshCw, AlertTriangle, Clock, Cpu, CheckCircle2, ExternalLink } from 'lucide-react';
+import { useAppContext } from '../hooks/useAppContext';
+import { useToast } from '../hooks/useToast';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Dropdown } from '../components/ui/Dropdown';
 import { ModelSelector } from '../components/ModelSelector';
-import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
+import { FacebookBookNowSimulator } from '../components/FacebookBookNowSimulator';
+import { SubscriptionModal } from '../components/SubscriptionModal';
 import type { LLMModelSpec } from '../services/llmService';
 import { generateLLMResponse } from '../services/llmService';
-import { 
-  processMrBookingStep, 
-  CLINIC_NAME,
+import {
+  processMrBookingStep,
   checkIstWindow
 } from '../services/mrBookingService';
 import { sendAgentStepToPythonBackend, checkPythonBackendHealth } from '../services/pythonBackendClient';
+import {
+  Mic,
+  Send,
+  Volume2,
+  ThumbsUp,
+  ThumbsDown,
+  ArrowLeft,
+  RefreshCw,
+  BookOpen,
+  ExternalLink,
+  Sparkles,
+  Cpu,
+  CheckCircle2,
+  Clock,
+  Star,
+  Calendar
+} from 'lucide-react';
+import { GoogleCalendarIcon } from '../components/GoogleCalendarIcon';
+import { cn } from '../lib/cn';
 
-const FacebookIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-  </svg>
-);
-
-interface PlaygroundViewProps {
-  agent: Agent | null;
-  setActiveTab: (tab: TabType) => void;
-  selectedLanguage: string;
-  setSelectedLanguage: (lang: string) => void;
+export interface PlaygroundViewProps {
+  agent?: Agent | null;
+  setActiveTab?: (tab: TabType) => void;
+  selectedLanguage?: string;
+  setSelectedLanguage?: (lang: string) => void;
   selectedModelId?: string;
   setSelectedModelId?: (modelId: string) => void;
   onOpenSubscriptionModal?: (targetModel?: LLMModelSpec) => void;
-  onOpenLandingPage?: () => void;
-}
-
-let globalMsgIdCounter = 0;
-
-function createMessageId(prefix: string) {
-  globalMsgIdCounter += 1;
-  return `${prefix}-${globalMsgIdCounter}`;
 }
 
 export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   agent: propAgent,
-  setActiveTab,
-  selectedLanguage,
-  setSelectedLanguage,
+  setActiveTab: propSetActiveTab,
   selectedModelId: propModelId = 'gemini-3.6-flash',
   setSelectedModelId: propSetModelId,
-  onOpenSubscriptionModal,
-  onOpenLandingPage
 }) => {
-  const currentAgent = propAgent || FEATURED_AGENTS[0];
+  const { agentId } = useParams<{ agentId?: string }>();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const {
+    selectedLanguage,
+    setSelectedLanguage,
+    selectedAgent,
+  } = useAppContext();
+
+  // Resolve current agent from prop -> route param -> context -> default
+  const currentAgent =
+    propAgent ||
+    (agentId ? FEATURED_AGENTS.find((a) => a.id === agentId) : null) ||
+    selectedAgent ||
+    FEATURED_AGENTS[0];
+
   const isMrBookingAgent = currentAgent.id === 'mr-booking-agent';
-
   const primaryLangCode = currentAgent.languages[0] || 'as';
-  const langInfo = LANGUAGES[selectedLanguage] || LANGUAGES[primaryLangCode] || LANGUAGES.as;
+  const activeLangCode = selectedLanguage || primaryLangCode;
+  const langInfo = LANGUAGES[activeLangCode] || LANGUAGES.as;
 
+  // Active Model state
   const [localModelId, setLocalModelId] = useState<string>(propModelId);
   const activeModelId = propSetModelId ? propModelId : localModelId;
+  const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
+  const [targetSubModel, setTargetSubModel] = useState<LLMModelSpec | null>(null);
 
   const handleModelChange = (model: LLMModelSpec) => {
     if (propSetModelId) {
@@ -64,17 +88,28 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
     }
   };
 
-  // IST Time window check override for active session
+  const handleOpenSubscription = (model?: LLMModelSpec) => {
+    setTargetSubModel(model || null);
+    setIsSubscriptionModalOpen(true);
+  };
+
+  // IST Time window check override and Python backend state
   const [bypassIstCheck] = useState<boolean>(false);
   const [isPythonBackendOnline, setIsPythonBackendOnline] = useState<boolean>(false);
+  const [mcpToolLogs, setMcpToolLogs] = useState<Array<{
+    toolName: string;
+    timestamp: string;
+    args: Record<string, any>;
+    result: Record<string, any>;
+  }>>([]);
 
   useEffect(() => {
-    checkPythonBackendHealth().then(res => {
+    checkPythonBackendHealth().then((res) => {
       setIsPythonBackendOnline(res.isOnline);
     });
   }, []);
 
-  // MR Booking session state
+  // Booking session state
   const [bookingSession, setBookingSession] = useState<MrBookingSession>(() => ({
     sessionId: `sess-${Date.now()}`,
     senderId: 'fb-user-7sisters',
@@ -84,124 +119,99 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
     fullName: '',
     companyName: '',
     selectedSlot: '',
-    selectedDate: new Date().toISOString().substring(0, 10),
+    selectedDate: new Date().toISOString().split('T')[0],
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
   }));
 
-  // Log of MCP tool calls executed during session
-  const [mcpToolLogs, setMcpToolLogs] = useState<Array<{
-    toolName: string;
-    timestamp: string;
-    args: Record<string, any>;
-    result: Record<string, any>;
-  }>>([]);
-
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    if (isMrBookingAgent) {
-      const initResult = processMrBookingStep({
-        sessionId: `sess-${Date.now()}`,
-        senderId: 'fb-user-7sisters',
-        channel: 'messenger',
-        step: 'TRIGGERED',
-        language: 'English',
-        fullName: '',
-        companyName: '',
-        selectedSlot: '',
-        selectedDate: new Date().toISOString().substring(0, 10),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }, 'BOOK', true);
-
-      return [{
-        id: 'msg-init-mr',
-        sender: 'agent',
-        text: initResult.responseMessage,
-        language: 'English',
-        timestamp: 'Just now'
-      }];
-    }
-
-    return [
-      {
-        id: 'msg-1',
-        sender: 'agent',
-        text: `নমস্কাৰ! (Greetings!) I am ${currentAgent.name}. ${currentAgent.tagline} How can I assist you today?`,
-        language: langInfo.name,
-        timestamp: 'Just now',
-        citations: currentAgent.citationsEnabled ? [
-          {
-            title: `${currentAgent.state} Knowledge Corpus v2.4`,
-            source: `7S-R&D Archives / ${currentAgent.creator}`,
-            snippet: `Grounded in authoritative datasets covering ${currentAgent.category.toLowerCase()} and local language idioms.`
-          }
-        ] : undefined
-      }
-    ];
-  });
-
-  // Re-initialize when switching agent to MR booking agent
-  useEffect(() => {
-    if (isMrBookingAgent) {
-      const freshSession: MrBookingSession = {
-        sessionId: `sess-${Date.now()}`,
-        senderId: 'fb-user-7sisters',
-        channel: 'messenger',
-        step: 'TRIGGERED',
-        language: 'English',
-        fullName: '',
-        companyName: '',
-        selectedSlot: '',
-        selectedDate: new Date().toISOString().substring(0, 10),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-
-      const initResult = processMrBookingStep(freshSession, 'BOOK', bypassIstCheck);
-      setBookingSession(initResult.nextSession);
-
-      if (initResult.mcpToolCall) {
-        setMcpToolLogs([{
-          toolName: initResult.mcpToolCall.toolName,
-          timestamp: new Date().toLocaleTimeString(),
-          args: initResult.mcpToolCall.args,
-          result: initResult.mcpToolCall.result
-        }]);
-      }
-
-      setMessages([{
-        id: 'msg-init-mr',
-        sender: 'agent',
-        text: initResult.responseMessage,
-        language: 'English',
-        timestamp: 'Just now'
-      }]);
-    }
-  }, [currentAgent.id]);
-
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    {
+      id: `msg-${currentAgent.id}-welcome`,
+      sender: 'agent',
+      text: isMrBookingAgent
+        ? `Namaste! I am Anam Cara, appointment assistant for Dr. Dinesh Agarwal Clinic. Reply "BOOK" to schedule a visit or check clinic hours.`
+        : `নমস্কাৰ! (Greetings!) I am ${currentAgent.name}. ${currentAgent.tagline} How can I assist you today?`,
+      language: langInfo.name,
+      timestamp: 'Just now',
+      citations: currentAgent.citationsEnabled
+        ? [
+            {
+              title: `${currentAgent.state} Sovereign Knowledge Corpus v2.4`,
+              source: `7S-R&D Archives / ${currentAgent.creator}`,
+              snippet: `Grounded in authoritative datasets covering ${currentAgent.category.toLowerCase()} and local regional language idioms.`,
+            },
+          ]
+        : undefined,
+    },
+  ]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [feedbackGiven, setFeedbackGiven] = useState<Record<string, 'good' | 'bad'>>({});
+  const [isPlayingAudio, setIsPlayingAudio] = useState<string | null>(null);
+
+  const chatStreamRef = useRef<HTMLDivElement>(null);
+  const prevAgentIdRef = useRef(currentAgent.id);
+
+  // Sync initial message when agent changes
+  useEffect(() => {
+    if (prevAgentIdRef.current !== currentAgent.id) {
+      prevAgentIdRef.current = currentAgent.id;
+      setMessages([
+        {
+          id: `msg-${currentAgent.id}-welcome`,
+          sender: 'agent',
+          text: isMrBookingAgent
+            ? `Namaste! I am Anam Cara, appointment assistant for Dr. Dinesh Agarwal Clinic. Reply "BOOK" to schedule a visit or check clinic hours.`
+            : `নমস্কাৰ! (Greetings!) I am ${currentAgent.name}. ${currentAgent.tagline} How can I assist you today?`,
+          language: langInfo.name,
+          timestamp: 'Just now',
+          citations: currentAgent.citationsEnabled
+            ? [
+                {
+                  title: `${currentAgent.state} Sovereign Knowledge Corpus v2.4`,
+                  source: `7S-R&D Archives / ${currentAgent.creator}`,
+                  snippet: `Grounded in authoritative datasets covering ${currentAgent.category.toLowerCase()} and local regional language idioms.`,
+                },
+              ]
+            : undefined,
+        },
+      ]);
+    }
+  }, [currentAgent, langInfo, isMrBookingAgent]);
+
+  // Auto-scroll within chat container only on active new messages
+  useEffect(() => {
+    if (messages.length > 1 || isGenerating) {
+      if (chatStreamRef.current) {
+        chatStreamRef.current.scrollTo({
+          top: chatStreamRef.current.scrollHeight,
+          behavior: 'smooth',
+        });
+      }
+    }
+  }, [messages.length, isGenerating]);
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = textToSend || inputText;
     if (!text.trim() || isGenerating) return;
 
+    const userMsgId = `user-msg-${Date.now()}`;
     const userMsg: ChatMessage = {
-      id: createMessageId('user'),
+      id: userMsgId,
       sender: 'user',
       text: text,
       language: langInfo.name,
-      timestamp: 'Just now'
+      timestamp: 'Just now',
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setIsGenerating(true);
 
     try {
       if (isMrBookingAgent) {
-        // 1. Attempt Python FastAPI Backend API call first
+        // Try Python FastAPI backend first
         const pyHealth = await checkPythonBackendHealth();
         let responseMsgText = '';
 
@@ -218,37 +228,49 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
             responseMsgText = pyRes.responseMessage;
 
             if (pyRes.mcpToolCall) {
-              setMcpToolLogs(prev => [
+              setMcpToolLogs((prev) => [
                 {
                   toolName: pyRes.mcpToolCall!.toolName,
-                  timestamp: pyRes.mcpToolCall!.timestamp,
+                  timestamp: pyRes.mcpToolCall!.timestamp || new Date().toLocaleTimeString(),
                   args: pyRes.mcpToolCall!.args,
-                  result: pyRes.mcpToolCall!.result
+                  result: pyRes.mcpToolCall!.result,
                 },
-                ...prev
+                ...prev,
               ]);
             }
           } else {
-            // Local fallback if API error
-            const fallbackResult = processMrBookingStep(bookingSession, text, bypassIstCheck);
-            setBookingSession(fallbackResult.nextSession);
-            responseMsgText = fallbackResult.responseMessage;
+            // Local fallback
+            const res = processMrBookingStep(bookingSession, text, bypassIstCheck);
+            setBookingSession(res.nextSession);
+            responseMsgText = res.responseMessage;
+
+            if (res.mcpToolCall) {
+              setMcpToolLogs((prev) => [
+                {
+                  toolName: res.mcpToolCall!.toolName,
+                  timestamp: new Date().toLocaleTimeString(),
+                  args: res.mcpToolCall!.args,
+                  result: res.mcpToolCall!.result,
+                },
+                ...prev,
+              ]);
+            }
           }
         } else {
-          // Local engine execution when Python backend is offline
-          const result = processMrBookingStep(bookingSession, text, bypassIstCheck);
-          setBookingSession(result.nextSession);
-          responseMsgText = result.responseMessage;
+          // Local TypeScript state machine
+          const res = processMrBookingStep(bookingSession, text, bypassIstCheck);
+          setBookingSession(res.nextSession);
+          responseMsgText = res.responseMessage;
 
-          if (result.mcpToolCall) {
-            setMcpToolLogs(prev => [
+          if (res.mcpToolCall) {
+            setMcpToolLogs((prev) => [
               {
-                toolName: result.mcpToolCall!.toolName,
+                toolName: res.mcpToolCall!.toolName,
                 timestamp: new Date().toLocaleTimeString(),
-                args: result.mcpToolCall!.args,
-                result: result.mcpToolCall!.result
+                args: res.mcpToolCall!.args,
+                result: res.mcpToolCall!.result,
               },
-              ...prev
+              ...prev,
             ]);
           }
         }
@@ -258,39 +280,62 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
           sender: 'agent',
           text: responseMsgText,
           language: 'English',
-          timestamp: 'Just now'
-        };
-
-        setMessages(prev => [...prev, agentMsg]);
-      } else {
-        // Standard LLM generation
-        const llmResult = await generateLLMResponse({
-          agent: currentAgent,
-          userPrompt: text,
-          selectedModelId: activeModelId,
-          languageName: langInfo.name
-        });
-
-        const agentMsg: ChatMessage = {
-          id: `agent-${Date.now()}`,
-          sender: 'agent',
-          text: llmResult.text,
-          language: langInfo.name,
-          detectedLanguage: `${langInfo.name} (${langInfo.script})`,
           timestamp: 'Just now',
-          citations: currentAgent.citationsEnabled ? [
-            {
-              title: `Official R&D Gazette — ${currentAgent.state}`,
-              source: `7S-Dataset-${currentAgent.languages[0].toUpperCase()}-2026`,
-              snippet: `Field verified context score: 94.2% accuracy. Powered by ${llmResult.modelUsed.name}.`
-            }
-          ] : undefined
         };
 
-        setMessages(prev => [...prev, agentMsg]);
+        setMessages((prev) => [...prev, agentMsg]);
+      } else {
+        // Standard LLM generation via Gemini / Claude / OpenAI or simulated regional fallback
+        try {
+          const llmResult = await generateLLMResponse({
+            agent: currentAgent,
+            userPrompt: text,
+            selectedModelId: activeModelId,
+            languageName: langInfo.name,
+          });
+
+          const agentMsg: ChatMessage = {
+            id: `agent-${Date.now()}`,
+            sender: 'agent',
+            text: llmResult.text,
+            language: langInfo.name,
+            detectedLanguage: `${langInfo.name} (${langInfo.script})`,
+            timestamp: 'Just now',
+            citations: currentAgent.citationsEnabled
+              ? [
+                  {
+                    title: `Official R&D Gazette -${currentAgent.state}`,
+                    source: `7S-Dataset-${(currentAgent.languages[0] || 'AS').toUpperCase()}-2026`,
+                    snippet: `Verified context score: 94.2% accuracy. Powered by ${llmResult.modelUsed.name}.`,
+                  },
+                ]
+              : undefined,
+          };
+
+          setMessages((prev) => [...prev, agentMsg]);
+        } catch {
+          // Graceful simulated regional response if offline
+          let simulatedResponse = `Here is information on "${text}" based on ${currentAgent.name}:\n\n`;
+          if (activeLangCode === 'as') {
+            simulatedResponse += `অসমৰ প্ৰসংগত, এই বিষয়ে অতি গুৰুত্বপূৰ্ণ তথ্য হৈছে:\n১. ${currentAgent.name} ই ইয়াক সঠিকভাৱে বিশ্লেষণ কৰিছে।\n২. স্থানীয় ভৌগোলিক আৰু সাংস্কৃতিক দিশসমূহ ইয়াত অন্তৰ্ভুক্ত কৰা হৈছে।`;
+          } else if (activeLangCode === 'lus') {
+            simulatedResponse += `Mizo ṭawngin: Hemi chungchang hi Mizoram context-ah a pawimawh hle:\n1. Thu dik leh rintlak tak a ni.\n2. 7Sisters R&D datasets nena hmehbel a ni.`;
+          } else {
+            simulatedResponse += `Grounded in ${langInfo.name} language corpus (${langInfo.script}):\n1. Precise translation and domain context complete.\n2. Regional AI alignment verified.`;
+          }
+
+          const fallbackMsg: ChatMessage = {
+            id: `agent-${Date.now()}`,
+            sender: 'agent',
+            text: simulatedResponse,
+            language: langInfo.name,
+            timestamp: 'Just now',
+          };
+          setMessages((prev) => [...prev, fallbackMsg]);
+        }
       }
     } catch (err) {
-      console.error('Generation error:', err);
+      console.error('Playground generation error:', err);
     } finally {
       setIsGenerating(false);
     }
@@ -298,6 +343,12 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
 
   const handleVoiceSimulate = () => {
     setIsRecording(true);
+    showToast({
+      type: 'info',
+      title: 'Voice Recording Activated',
+      message: `Listening in ${langInfo.name} (${langInfo.nativeName})...`,
+    });
+
     setTimeout(() => {
       setIsRecording(false);
       const voiceSample = isMrBookingAgent ? 'BOOK' : langInfo.samplePhrase.original;
@@ -305,100 +356,149 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
     }, 2000);
   };
 
+  const handleSpeechTTS = (msgId: string) => {
+    setIsPlayingAudio(msgId);
+    showToast({
+      type: 'info',
+      title: 'Neural Speech Synthesizer',
+      message: `Synthesizing neural audio in ${langInfo.name}...`,
+    });
+    setTimeout(() => {
+      setIsPlayingAudio(null);
+    }, 3000);
+  };
+
+  const handleResetSession = () => {
+    if (isMrBookingAgent) {
+      const freshSession: MrBookingSession = {
+        sessionId: `sess-${Date.now()}`,
+        senderId: 'fb-user-7sisters',
+        channel: 'messenger',
+        step: 'TRIGGERED',
+        language: 'English',
+        fullName: '',
+        companyName: '',
+        selectedSlot: '',
+        selectedDate: new Date().toISOString().split('T')[0],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      setBookingSession(freshSession);
+      const initResult = processMrBookingStep(freshSession, 'BOOK', bypassIstCheck);
+      setBookingSession(initResult.nextSession);
+      setMessages([
+        {
+          id: `msg-${currentAgent.id}-welcome`,
+          sender: 'agent',
+          text: initResult.responseMessage,
+          language: 'English',
+          timestamp: 'Just now',
+        },
+      ]);
+      if (initResult.mcpToolCall) {
+        setMcpToolLogs([
+          {
+            toolName: initResult.mcpToolCall.toolName,
+            timestamp: new Date().toLocaleTimeString(),
+            args: initResult.mcpToolCall.args,
+            result: initResult.mcpToolCall.result,
+          },
+        ]);
+      } else {
+        setMcpToolLogs([]);
+      }
+    } else {
+      setMessages([
+        {
+          id: `msg-${currentAgent.id}-welcome`,
+          sender: 'agent',
+          text: `নমস্কাৰ! (Greetings!) I am ${currentAgent.name}. ${currentAgent.tagline} How can I assist you today?`,
+          language: langInfo.name,
+          timestamp: 'Just now',
+        },
+      ]);
+      setMcpToolLogs([]);
+    }
+    showToast({
+      type: 'success',
+      title: 'Session Reset',
+      message: 'Chat history has been cleared.',
+    });
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 space-y-6">
-      
-      {/* Top Navigation Back & Model Selector */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {/* Top Header Control Strip */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
-          onClick={() => setActiveTab('explore')}
-          className="flex items-center gap-2 text-xs font-bold text-[#526B74] hover:text-[#063B45] transition-colors"
+          onClick={() => {
+            if (propSetActiveTab) {
+              propSetActiveTab('explore');
+            } else {
+              navigate('/explore');
+            }
+          }}
+          type="button"
+          className="flex items-center gap-2 text-xs font-bold text-(--text-secondary) hover:text-(--text-primary) transition-colors cursor-pointer"
         >
           <ArrowLeft size={16} />
           <span>Back to Marketplace</span>
         </button>
 
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-[#526B74]">Agent LLM Model:</span>
+          <span className="text-xs font-semibold text-(--text-secondary) hidden sm:inline">Active Model:</span>
           <ModelSelector
             selectedModelId={activeModelId}
             onSelectModel={handleModelChange}
-            onOpenSubscriptionModal={onOpenSubscriptionModal || (() => {})}
+            onOpenSubscriptionModal={handleOpenSubscription}
           />
         </div>
       </div>
 
-
-
+      {/* Main 2-Column Playground Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Left Column: Agent Detail & MCP Tools Diagnostics */}
+        {/* Left Column: Agent Metadata & Diagnostics */}
         <div className="lg:col-span-4 space-y-6">
-          
           <div className="glass-card p-6 space-y-5">
             <div className="flex items-start gap-4">
-              <div className={`w-14 h-14 rounded-2xl text-white flex items-center justify-center font-bold text-2xl shadow-lg ${
-                isMrBookingAgent 
-                  ? 'bg-gradient-to-br from-[#1877F2] to-[#0A54B7]' 
-                  : 'bg-gradient-to-br from-[#063B45] to-[#087E8B]'
-              }`}>
+              <div
+                className={cn(
+                  'w-14 h-14 rounded-2xl text-white flex items-center justify-center font-bold text-2xl shadow-md shrink-0',
+                  isMrBookingAgent
+                    ? 'bg-linear-to-br from-(--secondary) to-(--primary)'
+                    : 'bg-linear-to-br from-(--primary) to-(--secondary)'
+                )}
+              >
                 {currentAgent.name.charAt(0)}
               </div>
               <div>
-                <span className="badge-teal text-[10px] mb-1">{currentAgent.category}</span>
-                <h2 className="text-xl font-extrabold text-[#063B45]">{currentAgent.name}</h2>
-                <p className="text-xs text-[#526B74] mt-0.5">{currentAgent.creator}</p>
+                <Badge variant="teal" size="sm" className="mb-1">
+                  {currentAgent.category}
+                </Badge>
+                <h2 className="text-xl font-extrabold text-(--text-primary)">{currentAgent.name}</h2>
+                <p className="text-xs text-(--text-secondary) mt-0.5">{currentAgent.creator}</p>
               </div>
             </div>
 
-            <p className="text-xs text-[#526B74] leading-relaxed">
+            <p className="text-xs text-(--text-secondary) leading-relaxed">
               {currentAgent.description}
             </p>
 
-            <div className="pt-3 border-t border-[#E1E9EC] space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[#526B74]">Channel:</span>
-                <span className="font-semibold text-[#1877F2] flex items-center gap-1">
-                  <FacebookIcon size={13} /> Messenger / Instagram
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#526B74]">Calendar Sync:</span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200">
-                  <GoogleCalendarIcon size={14} />
-                  <span>Google Calendar</span>
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#526B74]">Verification:</span>
-                <span className="badge-green text-[10px]">
-                  <ShieldCheck size={12} /> Verified MCP Agent
-                </span>
-              </div>
-            </div>
-
-            {/* Dr. Dinesh Agarwal Clinic Live Status */}
             {isMrBookingAgent && (
-              <div className="pt-3 border-t border-[#E1E9EC] space-y-2">
-                <span className="text-[11px] font-bold text-[#526B74] uppercase tracking-wider block">
-                  Clinic Scheduling Desk
-                </span>
-                <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-xl space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-teal-900 font-semibold flex items-center gap-1.5">
-                      <Clock size={13} className="text-teal-700" />
-                      Consultation Hours:
+              <div className="space-y-3">
+                <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-default) space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between font-bold text-(--text-primary)">
+                    <span>Clinic Visiting Window</span>
+                    <span className="text-[10px] bg-(--success-light) text-(--success) px-2 py-0.5 rounded-full font-mono">
+                      {checkIstWindow(bypassIstCheck).currentIstTime}
                     </span>
-                    <span className="font-bold text-teal-800 text-[11px]">10:00 AM - 12:00 PM IST</span>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
-                    <span className="text-teal-900 font-semibold">Doctor / Clinic:</span>
-                    <span className="text-teal-800 font-medium">{CLINIC_NAME}</span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-teal-200/60">
-                    <span className="text-teal-900 font-semibold">Calendar Sync:</span>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-teal-800 font-bold">
+                  <p className="text-[11px] text-(--text-secondary)">
+                    MR Meetings: 10:00 AM – 11:30 AM IST · Patient: 1:00 PM – 5:00 PM IST
+                  </p>
+                  <div className="flex items-center justify-between pt-1 border-t border-(--border-subtle) text-[11px]">
+                    <span className="text-(--text-secondary) font-semibold">Calendar Sync:</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-(--secondary) font-bold">
                       <GoogleCalendarIcon size={14} />
                       <span>Google Calendar</span>
                     </span>
@@ -406,14 +506,14 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                 </div>
 
                 {/* Service Status Card */}
-                <div className="p-3 bg-[#0A2540] border border-slate-700 text-white rounded-xl space-y-1.5 text-xs shadow-md">
+                <div className="p-3 bg-slate-900 border border-slate-700 text-white rounded-xl space-y-1.5 text-xs shadow-md">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-200 flex items-center gap-1.5">
                       <span className={`w-2 h-2 rounded-full ${isPythonBackendOnline ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'}`} />
                       Live Agent Service:
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                      {isPythonBackendOnline ? '7SISTERSLABS AI AGENT ONLINE' : '7SISTERSLABS AI AGENT ACTIVE'}
+                      {isPythonBackendOnline ? '7SISTERSLABS AI ONLINE' : '7SISTERSLABS AI ACTIVE'}
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400">
@@ -422,41 +522,66 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                 </div>
 
                 {/* Direct Link to Anam Cara Landing Page */}
-                <button
-                  onClick={() => {
-                    if (onOpenLandingPage) {
-                      window.history.pushState({}, '', '/anam-cara');
-                      onOpenLandingPage();
-                    } else {
-                      window.location.href = '/anam-cara';
-                    }
-                  }}
-                  className="w-full py-2.5 px-3 bg-[#1877F2] hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition-all shadow flex items-center justify-center gap-1.5"
+                <Link
+                  to="/anam-cara"
+                  className="w-full py-2.5 px-3 bg-[#1877F2] hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5"
                 >
                   <ExternalLink size={14} />
                   <span>Open Anam Cara Dedicated Landing Page</span>
-                </button>
+                </Link>
               </div>
             )}
 
-            {/* Suggested Prompts */}
-            <div className="pt-3 border-t border-[#E1E9EC]">
-              <span className="text-[11px] font-bold text-[#526B74] uppercase tracking-wider block mb-2">
-                Suggested Prompts / Actions
-              </span>
-              <div className="space-y-1.5">
-                {currentAgent.samplePrompts.map((prompt, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSendMessage(prompt)}
-                    className="w-full text-left p-2.5 rounded-xl bg-[#F0F4F8] hover:bg-[#087E8B]/10 hover:text-[#063B45] text-xs font-medium text-[#526B74] transition-all line-clamp-2"
-                  >
-                    "{prompt}"
-                  </button>
-                ))}
+            {/* Language & Spec Attributes */}
+            <div className="pt-3 border-t border-(--border-default) space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-(--text-secondary)">Target State:</span>
+                <span className="font-semibold text-(--text-primary)">{currentAgent.state}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-(--text-secondary)">Model Family:</span>
+                <span className="font-mono font-semibold text-(--text-primary)">{currentAgent.modelFamily}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-(--text-secondary)">Rating / Usage:</span>
+                <span className="font-semibold text-(--text-primary) inline-flex items-center">
+                  <Star size={13} className="text-amber-500 fill-amber-500 mr-1 shrink-0" />
+                  <span>{currentAgent.rating}</span>
+                  <span className="ml-1 text-(--text-muted) text-xs">({(currentAgent.usageCount / 1000).toFixed(1)}k queries)</span>
+                </span>
               </div>
             </div>
+
+            {/* Language Switcher in Playground */}
+            <div className="pt-3 border-t border-(--border-default) space-y-2">
+              <label className="block text-xs font-semibold text-(--text-secondary)">
+                Active Regional Language:
+              </label>
+              <Dropdown
+                value={activeLangCode}
+                onChange={(val) => setSelectedLanguage(val)}
+                options={currentAgent.languages.map((code) => {
+                  const l = LANGUAGES[code] || LANGUAGES.as;
+                  return {
+                    value: code,
+                    label: l.name,
+                    sublabel: l.state,
+                    badge: l.nativeName,
+                  };
+                })}
+                className="w-full"
+                triggerClassName="w-full justify-between"
+              />
+            </div>
           </div>
+
+          {/* Facebook Simulator Trigger (shown when MR booking agent is active) */}
+          {isMrBookingAgent && (
+            <FacebookBookNowSimulator
+              onSelectAgent={() => {}}
+              onTriggerBookNow={() => handleSendMessage('BOOK')}
+            />
+          )}
 
           {/* MCP Tools Live Logs Console */}
           {isMrBookingAgent && (
@@ -499,99 +624,96 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
             </div>
           )}
 
-          {/* Safety & Responsible Use Disclosure Card */}
-          <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-amber-900 space-y-2 text-xs">
-            <div className="flex items-center gap-1.5 font-bold">
-              <AlertTriangle size={15} className="text-amber-600" />
-              <span>Meta & Calendar Integration Policy</span>
+          {/* Sample Prompts */}
+          <div className="glass-card p-5 space-y-3">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-(--text-secondary)">
+              Recommended Prompts
+            </h3>
+            <div className="space-y-2">
+              {currentAgent.samplePrompts.map((prompt, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleSendMessage(prompt)}
+                  type="button"
+                  className="w-full text-left p-2.5 rounded-xl bg-(--bg-elevated) hover:bg-(--bg-surface) border border-(--border-default) text-xs text-(--text-primary) transition-all cursor-pointer leading-snug line-clamp-2"
+                >
+                  "{prompt}"
+                </button>
+              ))}
             </div>
-            <p className="text-[11px] leading-relaxed text-amber-800">
-              This agent uses Model Context Protocol (MCP) server endpoints to connect Facebook Page Messenger webhooks directly to a private Google Calendar target.
-            </p>
           </div>
-
         </div>
 
-        {/* Right Column: Live Interactive Chat & Booking Flow Screen */}
+        {/* Right Column: Interactive Chat Stream */}
         <div className="lg:col-span-8 space-y-4">
-          
-          <div className="glass-card p-4 sm:p-6 flex flex-col h-[calc(100vh-14rem)] min-h-[520px] max-h-[740px] justify-between relative overflow-hidden bg-white shadow-lg">
-            
-            {/* Chat Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E1E9EC]">
-              
+          <div className="glass-card rounded-3xl flex flex-col h-[650px] border border-(--border-default) overflow-hidden shadow-md">
+            {/* Stream Header */}
+            <div className="px-6 py-3.5 bg-(--bg-elevated) border-b border-(--border-default) flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold text-[#063B45]">
-                  {isMrBookingAgent ? 'Dr. Dinesh Agarwal Clinic (Anam Cara Live)' : 'Live AI Session'}
+                <span className="w-2.5 h-2.5 rounded-full bg-(--success) animate-pulse" />
+                <span className="text-xs font-bold text-(--text-primary)">
+                  Live Agent Stream: {currentAgent.name}
                 </span>
-                <span className="text-[11px] text-[#526B74] inline-flex items-center gap-1">
-                  · {isMrBookingAgent ? (
-                    <span className="inline-flex items-center gap-1 font-semibold text-teal-800 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
-                      <GoogleCalendarIcon size={13} /> Google Calendar
-                    </span>
-                  ) : `${langInfo.name} (${langInfo.nativeName})`}
+                <span className="text-[10px] bg-(--secondary-muted) text-(--secondary) px-2 py-0.5 rounded-full font-bold">
+                  {langInfo.name}
                 </span>
               </div>
 
-              {/* Language Switcher */}
-              {!isMrBookingAgent && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#526B74]">Input Script:</span>
-                  <select
-                    value={selectedLanguage}
-                    onChange={(e) => setSelectedLanguage(e.target.value)}
-                    className="px-3 py-1 rounded-xl bg-[#F0F4F8] text-xs font-bold text-[#063B45] border border-[#063B45]/10 outline-none cursor-pointer"
-                  >
-                    {Object.values(LANGUAGES).map(lang => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.name} - {lang.nativeName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleResetSession}
+                  type="button"
+                  className="p-1.5 text-(--text-muted) hover:text-(--text-primary) rounded-lg hover:bg-(--bg-surface) transition-colors cursor-pointer"
+                  title="Reset Chat Session"
+                  aria-label="Reset Chat Session"
+                >
+                  <RefreshCw size={14} />
+                </button>
+              </div>
             </div>
 
-            {/* Chat Stream */}
-            <div className="flex-1 overflow-y-auto py-4 space-y-5 pr-2">
+            {/* Messages Body */}
+            <div
+              ref={chatStreamRef}
+              className="flex-1 p-6 overflow-y-auto space-y-4 bg-(--bg-canvas) text-xs"
+            >
               {messages.map((msg) => (
                 <div
                   key={msg.id}
                   className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                 >
-                  <div className="flex items-center gap-2 text-[10px] text-[#526B74] mb-1">
-                    <span>{msg.sender === 'user' ? 'You' : currentAgent.name}</span>
-                    <span>{msg.timestamp}</span>
-                  </div>
-
-                  <div 
-                    className={`max-w-[88%] p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                  <div
+                    className={cn(
+                      'max-w-[85%] p-4 rounded-2xl leading-relaxed shadow-xs',
                       msg.sender === 'user'
-                        ? 'bg-[#063B45] text-white rounded-tr-none shadow-sm'
-                        : isMrBookingAgent
-                        ? 'bg-slate-50 border border-slate-200 text-slate-900 rounded-tl-none shadow-sm'
-                        : 'bg-[#F0F4F8] text-[#063B45] rounded-tl-none border border-[#063B45]/10 shadow-sm'
-                    }`}
+                        ? 'bg-(--primary) text-white rounded-br-none'
+                        : 'bg-(--bg-surface) text-(--text-primary) border border-(--border-default) rounded-bl-none'
+                    )}
                   >
-                    <p className="whitespace-pre-line">{msg.text}</p>
+                    <div className="whitespace-pre-wrap">{msg.text}</div>
 
                     {/* Interactive Choice Buttons for Anam Cara steps */}
                     {isMrBookingAgent && msg.sender === 'agent' && (
-                      <div className="mt-3.5 pt-3 border-t border-slate-200 space-y-2">
+                      <div className="mt-3.5 pt-3 border-t border-(--border-subtle) space-y-2">
                         {bookingSession.step === 'CONFIRM_MR_ELIGIBILITY' && (
                           <div className="flex flex-wrap gap-2">
                             <button
+                              type="button"
                               onClick={() => handleSendMessage('1. MR Appointment')}
                               disabled={!checkIstWindow(bypassIstCheck).isWithinWindow}
-                              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${checkIstWindow(bypassIstCheck).isWithinWindow ? 'bg-[#063B45] text-white hover:bg-[#087E8B]' : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'}`}
+                              className={cn(
+                                'px-3 py-1.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer',
+                                checkIstWindow(bypassIstCheck).isWithinWindow
+                                  ? 'bg-(--primary) text-white hover:bg-(--secondary)'
+                                  : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-70'
+                              )}
                             >
                               1. MR Appointment
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleSendMessage('2. Patient Appointment')}
-                              className="px-3 py-1.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-xs hover:bg-slate-300 transition-all"
+                              className="px-3 py-1.5 bg-(--bg-elevated) text-(--text-primary) border border-(--border-default) rounded-xl font-bold text-xs hover:bg-(--bg-surface) transition-all cursor-pointer"
                             >
                               2. Patient Appointment
                             </button>
@@ -603,8 +725,9 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                             {['1. English', '2. Assamese (অসমীয়া)', '3. Hindi (हिंदी)', '4. Bengali (বাংলা)'].map((langOpt, i) => (
                               <button
                                 key={i}
+                                type="button"
                                 onClick={() => handleSendMessage(langOpt)}
-                                className="px-2.5 py-1 bg-white border border-slate-300 text-slate-800 hover:bg-teal-50 hover:border-teal-400 rounded-lg text-xs font-semibold transition-all"
+                                className="px-2.5 py-1 bg-(--bg-surface) border border-(--border-default) text-(--text-primary) hover:bg-(--secondary-muted) hover:border-(--secondary)/40 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                               >
                                 {langOpt}
                               </button>
@@ -617,8 +740,9 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                             {['1. Male', '2. Female', '3. Transgender', '4. Other'].map((gOpt, i) => (
                               <button
                                 key={i}
+                                type="button"
                                 onClick={() => handleSendMessage(gOpt)}
-                                className="px-3 py-1.5 bg-[#063B45] text-white rounded-xl font-bold text-xs hover:bg-[#087E8B] transition-all shadow-sm flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-(--primary) text-white rounded-xl font-bold text-xs hover:bg-(--secondary) transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                               >
                                 <CheckCircle2 size={13} />
                                 {gOpt}
@@ -635,8 +759,9 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                             ).map((slot, i) => (
                               <button
                                 key={i}
+                                type="button"
                                 onClick={() => handleSendMessage(`${i + 1}`)}
-                                className="px-3 py-1.5 bg-teal-700 text-white rounded-xl font-bold text-xs hover:bg-teal-800 transition-all shadow-sm flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-(--secondary) text-white rounded-xl font-bold text-xs hover:opacity-90 transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Clock size={13} />
                                 {slot}
@@ -648,15 +773,17 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                         {bookingSession.step === 'REVIEW_CONFIRMATION' && (
                           <div className="flex flex-wrap gap-2">
                             <button
+                              type="button"
                               onClick={() => handleSendMessage('CONFIRM')}
-                              className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition-all shadow-sm flex items-center gap-1.5"
+                              className="px-4 py-2 bg-(--success) text-white rounded-xl font-bold text-xs hover:opacity-90 transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                             >
                               <CheckCircle2 size={14} />
                               CONFIRM APPOINTMENT
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleSendMessage('EDIT')}
-                              className="px-4 py-2 bg-slate-200 text-slate-800 rounded-xl font-bold text-xs hover:bg-slate-300 transition-all"
+                              className="px-4 py-2 bg-(--bg-elevated) text-(--text-primary) border border-(--border-default) rounded-xl font-bold text-xs hover:bg-(--bg-surface) transition-all cursor-pointer"
                             >
                               EDIT DETAILS
                             </button>
@@ -670,39 +797,98 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                                 href={bookingSession.calendarInviteLink}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-all"
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-xs transition-all"
                               >
-                                📅 Open in Google Calendar
+                                <Calendar size={13} className="shrink-0" />
+                                <span>Open in Google Calendar</span>
                               </a>
                             )}
                           </div>
                         )}
                       </div>
                     )}
+
+                    {/* Citations */}
+                    {msg.citations && msg.citations.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-(--border-subtle) text-[11px] text-(--text-secondary) space-y-1">
+                        <div className="font-bold flex items-center gap-1 text-(--secondary)">
+                          <BookOpen size={12} /> Grounded Citations
+                        </div>
+                        {msg.citations.map((cite, ci) => (
+                          <div key={ci} className="italic text-[10px] text-(--text-muted)">
+                            "{cite.snippet}" -{cite.source}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
+
+                  {/* Actions under agent message */}
+                  {msg.sender === 'agent' && (
+                    <div className="flex items-center gap-2 mt-1.5 text-[10px] text-(--text-muted)">
+                      <button
+                        onClick={() => handleSpeechTTS(msg.id)}
+                        type="button"
+                        className="hover:text-(--text-primary) flex items-center gap-1 cursor-pointer"
+                        title="Read aloud"
+                      >
+                        <Volume2 size={12} className={isPlayingAudio === msg.id ? 'text-(--secondary) animate-pulse' : ''} />
+                        <span>Audio</span>
+                      </button>
+
+                      <span>·</span>
+
+                      <button
+                        onClick={() => setFeedbackGiven((prev) => ({ ...prev, [msg.id]: 'good' }))}
+                        type="button"
+                        className={cn(
+                          'hover:text-(--text-primary) flex items-center gap-0.5 cursor-pointer',
+                          feedbackGiven[msg.id] === 'good' ? 'text-(--success) font-bold' : ''
+                        )}
+                        title="Good answer"
+                      >
+                        <ThumbsUp size={11} />
+                      </button>
+
+                      <button
+                        onClick={() => setFeedbackGiven((prev) => ({ ...prev, [msg.id]: 'bad' }))}
+                        type="button"
+                        className={cn(
+                          'hover:text-(--text-primary) flex items-center gap-0.5 cursor-pointer',
+                          feedbackGiven[msg.id] === 'bad' ? 'text-(--danger) font-bold' : ''
+                        )}
+                        title="Bad answer"
+                      >
+                        <ThumbsDown size={11} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
 
               {isGenerating && (
-                <div className="flex items-center gap-2 text-xs text-[#087E8B] italic p-2 bg-[#087E8B]/5 rounded-xl max-w-xs">
-                  <RefreshCw size={14} className="animate-spin" />
-                  <span>{isMrBookingAgent ? 'Executing MCP Tool Call...' : `Processing ${langInfo.name} model...`}</span>
+                <div className="flex items-center gap-2 text-xs text-(--text-secondary) bg-(--bg-surface) p-3 rounded-2xl w-fit border border-(--border-default)">
+                  <Sparkles size={14} className="text-(--accent) animate-spin" />
+                  <span>{currentAgent.name} is generating response in {langInfo.name}...</span>
                 </div>
               )}
             </div>
 
             {/* Input Bar */}
-            <div className="pt-3 border-t border-[#E1E9EC] flex items-center gap-2">
+            <div className="p-4 bg-(--bg-surface) border-t border-(--border-default) flex items-center gap-3">
               <button
                 onClick={handleVoiceSimulate}
-                className={`p-3 rounded-xl transition-all ${
-                  isRecording 
-                    ? 'bg-[#F28C28] text-white animate-pulse' 
-                    : 'text-[#526B74] hover:text-[#063B45] hover:bg-[#F0F4F8]'
-                }`}
+                type="button"
+                className={cn(
+                  'p-2.5 rounded-xl border border-(--border-default) transition-colors cursor-pointer',
+                  isRecording
+                    ? 'bg-(--danger-muted) text-(--danger) animate-pulse'
+                    : 'text-(--text-secondary) hover:bg-(--bg-elevated)'
+                )}
                 title="Voice Input"
+                aria-label="Voice Input"
               >
-                <Mic size={18} />
+                <Mic size={16} />
               </button>
 
               <input
@@ -710,26 +896,30 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                placeholder={isMrBookingAgent ? "Message Anam Cara (e.g. book appointment, check slots, clinic info)..." : `Type your message...`}
-                className="flex-1 px-4 py-3 bg-[#F0F4F8] rounded-xl border border-[#063B45]/10 text-xs sm:text-sm font-medium text-[#063B45] focus:outline-none focus:ring-2 focus:ring-[#087E8B]/20"
+                placeholder={`Ask ${currentAgent.name} in ${langInfo.name} (${langInfo.nativeName})...`}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-(--bg-elevated) text-xs text-(--text-primary) outline-none border border-transparent focus:border-(--border-focus) transition-all"
               />
 
-              <button
+              <Button
+                variant="primary"
+                size="md"
                 onClick={() => handleSendMessage()}
-                disabled={!inputText.trim() || isGenerating}
-                className="btn-primary text-xs p-3 rounded-xl disabled:opacity-50"
+                disabled={isGenerating || !inputText.trim()}
+                className="font-bold shrink-0"
               >
-                <Send size={16} />
-              </button>
+                <Send size={15} />
+                <span>Send</span>
+              </Button>
             </div>
-
           </div>
-
         </div>
-
       </div>
 
+      <SubscriptionModal
+        isOpen={isSubscriptionModalOpen}
+        onClose={() => setIsSubscriptionModalOpen(false)}
+        targetModel={targetSubModel}
+      />
     </div>
   );
 };
-

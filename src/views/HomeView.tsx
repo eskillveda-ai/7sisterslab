@@ -1,363 +1,361 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { TabType, Agent } from '../types';
 import { NortheastMap } from '../components/NortheastMap';
 import { FEATURED_AGENTS, LANGUAGES, RESEARCH_PAPERS } from '../data/mockData';
-import { Sparkles, PlusCircle, ArrowRight, Play, CheckCircle2, Globe, BookOpen, Bot } from 'lucide-react';
+import { useAppContext } from '../hooks/useAppContext';
+import { AgentCard } from '../components/shared/AgentCard';
+import { PaperCard } from '../components/shared/PaperCard';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Sparkles, PlusCircle, ArrowRight, Play, Globe, BookOpen, Bot, ChevronLeft, ChevronRight } from 'lucide-react';
 import { translate } from '../utils/translations';
 
-interface HomeViewProps {
-  setActiveTab: (tab: TabType) => void;
-  onSelectAgent: (agent: Agent) => void;
-  onOpenLandingPage?: () => void;
-  selectedLanguage: string;
+export interface HomeViewProps {
+  setActiveTab?: (tab: TabType) => void;
+  onSelectAgent?: (agent: Agent) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
-  setActiveTab,
-  onSelectAgent,
-  onOpenLandingPage,
-  selectedLanguage
+  setActiveTab: propSetActiveTab,
+  onSelectAgent: propOnSelectAgent,
 }) => {
+  const navigate = useNavigate();
+  const { setSelectedAgent, selectedLanguage } = useAppContext();
   const isAssamese = selectedLanguage === 'as';
+
+  const languagesScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollLanguages = (direction: 'left' | 'right') => {
+    if (languagesScrollRef.current) {
+      const scrollAmount = 240;
+      languagesScrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const handleSelectAgent = (agent: Agent) => {
+    if (propOnSelectAgent) {
+      propOnSelectAgent(agent);
+    } else {
+      setSelectedAgent(agent);
+      navigate('/playground');
+    }
+  };
+
+  const handleNav = (tab: TabType, path: string) => {
+    if (propSetActiveTab) {
+      propSetActiveTab(tab);
+    } else {
+      navigate(path);
+    }
+  };
 
   return (
     <div className="space-y-16 pb-16">
-      
-      {/* 1. HERO SECTION matching reference mockup */}
-      <section className="relative pt-6 lg:pt-12 px-4 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          
-          {/* Left Hero Copy */}
-          <div className="lg:col-span-6 space-y-6">
-            
-            {/* Tagline Pill: PEOPLE • PLACES • POSSIBILITIES */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#087E8B]/10 border border-[#087E8B]/20 text-[#063B45] text-xs font-extrabold tracking-widest uppercase shadow-sm">
-              <span className="text-[#526B74]">{isAssamese ? 'জনসাধাৰণ' : 'PEOPLE'}</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F28C28]" />
-              <span className="text-[#526B74]">{isAssamese ? 'স্থান' : 'PLACES'}</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#087E8B]" />
-              <span className="text-[#526B74]">{isAssamese ? 'সম্ভাৱনা' : 'POSSIBILITIES'}</span>
+      {/* 1. HERO SECTION */}
+      <section className="relative pt-6 lg:pt-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8">
+          {/* Left Hero Copy (Sized to fully accommodate all 3 buttons in a single row) */}
+          <div className="w-full lg:w-[43%] xl:w-[41%] shrink-0 space-y-4 sm:space-y-5">
+            {/* Tagline Pill */}
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-(--secondary-muted) border border-(--secondary)/20 text-(--text-primary) text-[11px] font-bold tracking-wider uppercase shadow-2xs">
+              <span className="text-(--text-secondary)">{isAssamese ? 'জনসাধাৰণ' : 'PEOPLE'}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-(--accent)" aria-hidden="true" />
+              <span className="text-(--text-secondary)">{isAssamese ? 'স্থান' : 'PLACES'}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-(--secondary)" aria-hidden="true" />
+              <span className="text-(--text-secondary)">{isAssamese ? 'সম্ভাৱনা' : 'POSSIBILITIES'}</span>
             </div>
 
-            {/* Headline matching mockup: AI Agents for Northeast India. Built by the Northeast. For the World. */}
-            <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-[#063B45] tracking-tight leading-[1.12]">
+            {/* Scaled-down Headline */}
+            <h1 className="text-3xl sm:text-4xl xl:text-5xl font-extrabold text-(--text-primary) tracking-tight leading-[1.14]">
               {translate('hero.title.1', selectedLanguage)} <br />
-              <span className="bg-gradient-to-r from-[#F28C28] via-[#087E8B] to-[#2E7D4F] bg-clip-text text-transparent">
+              <span className="bg-linear-to-r from-(--accent) via-(--secondary) to-(--success) bg-clip-text text-transparent">
                 {translate('hero.title.2', selectedLanguage)}
-              </span> <br />
-              <span className="text-[#063B45] text-3xl sm:text-4xl xl:text-5xl font-bold block mt-1">
+              </span>{' '}
+              <br />
+              <span className="text-xl sm:text-2xl xl:text-3xl font-bold block mt-1 text-(--text-secondary)">
                 {translate('hero.title.3', selectedLanguage)}
               </span>
             </h1>
 
-            {/* Subhead matching mockup */}
-            <p className="text-base sm:text-lg text-[#526B74] font-normal leading-relaxed max-w-xl">
+            {/* Scaled-down Subhead */}
+            <p className="text-xs sm:text-sm text-(--text-secondary) font-normal leading-relaxed max-w-md">
               {translate('hero.desc', selectedLanguage)}
             </p>
 
-            {/* Primary Action Buttons */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <button 
-                onClick={() => setActiveTab('explore')}
-                className="btn-primary text-sm px-7 py-3.5 shadow-lg"
+            {/* Action Buttons (Fully accommodated in a single row, NO scrollbar) */}
+            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 pt-1">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleNav('explore', '/explore')}
+                className="shadow-xs whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 text-xs font-bold"
               >
-                <Sparkles size={16} />
-                <span>{translate('hero.btn.explore', selectedLanguage)}</span>
-                <ArrowRight size={16} />
-              </button>
+                <Sparkles size={14} aria-hidden="true" className="shrink-0" />
+                <span className="whitespace-nowrap">Explore AI Agents</span>
+                <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
+              </Button>
 
-              <button 
-                onClick={() => setActiveTab('builder')}
-                className="btn-secondary text-sm px-6 py-3.5 shadow-md"
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleNav('builder', '/builder')}
+                className="shadow-xs whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 text-xs font-bold"
               >
-                <PlusCircle size={16} />
-                <span>{translate('hero.btn.build', selectedLanguage)}</span>
-              </button>
+                <PlusCircle size={14} aria-hidden="true" className="shrink-0" />
+                <span className="whitespace-nowrap">Build an Agent</span>
+              </Button>
 
-              <button 
-                onClick={() => setActiveTab('research')}
-                className="btn-outline text-xs px-4 py-3"
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleNav('research', '/research')}
+                className="shadow-xs whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 text-xs font-bold"
               >
-                <div className="w-5 h-5 rounded-full bg-[#063B45] text-white flex items-center justify-center">
-                  <Play size={10} fill="currentColor" />
+                <div className="w-4 h-4 rounded-full bg-(--primary) text-white flex items-center justify-center shrink-0">
+                  <Play size={8} fill="currentColor" aria-hidden="true" />
                 </div>
-                <span>{translate('hero.btn.video', selectedLanguage)}</span>
-              </button>
+                <span className="whitespace-nowrap">Watch R&D Video</span>
+              </Button>
             </div>
 
-            {/* Micro Stats Row: 7 States, 20+ Languages, 100+ AI Agents, Infinite Possibilities */}
-            <div className="grid grid-cols-4 gap-4 pt-6 border-t border-[#E1E9EC]">
+            {/* Compact Micro Stats Row */}
+            <div className="grid grid-cols-4 gap-2 sm:gap-3 pt-4 border-t border-(--border-default)">
               <div>
-                <span className="text-2xl font-extrabold text-[#063B45] block">{isAssamese ? '৭' : '7'}</span>
-                <span className="text-[11px] text-[#526B74] font-bold uppercase">{isAssamese ? 'ৰাজ্য' : 'States'}</span>
-              </div>
-              <div>
-                <span className="text-2xl font-extrabold text-[#087E8B] block">{isAssamese ? '২০+' : '20+'}</span>
-                <span className="text-[11px] text-[#526B74] font-bold uppercase">{isAssamese ? 'ভাষাসমূহ' : 'Languages'}</span>
-              </div>
-              <div>
-                <span className="text-2xl font-extrabold text-[#2E7D4F] block">{isAssamese ? '১০০+' : '100+'}</span>
-                <span className="text-[11px] text-[#526B74] font-bold uppercase">{isAssamese ? 'AI এজেন্ট' : 'AI Agents'}</span>
-              </div>
-              <div>
-                <span className="text-2xl font-extrabold text-[#F28C28] block">{isAssamese ? 'অসীম' : 'Infinite'}</span>
-                <span className="text-[11px] text-[#526B74] font-bold uppercase">{isAssamese ? 'সম্ভাৱনা' : 'Possibilities'}</span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Right Hero Visual: Interactive Northeast Map + Badge Overlays */}
-          <div className="lg:col-span-6 relative">
-            <NortheastMap 
-              onExploreStateAgents={() => setActiveTab('explore')}
-            />
-
-            {/* Overlays matching reference mockup */}
-            <div className="absolute -bottom-4 left-4 bg-white/90 backdrop-blur-md p-3 px-4 rounded-2xl border border-[#063B45]/15 shadow-xl flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#2E7D4F] flex items-center justify-center font-bold text-xs">
-                7S
-              </div>
-              <div>
-                <span className="text-xs font-extrabold text-[#063B45] block">
-                  {translate('hero.overlay.title', selectedLanguage)}
+                <span className="text-lg sm:text-xl font-extrabold text-(--text-primary) block">7</span>
+                <span className="text-[10px] text-(--text-secondary) font-bold uppercase tracking-wider block">
+                  States
                 </span>
-                <span className="text-[10px] text-[#526B74]">
-                  {translate('hero.overlay.sub', selectedLanguage)}
+              </div>
+              <div>
+                <span className="text-lg sm:text-xl font-extrabold text-(--secondary) block">20+</span>
+                <span className="text-[10px] text-(--text-secondary) font-bold uppercase tracking-wider block">
+                  Languages
+                </span>
+              </div>
+              <div>
+                <span className="text-lg sm:text-xl font-extrabold text-(--success) block">100+</span>
+                <span className="text-[10px] text-(--text-secondary) font-bold uppercase tracking-wider block">
+                  Agents
+                </span>
+              </div>
+              <div>
+                <span className="text-lg sm:text-xl font-extrabold text-(--accent) block">Infinite</span>
+                <span className="text-[10px] text-(--text-secondary) font-bold uppercase tracking-wider block">
+                  Possibilities
                 </span>
               </div>
             </div>
           </div>
 
+          {/* Right Hero Visual: Interactive Northeast Map (~65% width on desktop) */}
+          <div className="w-full lg:flex-1 min-w-0 relative max-w-full">
+            <NortheastMap onExploreStateAgents={() => handleNav('explore', '/explore')} />
+          </div>
         </div>
       </section>
 
       {/* 2. FEATURED AI AGENTS STRIP */}
-      <section className="max-w-7xl mx-auto px-4 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <div className="flex items-center gap-2">
-              <Bot size={20} className="text-[#087E8B]" />
-              <h2 className="text-2xl font-bold text-[#063B45]">
-                {translate('section.featured.title', selectedLanguage)}
-              </h2>
+              <Bot size={20} className="text-(--secondary)" aria-hidden="true" />
+              <h2 className="text-2xl font-bold text-(--text-primary)">Featured AI Agents</h2>
             </div>
-            <p className="text-xs text-[#526B74] mt-1">
-              {translate('section.featured.desc', selectedLanguage)}
+            <p className="text-xs text-(--text-secondary) mt-1">
+              Ready-to-use agents grounded in domain expertise and Northeast languages
             </p>
           </div>
 
-          <button 
-            onClick={() => setActiveTab('explore')}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#087E8B] hover:text-[#063B45] transition-colors"
+          <button
+            onClick={() => handleNav('explore', '/explore')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-(--secondary) hover:text-(--primary) transition-colors self-start sm:self-auto cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>{translate('btn.viewAll', selectedLanguage)}</span>
-            <ArrowRight size={14} />
+            <span>View All Marketplace Agents</span>
+            <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {FEATURED_AGENTS.slice(0, 4).map((agent) => {
-            const primaryLangCode = agent.languages[0];
-            const langInfo = LANGUAGES[primaryLangCode];
-            
-            return (
-              <div 
-                key={agent.id}
-                className="glass-card p-5 flex flex-col justify-between hover:border-[#087E8B]/40 group"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="badge-teal">{agent.category}</span>
-                    {agent.isVerified && (
-                      <span className="text-[10px] bg-emerald-50 text-[#2E7D4F] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200">
-                        <CheckCircle2 size={11} /> {translate('badge.verified', selectedLanguage)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-base text-[#063B45] group-hover:text-[#087E8B] transition-colors">
-                      {agent.name}
-                    </h3>
-                    <p className="text-xs text-[#526B74] line-clamp-2 mt-1 leading-relaxed">
-                      {agent.tagline}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-4 mt-4 border-t border-[#E1E9EC] space-y-3">
-                  <div className="flex items-center justify-between text-xs text-[#526B74]">
-                    <span className="font-medium">{agent.state}</span>
-                    <span className="bg-[#063B45]/5 text-[#063B45] px-2 py-0.5 rounded text-[11px] font-semibold">
-                      {langInfo ? langInfo.name : 'Multilingual'}
-                    </span>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      if (agent.id === 'mr-booking-agent') {
-                        window.history.pushState({}, '', '/anam-cara');
-                        if (onOpenLandingPage) {
-                          onOpenLandingPage();
-                        } else {
-                          window.location.href = '/anam-cara';
-                        }
-                        return;
-                      }
-
-                      onSelectAgent(agent);
-                      setActiveTab('playground');
-                    }}
-                    className="w-full btn-outline justify-center py-2 text-xs font-bold hover:bg-[#063B45] hover:text-white hover:border-[#063B45]"
-                  >
-                    <Sparkles size={13} />
-                    <span>{translate('btn.tryAgentNow', selectedLanguage)}</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {FEATURED_AGENTS.slice(0, 4).map((agent) => (
+            <AgentCard
+              key={agent.id}
+              agent={agent}
+              variant="compact"
+              onTryAgent={handleSelectAgent}
+            />
+          ))}
         </div>
       </section>
 
       {/* 3. LANGUAGE R&D LAYER HIGHLIGHTS */}
-      <section className="bg-gradient-to-r from-[#063B45] to-[#04262E] text-white py-14 px-4 lg:px-8 rounded-3xl max-w-7xl mx-auto shadow-2xl relative overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          
-          <div className="lg:col-span-5 space-y-5">
-            <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/30">
-              <Globe size={13} className="inline mr-1" /> {translate('section.rnd.badge', selectedLanguage)}
-            </span>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-linear-to-r from-(--primary) via-(--primary-hover) to-(--primary-active) text-white py-12 lg:py-14 px-6 sm:px-8 lg:px-10 rounded-3xl shadow-2xl relative overflow-hidden border border-(--border-subtle)">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <Badge variant="orange" className="text-white bg-(--accent)/20 border border-(--accent)/30 whitespace-nowrap shrink-0">
+                <Globe size={13} className="shrink-0" aria-hidden="true" />
+                <span>Sovereign Language R&D</span>
+              </Badge>
 
-            <h2 className="text-3xl font-extrabold text-white tracking-tight leading-tight">
-              {translate('section.rnd.title1', selectedLanguage)} <br />
-              <span className="text-[#F28C28]">{translate('section.rnd.title2', selectedLanguage)}</span>
-            </h2>
+              <h2 className="text-3xl font-extrabold text-white tracking-tight leading-tight">
+                Language is Infrastructure. <br />
+                <span className="text-(--accent)">7 Connected Ecosystems.</span>
+              </h2>
 
-            <p className="text-sm text-gray-200 leading-relaxed">
-              {translate('section.rnd.desc', selectedLanguage)}
-            </p>
-
-            <div className="pt-2">
-              <button 
-                onClick={() => setActiveTab('languages')}
-                className="btn-primary text-xs px-5 py-3"
+              <p
+                style={{ color: 'rgba(255, 255, 255, 0.92)' }}
+                className="text-sm text-white/95! leading-relaxed"
               >
-                <span>{translate('btn.exploreRnd', selectedLanguage)}</span>
-                <ArrowRight size={14} />
-              </button>
+                We research, benchmark, and deploy custom tokenizers, automatic speech recognition
+                (ASR), and instruction-tuned models for Assamese, Bodo, Meitei, Khasi, Garo, Mizo,
+                Nagamese & Tripuri.
+              </p>
+
+              <div className="pt-2">
+                <Button
+                  variant="white"
+                  size="md"
+                  onClick={() => handleNav('languages', '/languages')}
+                  className="whitespace-nowrap inline-flex items-center gap-2 font-bold"
+                >
+                  <span>Explore Language R&D Lab</span>
+                  <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {Object.values(LANGUAGES).map((lang) => (
-              <div 
-                key={lang.code}
-                onClick={() => setActiveTab('languages')}
-                className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 hover:bg-white/20 cursor-pointer transition-all hover:scale-105"
-              >
-                <span className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider block">
-                  {lang.state}
+            <div className="lg:col-span-7 min-w-0 w-full">
+              <div className="flex items-center justify-between mb-2.5 px-0.5">
+                <span className="text-xs text-white/80 font-medium inline-flex items-center gap-1.5">
+                  <Globe size={13} className="text-(--accent) shrink-0" aria-hidden="true" />
+                  <span>Scrollable Language Models ({Object.keys(LANGUAGES).length})</span>
                 </span>
-                <h4 className="text-base font-bold text-white mt-0.5">{lang.name}</h4>
-                <p className="text-xs text-amber-300 font-serif mt-1">{lang.nativeName}</p>
-                <div className="mt-3 flex items-center justify-between text-[10px] text-gray-300">
-                  <span>BLEU: {lang.benchmarks.translation}</span>
-                  <span className="bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-semibold">
-                    {lang.modelSupport}
-                  </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => scrollLanguages('left')}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    title="Scroll languages left"
+                    aria-label="Scroll languages left"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollLanguages('right')}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    title="Scroll languages right"
+                    aria-label="Scroll languages right"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
                 </div>
               </div>
-            ))}
-          </div>
 
+              <div
+                ref={languagesScrollRef}
+                className="flex gap-3 overflow-x-auto no-scrollbar scroll-smooth py-1.5 touch-pan-x w-full"
+              >
+                {Object.values(LANGUAGES).map((lang) => (
+                  <div
+                    key={lang.code}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleNav('languages', '/languages')}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleNav('languages', '/languages');
+                      }
+                    }}
+                    className="w-48.75 sm:w-53.75 shrink-0 bg-white/10 dark:bg-white/5 backdrop-blur-md p-4 rounded-xl border border-white/15 dark:border-white/10 hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer transition-all hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-white select-none text-left"
+                  >
+                    <span className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider block">
+                      {lang.state}
+                    </span>
+                    <h4 className="text-base font-bold text-white mt-0.5 truncate">{lang.name}</h4>
+                    <p className="text-xs text-amber-300 font-serif mt-1 truncate">{lang.nativeName}</p>
+                    <div className="mt-3 flex items-center justify-between text-[10px] text-gray-300">
+                      <span>BLEU: {lang.benchmarks.translation}</span>
+                      <span className="bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-semibold">
+                        {lang.modelSupport}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 4. EDITORIAL RESEARCH PROOF */}
-      <section className="max-w-7xl mx-auto px-4 lg:px-8">
-        <div className="flex items-center justify-between mb-8">
+      {/* 4. SCIENTIFIC RESEARCH PROOF */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <div className="flex items-center gap-2">
-              <BookOpen size={20} className="text-[#087E8B]" />
-              <h2 className="text-2xl font-bold text-[#063B45]">
-                {translate('section.papers.title', selectedLanguage)}
-              </h2>
+              <BookOpen size={20} className="text-(--secondary)" aria-hidden="true" />
+              <h2 className="text-2xl font-bold text-(--text-primary)">Scientific Research Proof</h2>
             </div>
-            <p className="text-xs text-[#526B74] mt-1">
-              {translate('section.papers.desc', selectedLanguage)}
+            <p className="text-xs text-(--text-secondary) mt-1">
+              Peer-reviewed publications, open datasets, and reproducible benchmarks
             </p>
           </div>
 
-          <button 
-            onClick={() => setActiveTab('research')}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#087E8B] hover:text-[#063B45] transition-colors"
+          <button
+            onClick={() => handleNav('research', '/research')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-(--secondary) hover:text-(--primary) transition-colors self-start sm:self-auto cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>{translate('btn.readPaper', selectedLanguage)}</span>
-            <ArrowRight size={14} />
+            <span>View All Papers & Benchmarks</span>
+            <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
           </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {RESEARCH_PAPERS.map((paper) => (
-            <div 
-              key={paper.id}
-              className="glass-card p-6 flex flex-col justify-between hover:border-[#087E8B]/40"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="badge-teal">{paper.category}</span>
-                  <span className="text-[#526B74] font-mono text-[11px]">{paper.date}</span>
-                </div>
-
-                <h3 className="font-bold text-base text-[#063B45] hover:text-[#087E8B] transition-colors">
-                  {paper.title}
-                </h3>
-
-                <p className="text-xs text-[#526B74] line-clamp-3 leading-relaxed">
-                  {paper.abstract}
-                </p>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-[#E1E9EC] flex items-center justify-between text-xs text-[#526B74]">
-                <span className="text-[11px] truncate max-w-[180px]">By {paper.authors[0]} et al.</span>
-                <span className="font-semibold text-[#063B45]">{paper.citations} Citations</span>
-              </div>
-            </div>
+            <PaperCard key={paper.id} paper={paper} />
           ))}
         </div>
       </section>
 
-      {/* 5. BUILD CTA DARK TEAL BAND */}
-      <section className="max-w-7xl mx-auto px-4 lg:px-8">
-        <div className="bg-[#063B45] text-white p-8 lg:p-12 rounded-3xl shadow-xl flex flex-col lg:flex-row items-center justify-between gap-8 relative overflow-hidden">
-          
+      {/* 5. BUILD CTA BAND */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-linear-to-r from-(--primary) via-(--primary-hover) to-(--primary-active) text-white p-8 lg:p-12 rounded-3xl shadow-xl flex flex-col lg:flex-row items-center justify-between gap-8 relative overflow-hidden border border-(--border-subtle)">
           <div className="space-y-3 max-w-xl z-10">
-            <span className="text-xs uppercase font-bold text-[#F28C28] tracking-wider">
-              {translate('studio.badge', selectedLanguage)}
+            <span className="text-xs uppercase font-bold text-(--accent) tracking-wider">
+              No-Code Agent Builder
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-              {translate('studio.title', selectedLanguage)}
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white leading-snug drop-shadow-sm">
+              Build an Agent for your Community, Institution, or Workflow.
             </h2>
-            <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-              {translate('studio.desc', selectedLanguage)}
+            <p
+              style={{ color: 'rgba(255, 255, 255, 0.92)' }}
+              className="text-xs sm:text-sm text-white/95! leading-relaxed"
+            >
+              Upload local PDFs, websites, or curated datasets. Configure boundaries, test prompts
+              across 8 languages, evaluate accuracy, and deploy instantly.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 z-10 w-full lg:w-auto">
-            <button 
-              onClick={() => setActiveTab('builder')}
-              className="btn-primary text-xs px-6 py-3.5 whitespace-nowrap w-full sm:w-auto justify-center"
+            <Button
+              variant="white"
+              size="lg"
+              onClick={() => handleNav('builder', '/builder')}
+              className="w-full sm:w-auto justify-center whitespace-nowrap inline-flex items-center gap-2 font-bold"
             >
-              <PlusCircle size={16} />
-              <span>{translate('btn.buildAgent', selectedLanguage)}</span>
-            </button>
+              <PlusCircle size={16} aria-hidden="true" className="shrink-0" />
+              <span>Start Building Free</span>
+              <ArrowRight size={16} aria-hidden="true" className="shrink-0" />
+            </Button>
           </div>
-
         </div>
       </section>
-
     </div>
   );
 };

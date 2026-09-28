@@ -5,12 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.models import (
     McpConfigRequest, McpConfigResponse, AgentStepRequest, AgentStepResponse,
-    MrBookingSessionState
+    MrBookingSessionState, ChatMessageRequest, ChatMessageResponse
 )
 from app.services.booking_agent import process_agent_step
 from app.services.mcp_server import mcp_service
 from app.services.email_service import email_service
 from app.services.google_sheets import google_sheets_service
+from app.services.chat_studio_service import chat_studio_service
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -41,6 +42,51 @@ def health_check():
         "timezone": settings.TIMEZONE,
         "mcp_tools": mcp_service.get_available_tools()
     }
+
+# 7SistersLabs AI Studio /chat Endpoints (ChatGPT, Gemini 3+ & DeepSeek Backend)
+@app.get("/chat")
+def get_chat_interface_or_info(request: Request):
+    """
+    GET /chat:
+    - In browser: Redirects to the 7SistersLabs interactive chat UI (http://localhost:5173/chat).
+    - As JSON API: Returns backend /chat status, supported tasks, model routing rules, and 5MB document limit.
+    """
+    accept_header = request.headers.get("accept", "")
+    if "text/html" in accept_header:
+        target_url = "http://localhost:5173/chat"
+        return RedirectResponse(url=target_url, status_code=307)
+
+    return {
+        "status": "online",
+        "service": "7SistersLabs AI Studio /chat Backend API",
+        "endpoints": {
+            "POST /chat": "Full conversational prompt execution with model routing",
+            "POST /api/chat": "REST alias for prompt execution",
+            "GET /chat": "Browser redirect / Studio API spec"
+        },
+        "model_routing": {
+            "deepseek": ["slide", "resume", "chatdoc"],
+            "gemini_3_plus": ["image", "song", "carousel", "poster", "general"]
+        },
+        "file_constraints": {
+            "max_file_size_bytes": 5242880,
+            "max_file_size_formatted": "5MB",
+            "supported_formats": ["ppt", "pptx", "doc", "docx", "json", "pdf", "txt"]
+        },
+        "indic_translation": "Sarvam API (11 Indic languages) + Gemini 3+ Northeast fallback"
+    }
+
+@app.post("/chat", response_model=ChatMessageResponse)
+@app.post("/api/chat", response_model=ChatMessageResponse)
+async def execute_chat_endpoint(chat_request: ChatMessageRequest):
+    """
+    POST /chat & POST /api/chat:
+    Executes conversational AI tasks with automatic model routing:
+    - Slides, Resume & Chat with Docs (PPT, DOC, JSON, PDF <= 5MB) -> DeepSeek-V3
+    - Other creative media & Indic chat -> Gemini 3+ (gemini-3.6-flash)
+    - Strict 5MB file upload limit enforcement
+    """
+    return await chat_studio_service.process_chat_message(chat_request)
 
 # Facebook Page "Book Now" Button Redirect Endpoints
 @app.get("/anam-cara")

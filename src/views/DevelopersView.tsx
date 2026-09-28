@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import type { ApiKey } from '../types';
 import { MOCK_API_KEYS } from '../data/mockData';
+import { PageBanner } from '../components/layout/PageBanner';
+import { MetricCard } from '../components/layout/MetricCard';
+import { Modal } from '../components/ui/Modal';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { InputField } from '../components/ui/InputField';
+import { useToast } from '../hooks/useToast';
 import { Key, Copy, Check, Terminal } from 'lucide-react';
+import { cn } from '../lib/cn';
 
-interface DevelopersViewProps {
-  selectedLanguage?: string;
-}
+export const DevelopersView: React.FC = () => {
+  const { showToast } = useToast();
 
-export const DevelopersView: React.FC<DevelopersViewProps> = ({ selectedLanguage: _selectedLanguage = 'as' }) => {
   const [activeLangSdk, setActiveLangSdk] = useState<'python' | 'ts' | 'curl'>('python');
   const [copiedSdk, setCopiedSdk] = useState(false);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(MOCK_API_KEYS);
@@ -47,7 +53,7 @@ async function main() {
 
 main();`;
 
-  const curlSnippet = `curl -X POST https://api.7sisterslabs.org/v1/chat/completions \\
+  const curlSnippet = `curl -X POST https://api.7sisterslab.org/v1/chat/completions \\
   -H "Authorization: Bearer 7s_live_9f8a3b...7c1d" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -65,8 +71,13 @@ main();`;
   };
 
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(getActiveCodeSnippet());
+    navigator.clipboard?.writeText?.(getActiveCodeSnippet());
     setCopiedSdk(true);
+    showToast({
+      type: 'success',
+      title: 'Code Copied',
+      message: `${activeLangSdk.toUpperCase()} SDK snippet copied to clipboard!`,
+    });
     setTimeout(() => setCopiedSdk(false), 2000);
   };
 
@@ -78,106 +89,86 @@ main();`;
       keySnippet: `7s_live_${Math.random().toString(36).substring(2, 8)}...${Math.random().toString(36).substring(2, 6)}`,
       createdDate: 'Just now',
       lastUsed: 'Never',
-      status: 'Active'
+      status: 'Active',
     };
     setApiKeys([...apiKeys, newKey]);
     setNewKeyName('');
     setShowNewKeyModal(false);
+    showToast({
+      type: 'success',
+      title: 'API Key Created',
+      message: `Key "${newKey.name}" generated with full model inference permissions.`,
+    });
+  };
+
+  const handleRevokeKey = (key: ApiKey) => {
+    setApiKeys((prev) => prev.filter((k) => k.id !== key.id));
+    showToast({
+      type: 'warning',
+      title: 'API Key Revoked',
+      message: `Revoked key: ${key.name}`,
+    });
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-10">
-      
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#063B45] via-[#04262E] to-[#087E8B] text-white p-8 lg:p-10 rounded-3xl shadow-xl relative overflow-hidden">
-        <div className="max-w-2xl space-y-3 relative z-10">
-          <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/40">
-            7S API & Developer Console
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Integrate Northeast AI Models</h1>
-          <p className="text-sm text-gray-200 leading-relaxed">
-            REST Endpoints, Python & TypeScript SDKs, token usage analytics, and fine-tuning API access for 8 Northeast languages.
-          </p>
-        </div>
-      </div>
+      <PageBanner
+        badge="7S API & Developer Console"
+        title="Integrate Northeast AI Models"
+        description="REST Endpoints, Python & TypeScript SDKs, token usage telemetry, and fine-tuning API access for 8 Northeast regional languages."
+      />
 
       {/* Metrics Dashboard */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="glass-card p-5 bg-white border border-[#063B45]/15 space-y-1">
-          <span className="text-[11px] font-bold text-[#526B74] uppercase">API Tokens Used</span>
-          <span className="text-2xl font-extrabold text-[#063B45] block">1.42M</span>
-          <span className="text-[10px] text-emerald-600 font-semibold">+18.4% this week</span>
-        </div>
-
-        <div className="glass-card p-5 bg-white border border-[#063B45]/15 space-y-1">
-          <span className="text-[11px] font-bold text-[#526B74] uppercase">Average Latency</span>
-          <span className="text-2xl font-extrabold text-[#087E8B] block">184 ms</span>
-          <span className="text-[10px] text-emerald-600 font-semibold">Sub-200ms target</span>
-        </div>
-
-        <div className="glass-card p-5 bg-white border border-[#063B45]/15 space-y-1">
-          <span className="text-[11px] font-bold text-[#526B74] uppercase">Active Agents</span>
-          <span className="text-2xl font-extrabold text-[#2E7D4F] block">12 Endpoints</span>
-          <span className="text-[10px] text-gray-500 font-semibold">Production Ready</span>
-        </div>
-
-        <div className="glass-card p-5 bg-white border border-[#063B45]/15 space-y-1">
-          <span className="text-[11px] font-bold text-[#526B74] uppercase">API Error Rate</span>
-          <span className="text-2xl font-extrabold text-[#F28C28] block">0.02%</span>
-          <span className="text-[10px] text-emerald-600 font-semibold">99.98% Uptime</span>
-        </div>
+        <MetricCard label="API Tokens Used" value="1.42M" subtext="+18.4% this week" />
+        <MetricCard label="Average Latency" value="184 ms" subtext="Sub-200ms target" color="text-(--secondary)" />
+        <MetricCard label="Active Agents" value="12 Endpoints" subtext="Production Ready" color="text-(--success)" />
+        <MetricCard label="API Error Rate" value="0.02%" subtext="99.98% Uptime" color="text-(--accent)" />
       </div>
 
       {/* SDK Code Snippets Section */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-[#063B45] flex items-center gap-2">
-            <Terminal size={20} className="text-[#087E8B]" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-(--text-primary) flex items-center gap-2">
+            <Terminal size={20} className="text-(--secondary)" aria-hidden="true" />
             <span>Multi-lingual SDK Integration</span>
           </h2>
 
-          <div className="flex items-center gap-2 bg-[#F0F4F8] p-1 rounded-full border border-[#063B45]/10">
-            <button
-              onClick={() => setActiveLangSdk('python')}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                activeLangSdk === 'python' ? 'bg-[#063B45] text-white shadow-sm' : 'text-[#526B74]'
-              }`}
-            >
-              Python
-            </button>
-            <button
-              onClick={() => setActiveLangSdk('ts')}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                activeLangSdk === 'ts' ? 'bg-[#063B45] text-white shadow-sm' : 'text-[#526B74]'
-              }`}
-            >
-              TypeScript / JS
-            </button>
-            <button
-              onClick={() => setActiveLangSdk('curl')}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                activeLangSdk === 'curl' ? 'bg-[#063B45] text-white shadow-sm' : 'text-[#526B74]'
-              }`}
-            >
-              cURL
-            </button>
+          <div className="flex items-center gap-1.5 bg-(--bg-elevated) p-1 rounded-full border border-(--border-default) self-start sm:self-auto">
+            {(['python', 'ts', 'curl'] as const).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => setActiveLangSdk(lang)}
+                className={cn(
+                  'px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer',
+                  activeLangSdk === lang
+                    ? 'bg-(--primary) text-white shadow-sm'
+                    : 'text-(--text-secondary) hover:text-(--text-primary)'
+                )}
+              >
+                {lang === 'python' ? 'Python' : lang === 'ts' ? 'TypeScript / JS' : 'cURL'}
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Code Snippet Box */}
-        <div className="glass-card-dark p-6 relative font-mono text-xs overflow-x-auto shadow-2xl rounded-2xl">
+        <div className="glass-card-dark p-5 sm:p-6 relative font-mono text-xs overflow-x-auto shadow-2xl rounded-2xl border border-white/10 bg-(--primary-active)">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 text-gray-300">
             <span>{activeLangSdk === 'python' ? 'main.py' : activeLangSdk === 'ts' ? 'index.ts' : 'request.sh'}</span>
             <button
               onClick={handleCopyCode}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-sans transition-all"
+              type="button"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-sans transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
-              {copiedSdk ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-              <span>{copiedSdk ? 'Copied!' : 'Copy Code'}</span>
+              {copiedSdk ? <Check size={14} className="text-emerald-400 shrink-0" /> : <Copy size={14} className="shrink-0" />}
+              <span className="whitespace-nowrap">{copiedSdk ? 'Copied!' : 'Copy Code'}</span>
             </button>
           </div>
 
-          <pre className="text-emerald-300 leading-relaxed">
+          <pre className="text-emerald-300 dark:text-emerald-400 leading-relaxed font-mono">
             {getActiveCodeSnippet()}
           </pre>
         </div>
@@ -185,46 +176,63 @@ main();`;
 
       {/* API Keys Table Section */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-[#063B45] flex items-center gap-2">
-            <Key size={20} className="text-[#087E8B]" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-(--text-primary) flex items-center gap-2">
+            <Key size={20} className="text-(--secondary)" aria-hidden="true" />
             <span>API Secret Keys</span>
           </h2>
 
-          <button 
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => setShowNewKeyModal(true)}
-            className="btn-primary text-xs"
+            className="whitespace-nowrap inline-flex items-center gap-1.5"
           >
             + Create New API Key
-          </button>
+          </Button>
         </div>
 
-        <div className="glass-card p-6 bg-white border border-[#063B45]/15 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="glass-card p-6 bg-(--bg-surface) border border-(--border-default) overflow-x-auto rounded-2xl shadow-sm">
+          <table className="w-full text-left text-xs min-w-162.5" aria-label="API secret keys list">
             <thead>
-              <tr className="border-b border-[#E1E9EC] text-[#526B74] uppercase font-bold text-[11px]">
-                <th className="py-3 px-4">Key Name</th>
-                <th className="py-3 px-4">Key Secret Snippet</th>
-                <th className="py-3 px-4">Created Date</th>
-                <th className="py-3 px-4">Last Used</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+              <tr className="border-b border-(--border-default) text-(--text-secondary) uppercase font-bold text-[11px]">
+                <th scope="col" className="py-3 px-4">
+                  Key Name
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Key Secret Snippet
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Created Date
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Last Used
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Status
+                </th>
+                <th scope="col" className="py-3 px-4 text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E1E9EC]">
+            <tbody className="divide-y divide-(--border-default)">
               {apiKeys.map((key) => (
-                <tr key={key.id} className="hover:bg-[#F0F4F8] transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-[#063B45]">{key.name}</td>
-                  <td className="py-3.5 px-4 font-mono text-[#087E8B]">{key.keySnippet}</td>
-                  <td className="py-3.5 px-4 text-[#526B74]">{key.createdDate}</td>
-                  <td className="py-3.5 px-4 text-[#526B74]">{key.lastUsed}</td>
+                <tr key={key.id} className="hover:bg-(--bg-elevated) transition-colors">
+                  <td className="py-3.5 px-4 font-bold text-(--text-primary)">{key.name}</td>
+                  <td className="py-3.5 px-4 font-mono text-(--secondary)">{key.keySnippet}</td>
+                  <td className="py-3.5 px-4 text-(--text-secondary)">{key.createdDate}</td>
+                  <td className="py-3.5 px-4 text-(--text-secondary)">{key.lastUsed}</td>
                   <td className="py-3.5 px-4">
-                    <span className="badge-green text-[10px]">{key.status}</span>
+                    <Badge variant="green" size="sm">
+                      {key.status}
+                    </Badge>
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <button 
-                      onClick={() => alert(`Revoked API Key: ${key.name}`)}
-                      className="text-red-600 hover:underline text-xs font-semibold"
+                    <button
+                      onClick={() => handleRevokeKey(key)}
+                      type="button"
+                      className="text-(--danger) hover:underline text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Revoke Key
                     </button>
@@ -236,45 +244,38 @@ main();`;
         </div>
       </div>
 
-      {/* New Key Modal */}
-      {showNewKeyModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-8 max-w-md w-full space-y-4 border border-[#063B45]/20 shadow-2xl">
-            <h3 className="text-xl font-bold text-[#063B45]">Create New API Key</h3>
-            <p className="text-xs text-[#526B74]">
-              Give your API key a descriptive name to identify its project environment.
-            </p>
+      {/* New Key Modal using accessible Modal primitive */}
+      <Modal
+        isOpen={showNewKeyModal}
+        onClose={() => setShowNewKeyModal(false)}
+        title="Create New API Key"
+        description="Give your API key a descriptive name to identify its project environment (e.g. production app or staging server)."
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <InputField
+            label="Key Label Name"
+            type="text"
+            value={newKeyName}
+            onChange={(e) => setNewKeyName(e.target.value)}
+            placeholder="e.g. Production Mobile App"
+          />
 
-            <div>
-              <label className="block text-xs font-bold text-[#063B45] uppercase mb-1">Key Label Name</label>
-              <input
-                type="text"
-                value={newKeyName}
-                onChange={(e) => setNewKeyName(e.target.value)}
-                placeholder="e.g. Production Mobile App"
-                className="w-full p-3 rounded-xl bg-[#F0F4F8] border border-[#063B45]/15 text-xs font-medium text-[#063B45] outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => setShowNewKeyModal(false)}
-                className="btn-outline text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleGenerateKey}
-                disabled={!newKeyName.trim()}
-                className="btn-primary text-xs disabled:opacity-50"
-              >
-                Generate Secret Key
-              </button>
-            </div>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setShowNewKeyModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleGenerateKey}
+              disabled={!newKeyName.trim()}
+            >
+              Generate Secret Key
+            </Button>
           </div>
         </div>
-      )}
-
+      </Modal>
     </div>
   );
 };

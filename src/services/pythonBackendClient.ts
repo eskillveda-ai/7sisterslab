@@ -1,6 +1,6 @@
 import type { FacebookMcpConfig, MrBookingSession } from '../types';
 
-const PYTHON_BACKEND_URL = 'http://localhost:8000';
+const PYTHON_BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 export interface PythonAgentStepResult {
   isSuccess: boolean;
@@ -29,7 +29,7 @@ export async function checkPythonBackendHealth(): Promise<{ isOnline: boolean; d
       const data = await res.json();
       return { isOnline: true, details: data };
     }
-  } catch (err) {
+  } catch {
     // Python backend not running or offline
   }
   return { isOnline: false };
@@ -158,7 +158,52 @@ export async function configureMcpInPythonBackend(config: FacebookMcpConfig): Pr
     });
 
     return res.ok;
-  } catch (err) {
+  } catch {
     return false;
   }
 }
+
+export interface PythonChatRequest {
+  prompt: string;
+  task_type?: string;
+  language?: string;
+  file_name?: string;
+  file_size_bytes?: number;
+  file_type?: string;
+  file_content?: string;
+  max_tokens?: number;
+}
+
+export interface PythonChatResponse {
+  status: string;
+  task_type: string;
+  language: string;
+  model_used: string;
+  provider: string;
+  reply_text: string;
+  tokens_used: number;
+  creation_data?: any;
+  file_info?: any;
+}
+
+/**
+ * Send chat message to Python FastAPI backend endpoint POST /chat
+ */
+export async function sendChatMessageToPythonBackend(
+  request: PythonChatRequest
+): Promise<PythonChatResponse | null> {
+  try {
+    const res = await fetch(`${PYTHON_BACKEND_URL}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request)
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Could not connect to Python backend /chat endpoint:', err);
+  }
+  return null;
+}
+

@@ -11,7 +11,7 @@ export const GoogleCalendarIcon: React.FC<GoogleCalendarIconProps> = ({
   size = 18,
   className = '',
   showText = false,
-  textClassName = 'font-medium text-xs'
+  textClassName = 'font-medium text-xs text-(--text-primary)'
 }) => {
   return (
     <span className={`inline-flex items-center gap-1.5 align-middle ${className}`}>
@@ -21,9 +21,9 @@ export const GoogleCalendarIcon: React.FC<GoogleCalendarIconProps> = ({
         viewBox="0 0 24 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="flex-shrink-0"
+        className="shrink-0"
       >
-        {/* Google Calendar Icon - 4 color palette */}
+        {/* Google Calendar Icon -Official 4 color palette */}
         <rect x="3" y="4" width="18" height="18" rx="3.5" fill="#4285F4" />
         <path
           d="M3 8.5H21V19C21 20.6569 19.6569 22 18 22H6C4.34315 22 3 20.6569 3 19V8.5Z"

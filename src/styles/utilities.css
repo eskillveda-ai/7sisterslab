@@ -1,0 +1,49 @@
+/* ==========================================================
+   7 SISTERS LAB -UI UTILITY CLASSES
+   Reusable card, badge, and surface utilities.
+   ========================================================== */
+
+/* Glassmorphism Card */
+.glass-card {
+  background: var(--bg-surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
+  transition: border-color var(--duration-base) var(--ease-spring),
+              box-shadow var(--duration-base) var(--ease-spring),
+              transform var(--duration-base) var(--ease-spring);
+}
+
+.glass-card:hover {
+  border-color: var(--secondary-muted);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+.glass-card-dark {
+  background: var(--primary-active);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-inverse);
+  border-radius: var(--radius-md);
+}
+
+.dark .glass-card-dark {
+  background: var(--bg-elevated);
+  border-color: var(--border-default);
+}
+
+/* Background Motifs */
+.river-bg {
+  background-image:
+    radial-gradient(circle at 10% 20%, var(--secondary-muted) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, var(--accent-muted) 0%, transparent 40%);
+}
+
+.contour-lines {
+  background-size: 40px 40px;
+  background-image:
+    linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
+}
