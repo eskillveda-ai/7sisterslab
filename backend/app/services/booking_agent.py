@@ -76,9 +76,9 @@ def process_agent_step(
             f"Namaste! I am **Anam Cara**, your dedicated appointment booking assistant for "
             f"**Dr. Dinesh Agarwal Clinic**.\n\n"
             "Please select your appointment category:\n\n"
-            "• **1. Medical Representative (MR) Consultation**"
+            "- **1. Medical Representative (MR) Consultation**"
             f"{ ' *(currently unavailable)*' if not is_within_window else '' }\n"
-            "• **2. Patient Consultation / General Visit**\n\n"
+            "- **2. Patient Consultation / General Visit**\n\n"
             "*Reply with 1 or 2 to continue.*"
             f"{mr_notice}"
         )
@@ -377,16 +377,16 @@ def process_agent_step(
             )
             msg = (
                 f"Please review and confirm your patient appointment details:\n\n"
-                f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
-                f"• **Category:** Patient Consultation\n"
-                f"• **Language:** {session.language}\n"
-                f"• **Patient Name:** {session.full_name}\n"
-                f"• **Age:** {session.age} years\n"
-                f"• **Gender:** {session.gender}\n"
-                f"• **Contact Number:** {session.phone}\n"
-                f"• **Email ID:** {session.email}\n"
-                f"• **Time Slot:** {selected_slot}\n"
-                f"• **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\n"
+                f"- **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
+                f"- **Category:** Patient Consultation\n"
+                f"- **Language:** {session.language}\n"
+                f"- **Patient Name:** {session.full_name}\n"
+                f"- **Age:** {session.age} years\n"
+                f"- **Gender:** {session.gender}\n"
+                f"- **Contact Number:** {session.phone}\n"
+                f"- **Email ID:** {session.email}\n"
+                f"- **Time Slot:** {selected_slot}\n"
+                f"- **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\n"
                 "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
             )
             return session, msg, tool_log
@@ -435,15 +435,15 @@ def process_agent_step(
             )
             msg = (
                 f"Please review and confirm your booking details:\n\n"
-                f"• **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
-                f"• **Category:** Medical Representative (MR)\n"
-                f"• **Language:** {session.language}\n"
-                f"• **Attendee Name:** {session.full_name}\n"
-                f"• **Company / Affiliation:** {session.company_name}\n"
-                f"• **Contact Number:** {session.phone}\n"
-                f"• **Email ID:** {session.email}\n"
-                f"• **Time Slot:** {selected_slot}\n"
-                f"• **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\n"
+                f"- **Doctor / Clinic:** Dr. Dinesh Agarwal Clinic\n"
+                f"- **Category:** Medical Representative (MR)\n"
+                f"- **Language:** {session.language}\n"
+                f"- **Attendee Name:** {session.full_name}\n"
+                f"- **Company / Affiliation:** {session.company_name}\n"
+                f"- **Contact Number:** {session.phone}\n"
+                f"- **Email ID:** {session.email}\n"
+                f"- **Time Slot:** {selected_slot}\n"
+                f"- **Target Calendar:** Google Calendar (Dr. Dinesh Agarwal Clinic)\n\n"
                 "Reply **CONFIRM** to create the Google Calendar event or **EDIT** to change details."
             )
             return session, msg, tool_log
@@ -544,8 +544,8 @@ def process_agent_step(
             )
 
             msg = (
-                "Your appointment is confirmed! 🎉\n\n"
-                f"📅 **Google Calendar:** [Add to Google Calendar]({calendar_link})\n\n"
+                "Your appointment is confirmed!\n\n"
+                f"**Google Calendar:** [Add to Google Calendar]({calendar_link})\n\n"
                 "An email confirmation has also been sent to the clinic."
             )
             return session, msg, tool_log

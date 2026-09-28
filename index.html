@@ -4,8 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>7SistersLabs — Ideas for a Brighter Northeast | AI Platform & Language R&D</title>
-    <meta name="description" content="7SistersLabs: AI agents built for the languages and realities of Northeast India. Ideas for a brighter Northeast — People, Places, Possibilities." />
+    <title>7 Sisters Lab -AI Platform & Northeast Language R&D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Anti-FOUC: Apply theme before first paint -->
+    <script>
+      (function() {
+        var stored = localStorage.getItem('7s-theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = stored === 'dark' || (!stored && prefersDark);
+        if (isDark) document.documentElement.classList.add('dark');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

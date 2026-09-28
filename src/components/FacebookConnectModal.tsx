@@ -1,14 +1,10 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, ShieldCheck, Key, Globe, Calendar, RefreshCw, Cpu, AlertCircle, ArrowRight } from 'lucide-react';
+import { CheckCircle2, RefreshCw } from 'lucide-react';
 import type { FacebookMcpConfig } from '../types';
 import { getFacebookMcpConfig, saveFacebookMcpConfig, DEFAULT_CALENDAR_ACCOUNT } from '../services/mrBookingService';
 import { configureMcpInPythonBackend } from '../services/pythonBackendClient';
-
-const FacebookIcon = ({ size = 20, className = "" }: { size?: number; className?: string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-  </svg>
-);
+import { Modal } from './ui/Modal';
+import { Button } from './ui/Button';
 
 interface FacebookConnectModalProps {
   isOpen: boolean;
@@ -37,8 +33,6 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
     message: string;
   } | null>(null);
 
-  if (!isOpen) return null;
-
   const handleTestMcpTools = () => {
     setIsVerifying(true);
     setVerificationResult(null);
@@ -60,221 +54,154 @@ export const FacebookConnectModal: React.FC<FacebookConnectModalProps> = ({
       pageId: pageId.trim(),
       pageName: pageName.trim(),
       appId: appId.trim(),
-      accessTokenSnippet: tokenSnippet.trim() ? tokenSnippet.substring(0, 10) + '...' : 'EAAO...verified',
+      accessTokenSnippet: tokenSnippet.trim(),
       webhookUrl: webhookUrl.trim(),
-      calendarAccount: calendarAccount.trim() || DEFAULT_CALENDAR_ACCOUNT,
-      lastVerified: new Date().toLocaleTimeString() + ' Today',
-      mcpTools: config.mcpTools
+      calendarAccount: calendarAccount.trim(),
+      lastVerified: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      mcpTools: ['google_calendar_schedule', 'check_booking_window', 'verify_duplicate_visit', 'send_meta_reply']
     };
 
     saveFacebookMcpConfig(updated);
     setConfig(updated);
 
-    // Sync to Python FastAPI Backend server if online
     try {
       await configureMcpInPythonBackend(updated);
-    } catch (err) {
-      // Python backend offline or standalone mode
+    } catch {
+      // Continue locally
     }
 
     onConnectSuccess();
+    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-100 transition-all transform scale-100">
-        
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#1877F2] to-[#0A54B7] p-6 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors"
-          >
-            <X size={18} />
-          </button>
-
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-xl">
-              <FacebookIcon size={28} className="text-white" />
-            </div>
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-200 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/20">
-                MCP Tools Required
-              </span>
-              <h2 className="text-xl font-bold text-white mt-1">Connect Facebook Page (MCP Connector)</h2>
-            </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Link Facebook Page & Meta MCP Tools"
+      description="Connect Meta Messenger & Instagram Webhook triggers directly to Anam Cara Appointment Agent."
+      maxWidth="lg"
+    >
+      <form onSubmit={handleConnectSave} className="space-y-4 pt-2">
+        {/* Status Strip */}
+        <div className="p-3.5 rounded-xl bg-(--bg-elevated) border border-(--border-default) flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${config.isConnected ? 'bg-(--success) animate-pulse' : 'bg-(--warning)'}`} />
+            <span className="font-bold text-(--text-primary)">
+              {config.isConnected ? 'Connected & Verified' : 'Account Not Linked'}
+            </span>
           </div>
-          <p className="text-xs text-blue-100 leading-relaxed max-w-xl">
-            To activate the **Book Now** trigger and launch the MR Appointment Booking Agent, link your Facebook Business Page & Google Calendar account via 7SistersLabs Model Context Protocol (MCP) server.
-          </p>
+          <span className="text-[11px] text-(--text-muted)">MCP Tools Protocol</span>
         </div>
 
-        {/* Content Body */}
-        <form onSubmit={handleConnectSave} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
-          
-          {/* Status Alert Banner */}
-          <div className="p-3.5 rounded-xl border bg-amber-50 border-amber-200/80 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900 leading-normal">
-              <p className="font-semibold">Facebook Account Not Linked via MCP</p>
-              <p className="mt-0.5 text-amber-800">
-                Clicking the <strong>Book Now</strong> button requires an active Meta Webhook subscription linked to a private Google Calendar target.
-              </p>
-            </div>
-          </div>
-
-          {/* Form Fields Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <FacebookIcon size={14} className="text-[#1877F2]" />
-                Facebook Page Name
-              </label>
-              <input
-                type="text"
-                value={pageName}
-                onChange={(e) => setPageName(e.target.value)}
-                required
-                placeholder="e.g. 7SistersLabs Healthcare"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1877F2]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <ShieldCheck size={14} className="text-slate-500" />
-                Meta Page ID
-              </label>
-              <input
-                type="text"
-                value={pageId}
-                onChange={(e) => setPageId(e.target.value)}
-                required
-                placeholder="104928502918201"
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1877F2]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Key size={14} className="text-amber-500" />
-                Meta App ID
-              </label>
-              <input
-                type="text"
-                value={appId}
-                onChange={(e) => setAppId(e.target.value)}
-                required
-                placeholder="849204918204918"
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1877F2]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Key size={14} className="text-[#1877F2]" />
-                Meta Page Access Token
-              </label>
-              <input
-                type="password"
-                value={tokenSnippet}
-                onChange={(e) => setTokenSnippet(e.target.value)}
-                required
-                placeholder="EAAO...9aFz8"
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1877F2]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Calendar size={14} className="text-teal-600" />
-                Google Calendar Account
-              </label>
-              <input
-                type="email"
-                value={calendarAccount}
-                onChange={(e) => setCalendarAccount(e.target.value)}
-                required
-                placeholder="Private scheduling target"
-                className="w-full px-3 py-2 text-xs font-mono bg-teal-50/50 border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-teal-900"
-              />
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-              <Globe size={14} className="text-blue-500" />
-              Public MCP Webhook URL (HTTPS)
-            </label>
+            <label className="block text-[11px] font-semibold text-(--text-secondary) mb-1">Meta Page Name</label>
             <input
-              type="url"
-              value={webhookUrl}
-              onChange={(e) => setWebhookUrl(e.target.value)}
+              type="text"
+              value={pageName}
+              onChange={(e) => setPageName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-(--bg-surface) text-(--text-primary) border border-(--border-default) focus:outline-none focus:border-(--border-focus)"
               required
-              className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1877F2]"
             />
           </div>
 
-          {/* MCP Diagnostics Box */}
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Cpu size={14} className="text-indigo-600" />
-                MCP Connector Diagnostic Tools
-              </span>
-              <button
-                type="button"
-                onClick={handleTestMcpTools}
-                disabled={isVerifying}
-                className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors disabled:opacity-50"
-              >
-                <RefreshCw size={12} className={isVerifying ? 'animate-spin' : ''} />
-                {isVerifying ? 'Verifying Tools...' : 'Test Connection'}
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-2 text-[11px] font-mono">
-              <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded flex items-center gap-1">
-                <CheckCircle2 size={11} /> verify_meta_connection
-              </span>
-              <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded flex items-center gap-1">
-                <CheckCircle2 size={11} /> verify_calendar_connection
-              </span>
-              <span className="bg-blue-100 text-blue-800 border border-blue-300 px-2 py-0.5 rounded flex items-center gap-1">
-                <CheckCircle2 size={11} /> configure_mr_booking_agent
-              </span>
-            </div>
-
-            {verificationResult && (
-              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-start gap-2">
-                <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
-                <span>{verificationResult.message}</span>
-              </div>
-            )}
+          <div>
+            <label className="block text-[11px] font-semibold text-(--text-secondary) mb-1">Meta Page ID</label>
+            <input
+              type="text"
+              value={pageId}
+              onChange={(e) => setPageId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-(--bg-surface) text-(--text-primary) border border-(--border-default) focus:outline-none focus:border-(--border-focus) font-mono"
+              required
+            />
           </div>
 
-          {/* Action Footer */}
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
-            <button
+          <div>
+            <label className="block text-[11px] font-semibold text-(--text-secondary) mb-1">Meta App ID</label>
+            <input
+              type="text"
+              value={appId}
+              onChange={(e) => setAppId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-(--bg-surface) text-(--text-primary) border border-(--border-default) focus:outline-none focus:border-(--border-focus) font-mono"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-(--text-secondary) mb-1">Google Calendar Target</label>
+            <input
+              type="email"
+              value={calendarAccount}
+              onChange={(e) => setCalendarAccount(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-(--bg-surface) text-(--text-primary) border border-(--border-default) focus:outline-none focus:border-(--border-focus) font-mono"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-(--text-secondary) mb-1">Access Token Snippet</label>
+            <input
+              type="text"
+              value={tokenSnippet}
+              onChange={(e) => setTokenSnippet(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-(--bg-surface) text-(--text-primary) border border-(--border-default) focus:outline-none focus:border-(--border-focus) font-mono"
+              required
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-semibold text-(--text-secondary) mb-1">Webhook URL</label>
+          <input
+            type="text"
+            value={webhookUrl}
+            onChange={(e) => setWebhookUrl(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl bg-(--bg-surface) text-(--text-primary) border border-(--border-default) focus:outline-none focus:border-(--border-focus) font-mono text-xs"
+            required
+          />
+        </div>
+
+        {verificationResult && (
+          <div className="p-3 rounded-xl bg-(--success-light) border border-(--success)/30 text-xs text-(--success) flex items-start gap-2">
+            <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+            <span>{verificationResult.message}</span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between pt-2 border-t border-(--border-default) gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleTestMcpTools}
+            disabled={isVerifying}
+            className="gap-1.5"
+          >
+            <RefreshCw size={13} className={isVerifying ? 'animate-spin' : ''} />
+            <span>{isVerifying ? 'Testing...' : 'Test MCP Ping'}</span>
+          </Button>
+
+          <div className="flex items-center gap-2">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              className="flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1877F2] hover:bg-[#0d64d4] rounded-xl shadow-md hover:shadow-lg transition-all"
+              variant="primary"
+              size="sm"
+              className="font-bold shadow-xs"
             >
-              <span>Connect Facebook & Launch Agent</span>
-              <ArrowRight size={15} />
-            </button>
+              Link & Save
+            </Button>
           </div>
-
-        </form>
-
-      </div>
-    </div>
+        </div>
+      </form>
+    </Modal>
   );
 };

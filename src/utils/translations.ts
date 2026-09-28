@@ -16,7 +16,8 @@ export const TRANSLATIONS: TranslationDict = {
   // Navigation Items
   'nav.home': { en: 'Home', as: 'গৃহ' },
   'nav.explore': { en: 'Explore AI Agents', as: 'AI এজেন্ট অন্বেষণ' },
-  'nav.builder': { en: 'Build (Studio)', as: 'নিৰ্মাণ ষ্টুডিঅ\'' },
+  'nav.builder': { en: 'Build Studio', as: 'নিৰ্মাণ ষ্টুডিঅ\'' },
+  'nav.chat': { en: 'AI Studio', as: 'AI ষ্টুডিঅ\' (/chat)' },
   'nav.languages': { en: 'Languages Lab', as: 'ভাষা লেব' },
   'nav.research': { en: 'Research', as: 'গৱেষণা' },
   'nav.developers': { en: 'Developers API', as: 'ডেভেলপাৰ API' },
@@ -84,7 +85,7 @@ export const TRANSLATIONS: TranslationDict = {
   'btn.readPaper': { en: 'Read Publication Paper', as: 'গৱেষণাপত্ৰ পঢ়ক' },
 
   // Studio Callout
-  'studio.badge': { en: '7S Studio — No-Code Agent Builder', as: '৭চিষ্টাৰ্চ ষ্টুডিঅ\' — নো-ক\'ড এজেন্ট বিল্ডাৰ' },
+  'studio.badge': { en: '7S Studio -No-Code Agent Builder', as: '৭চিষ্টাৰ্চ ষ্টুডিঅ\' -নো-ক\'ড এজেন্ট বিল্ডাৰ' },
   'studio.title': { en: 'Create Your Custom Northeast AI Agent', as: 'আপোনাৰ নিজা উত্তৰ-পূব AI এজেন্ট তৈয়াৰ কৰক' },
   'studio.desc': {
     en: 'Turn local domain knowledge into deployable AI agents. No coding required.',
@@ -101,7 +102,7 @@ export const TRANSLATIONS: TranslationDict = {
   'explore.category.all': { en: 'All Categories', as: 'সকলো শ্ৰেণী' },
 
   // Builder View Page
-  'builder.badge': { en: '7S Studio — No-Code Agent Builder', as: '৭চিষ্টাৰ্চ ষ্টুডিঅ\' — নো-ক\'ড এজেন্ট বিল্ডাৰ' },
+  'builder.badge': { en: '7S Studio -No-Code Agent Builder', as: '৭চিষ্টাৰ্চ ষ্টুডিঅ\' -নো-ক\'ড এজেন্ট বিল্ডাৰ' },
   'builder.title': { en: 'Create Your Custom Northeast AI Agent', as: 'আপোনাৰ নিজা উত্তৰ-পূব AI এজেন্ট তৈয়াৰ কৰক' },
   'builder.subtitle': { en: 'Turn local domain knowledge into deployable AI agents. No coding required.', as: 'স্থানীয় ডমেইনৰ জ্ঞানক ব্যৱহাৰযোগ্য AI এজেন্টলৈ ৰূপান্তৰ কৰক। কোনো ক\'ডিংৰ প্ৰয়োজন নাই।' },
 
@@ -145,8 +146,8 @@ export const TRANSLATIONS: TranslationDict = {
     as: 'উত্তৰ-পূব ভাৰতৰ ভাষা আৰু বাস্তৱতাৰ বাবে নিৰ্মিত AI এজেন্ট। বৈজ্ঞানিক সমল আৰু মুক্ত ডাটাসেটৰ সৈতে ৭খন ৰাজ্যৰ ভাষা পৰিস্থিতিতন্ত্ৰক শক্তিশালী কৰা হৈছে।'
   },
   'footer.copyright': {
-    en: '© 2026 7SistersLabs — Ideas for a Brighter Northeast | AI Platform & Language R&D. Built by the Northeast, for the world.',
-    as: '© ২০২৬ ৭চিষ্টাৰ্চলেব্স — এক উজ্জ্বল উত্তৰ-পূবৰ বাবে ধাৰণা | AI প্লেটফৰ্ম আৰু ভাষা R&D। উত্তৰ-পূবৰ দ্বাৰা নিৰ্মিত, বিশ্বৰ বাবে।'
+    en: '© 2026 7SistersLabs -Ideas for a Brighter Northeast | AI Platform & Language R&D. Built by the Northeast, for the world.',
+    as: '© ২০২৬ ৭চিষ্টাৰ্চলেব্স -এক উজ্জ্বল উত্তৰ-পূবৰ বাবে ধাৰণা | AI প্লেটফৰ্ম আৰু ভাষা R&D। উত্তৰ-পূবৰ দ্বাৰা নিৰ্মিত, বিশ্বৰ বাবে।'
   }
 };
 

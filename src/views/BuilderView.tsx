@@ -1,29 +1,55 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { TabType } from '../types';
 import { LANGUAGES } from '../data/mockData';
-import { PlusCircle, CheckCircle2, ArrowRight, ArrowLeft, Upload, FileText, Check } from 'lucide-react';
-import { translate } from '../utils/translations';
+import { PageBanner } from '../components/layout/PageBanner';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { InputField } from '../components/ui/InputField';
+import { useToast } from '../hooks/useToast';
+import {
+  PlusCircle,
+  CheckCircle2,
+  ArrowRight,
+  ArrowLeft,
+  Upload,
+  FileText,
+  Check,
+  Sparkles,
+} from 'lucide-react';
+import { cn } from '../lib/cn';
 
-interface BuilderViewProps {
-  setActiveTab: (tab: TabType) => void;
-  selectedLanguage?: string;
+export interface BuilderViewProps {
+  setActiveTab?: (tab: TabType) => void;
 }
 
-export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selectedLanguage = 'as' }) => {
+export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab: propSetActiveTab }) => {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [isPublished, setIsPublished] = useState<boolean>(false);
 
   // Form State
   const [agentName, setAgentName] = useState('Meghalaya Tourism & Eco Guide');
-  const [description, setDescription] = useState('AI guide for exploring Sohra, Nokrek Biosphere, and Khasi-Garo eco-tourism trails.');
+  const [description, setDescription] = useState(
+    'AI guide for exploring Sohra, Nokrek Biosphere, and Khasi-Garo eco-tourism trails.'
+  );
   const [supportedLangs, setSupportedLangs] = useState<string[]>(['kha', 'grt', 'as']);
-  const [systemRole, setSystemRole] = useState('Friendly, knowledgeable cultural guide and ecotourism expert for Meghalaya.');
-  const [systemBoundaries, setSystemBoundaries] = useState('Never give unauthorized travel permits. Recommend certified local guides.');
-  const [knowledgeFiles, setKnowledgeFiles] = useState<string[]>(['Meghalaya_Ecotourism_Gazette_2026.pdf', 'Sohra_Homestays_Verified.csv']);
+  const [systemRole, setSystemRole] = useState(
+    'Friendly, knowledgeable cultural guide and ecotourism expert for Meghalaya.'
+  );
+  const [systemBoundaries, setSystemBoundaries] = useState(
+    'Never give unauthorized travel permits. Recommend certified local guides.'
+  );
+  const [knowledgeFiles, setKnowledgeFiles] = useState<string[]>([
+    'Meghalaya_Ecotourism_Gazette_2026.pdf',
+    'Sohra_Homestays_Verified.csv',
+  ]);
   const [selectedTools, setSelectedTools] = useState<string[]>(['search', 'voice', 'translate']);
 
   const steps = [
-    { num: 1, title: 'Identity', desc: 'Name, icon & language' },
+    { num: 1, title: 'Identity', desc: 'Name, icon & languages' },
     { num: 2, title: 'Instructions', desc: 'Role, tone & boundaries' },
     { num: 3, title: 'Knowledge', desc: 'PDFs, web & datasets' },
     { num: 4, title: 'Tools', desc: 'Search, speech & API' },
@@ -34,7 +60,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
 
   const handleToggleLang = (code: string) => {
     if (supportedLangs.includes(code)) {
-      setSupportedLangs(supportedLangs.filter(c => c !== code));
+      setSupportedLangs(supportedLangs.filter((c) => c !== code));
     } else {
       setSupportedLangs([...supportedLangs, code]);
     }
@@ -42,116 +68,144 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
 
   const handleToggleTool = (toolId: string) => {
     if (selectedTools.includes(toolId)) {
-      setSelectedTools(selectedTools.filter(t => t !== toolId));
+      setSelectedTools(selectedTools.filter((t) => t !== toolId));
     } else {
       setSelectedTools([...selectedTools, toolId]);
     }
   };
 
+  const handleCopyLink = () => {
+    const url = `https://7sisterslab.org/agents/${agentName.toLowerCase().replace(/\s+/g, '-')}`;
+    navigator.clipboard?.writeText?.(url);
+    showToast({
+      type: 'success',
+      title: 'Link Copied',
+      message: 'Direct agent link copied to clipboard!',
+    });
+  };
+
+  const handleFinish = () => {
+    if (propSetActiveTab) {
+      propSetActiveTab('explore');
+    } else {
+      navigate('/explore');
+    }
+  };
+
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-8">
-      
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Studio Header */}
-      <div className="bg-gradient-to-r from-[#063B45] to-[#04262E] text-white p-8 rounded-3xl shadow-lg relative overflow-hidden">
-        <div className="max-w-2xl space-y-2 relative z-10">
-          <span className="badge-orange text-white bg-[#F28C28]/20 border border-[#F28C28]/40">
-            {translate('builder.badge', selectedLanguage)}
-          </span>
-          <h1 className="text-3xl font-extrabold text-white">
-            {translate('builder.title', selectedLanguage)}
-          </h1>
-          <p className="text-sm text-gray-300">
-            {translate('builder.subtitle', selectedLanguage)}
-          </p>
-        </div>
-      </div>
+      <PageBanner
+        badge="7S Studio -No-Code Agent Builder"
+        title="Create Your Custom Northeast AI Agent"
+        description="Turn sovereign domain knowledge and local datasets into deployable multi-lingual AI agents. Zero programming required."
+      />
 
       {/* Stepper Navigation */}
-      <div className="bg-white p-4 rounded-2xl border border-[#063B45]/10 shadow-sm overflow-x-auto">
-        <div className="flex items-center justify-between min-w-[700px]">
+      <div className="bg-(--bg-surface) p-4 rounded-2xl border border-(--border-default) shadow-sm overflow-x-auto">
+        <nav aria-label="Builder steps" className="flex items-center justify-between min-w-162.5 px-2">
           {steps.map((step, idx) => {
             const isActive = currentStep === step.num;
             const isDone = currentStep > step.num;
 
             return (
               <React.Fragment key={step.num}>
-                <div 
+                <button
+                  type="button"
                   onClick={() => setCurrentStep(step.num)}
-                  className="flex items-center gap-3 cursor-pointer group"
+                  aria-current={isActive ? 'step' : undefined}
+                  className="flex items-center gap-3 cursor-pointer group text-left focus-visible:outline-2 focus-visible:outline-(--border-focus) rounded-xl p-1"
                 >
-                  <div 
-                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                      isDone 
-                        ? 'bg-[#2E7D4F] text-white' 
-                        : isActive 
-                          ? 'bg-[#063B45] text-white ring-4 ring-[#063B45]/15' 
-                          : 'bg-[#F0F4F8] text-[#526B74] group-hover:bg-[#063B45]/10'
-                    }`}
+                  <div
+                    className={cn(
+                      'w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all shrink-0',
+                      isDone
+                        ? 'bg-(--success) text-white'
+                        : isActive
+                        ? 'bg-(--primary) text-white ring-4 ring-(--primary)/15 shadow-sm'
+                        : 'bg-(--bg-elevated) text-(--text-secondary) group-hover:bg-(--primary-muted)'
+                    )}
                   >
-                    {isDone ? <Check size={16} /> : step.num}
+                    {isDone ? <Check size={16} aria-hidden="true" /> : step.num}
                   </div>
                   <div>
-                    <span className={`text-xs font-bold block ${isActive ? 'text-[#063B45]' : 'text-[#526B74]'}`}>
+                    <span
+                      className={cn(
+                        'text-xs font-bold block',
+                        isActive ? 'text-(--text-primary)' : 'text-(--text-secondary)'
+                      )}
+                    >
                       {step.title}
                     </span>
-                    <span className="text-[10px] text-[#526B74] hidden xl:block">{step.desc}</span>
+                    <span className="text-[10px] text-(--text-muted) hidden xl:block">
+                      {step.desc}
+                    </span>
                   </div>
-                </div>
+                </button>
                 {idx < steps.length - 1 && (
-                  <div className={`h-0.5 w-8 transition-colors ${isDone ? 'bg-[#2E7D4F]' : 'bg-[#E1E9EC]'}`} />
+                  <div
+                    className={cn(
+                      'h-0.5 w-6 sm:w-10 transition-colors shrink-0',
+                      isDone ? 'bg-(--success)' : 'bg-(--border-default)'
+                    )}
+                    aria-hidden="true"
+                  />
                 )}
               </React.Fragment>
             );
           })}
-        </div>
+        </nav>
       </div>
 
       {/* Main Builder Step Card Content */}
-      <div className="glass-card p-8 bg-white space-y-6 min-h-[420px]">
-        
+      <div className="glass-card p-6 sm:p-8 bg-(--bg-surface) space-y-6 min-h-105 border border-(--border-default)">
         {/* STEP 1: IDENTITY */}
         {currentStep === 1 && (
           <div className="space-y-6 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 1: Agent Identity & Scope</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 1: Agent Identity & Scope
+            </h2>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-[#063B45] uppercase mb-1">Agent Name</label>
-                <input
-                  type="text"
-                  value={agentName}
-                  onChange={(e) => setAgentName(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#F0F4F8] border border-[#063B45]/15 text-sm font-medium text-[#063B45] outline-none"
-                />
-              </div>
+              <InputField
+                label="Agent Name"
+                type="text"
+                value={agentName}
+                onChange={(e) => setAgentName(e.target.value)}
+                placeholder="e.g. Assamese Crop Advisor"
+              />
 
-              <div>
-                <label className="block text-xs font-bold text-[#063B45] uppercase mb-1">One-line Outcome / Description</label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#F0F4F8] border border-[#063B45]/15 text-sm font-medium text-[#063B45] outline-none"
-                />
-              </div>
+              <InputField
+                label="One-line Outcome / Description"
+                textareaMode
+                rows={3}
+                textareaValue={description}
+                onTextareaChange={(e) => setDescription(e.target.value)}
+              />
 
-              <div>
-                <label className="block text-xs font-bold text-[#063B45] uppercase mb-2">Supported Language Ecosystems</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-(--text-primary) uppercase">
+                  Supported Language Ecosystems
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {Object.values(LANGUAGES).map((lang) => {
                     const isSelected = supportedLangs.includes(lang.code);
                     return (
                       <button
                         key={lang.code}
+                        type="button"
                         onClick={() => handleToggleLang(lang.code)}
-                        className={`p-3 rounded-xl text-left border transition-all ${
-                          isSelected 
-                            ? 'bg-[#087E8B]/10 border-[#087E8B] text-[#063B45] font-bold' 
-                            : 'bg-[#F0F4F8] border-transparent text-[#526B74] hover:bg-gray-100'
-                        }`}
+                        className={cn(
+                          'p-3 rounded-xl text-left border transition-all cursor-pointer select-none',
+                          isSelected
+                            ? 'bg-(--secondary-muted) border-(--secondary) text-(--text-primary) font-bold shadow-sm'
+                            : 'bg-(--bg-elevated) border-transparent text-(--text-secondary) hover:border-(--border-default)'
+                        )}
                       >
-                        <div className="text-xs">{lang.name}</div>
-                        <div className="text-[10px] text-gray-500 font-serif">{lang.nativeName}</div>
+                        <div className="text-xs font-semibold">{lang.name}</div>
+                        <div className="text-[10px] text-(--text-muted) font-serif">
+                          {lang.nativeName}
+                        </div>
                       </button>
                     );
                   })}
@@ -164,28 +218,26 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         {/* STEP 2: INSTRUCTIONS */}
         {currentStep === 2 && (
           <div className="space-y-6 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 2: System Instructions & Tone</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 2: System Instructions & Tone
+            </h2>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-[#063B45] uppercase mb-1">Agent Role & Persona</label>
-                <textarea
-                  rows={3}
-                  value={systemRole}
-                  onChange={(e) => setSystemRole(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#F0F4F8] border border-[#063B45]/15 text-sm font-medium text-[#063B45] outline-none"
-                />
-              </div>
+              <InputField
+                label="Agent Role & Persona"
+                textareaMode
+                rows={3}
+                textareaValue={systemRole}
+                onTextareaChange={(e) => setSystemRole(e.target.value)}
+              />
 
-              <div>
-                <label className="block text-xs font-bold text-[#063B45] uppercase mb-1">Safety Boundaries & Escalation Rules</label>
-                <textarea
-                  rows={3}
-                  value={systemBoundaries}
-                  onChange={(e) => setSystemBoundaries(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#F0F4F8] border border-[#063B45]/15 text-sm font-medium text-[#063B45] outline-none"
-                />
-              </div>
+              <InputField
+                label="Safety Boundaries & Escalation Rules"
+                textareaMode
+                rows={3}
+                textareaValue={systemBoundaries}
+                onTextareaChange={(e) => setSystemBoundaries(e.target.value)}
+              />
             </div>
           </div>
         )}
@@ -193,33 +245,53 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         {/* STEP 3: KNOWLEDGE */}
         {currentStep === 3 && (
           <div className="space-y-6 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 3: Knowledge Base Indexing</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 3: Knowledge Base Indexing
+            </h2>
 
-            <div className="border-2 border-dashed border-[#087E8B]/40 rounded-2xl p-8 text-center bg-[#087E8B]/5 space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-full bg-[#087E8B]/10 text-[#087E8B] flex items-center justify-center">
-                <Upload size={24} />
+            <div className="border-2 border-dashed border-(--secondary)/40 rounded-2xl p-8 text-center bg-(--secondary-muted)/30 space-y-3">
+              <div className="w-12 h-12 mx-auto rounded-full bg-(--secondary-muted) text-(--secondary) flex items-center justify-center">
+                <Upload size={24} aria-hidden="true" />
               </div>
-              <h4 className="font-bold text-[#063B45] text-sm">Upload Local Knowledge (PDF, CSV, TXT, Website URLs)</h4>
-              <p className="text-xs text-[#526B74]">Drag and drop verified datasets grounded in Northeast India regional topics.</p>
-              <button 
-                onClick={() => setKnowledgeFiles(prev => [...prev, `New_Dataset_${Date.now()}.pdf`])}
-                className="btn-outline text-xs"
+              <h3 className="font-bold text-(--text-primary) text-sm">
+                Upload Local Knowledge (PDF, CSV, TXT, Website URLs)
+              </h3>
+              <p className="text-xs text-(--text-secondary) max-w-md mx-auto">
+                Drag and drop verified datasets grounded in Northeast India regional topics.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const newName = `New_Curated_Corpus_${Date.now().toString().slice(-4)}.pdf`;
+                  setKnowledgeFiles((prev) => [...prev, newName]);
+                  showToast({
+                    type: 'success',
+                    title: 'Document Uploaded',
+                    message: `${newName} queued for neural vector embedding.`,
+                  });
+                }}
               >
                 + Add Document
-              </button>
+              </Button>
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs font-bold text-[#063B45] uppercase">Indexed Knowledge Files ({knowledgeFiles.length})</span>
+              <span className="text-xs font-bold text-(--text-primary) uppercase">
+                Indexed Knowledge Files ({knowledgeFiles.length})
+              </span>
               {knowledgeFiles.map((file, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-[#F0F4F8] text-xs font-semibold text-[#063B45]">
+                <div
+                  key={idx}
+                  className="flex items-center justify-between p-3 rounded-xl bg-(--bg-elevated) text-xs font-semibold text-(--text-primary) border border-(--border-subtle)"
+                >
                   <div className="flex items-center gap-2">
-                    <FileText size={16} className="text-[#087E8B]" />
+                    <FileText size={16} className="text-(--secondary)" aria-hidden="true" />
                     <span>{file}</span>
                   </div>
-                  <span className="badge-green text-[10px]">
-                    <CheckCircle2 size={12} /> Vector Indexed
-                  </span>
+                  <Badge variant="green" size="sm">
+                    <CheckCircle2 size={12} aria-hidden="true" /> Vector Indexed
+                  </Badge>
                 </div>
               ))}
             </div>
@@ -229,31 +301,71 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         {/* STEP 4: TOOLS */}
         {currentStep === 4 && (
           <div className="space-y-6 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 4: Enable Capabilities & Tools</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 4: Enable Capabilities & Tools
+            </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { id: 'search', title: 'Web Search Engine', desc: 'Real-time grounding for Northeast news & weather' },
-                { id: 'voice', title: 'Aeneas Speech ASR', desc: 'Speech-to-Text for 8 regional languages' },
-                { id: 'translate', title: 'Script Normalizer', desc: 'Dual-script conversion (e.g. Meitei Mayek)' },
-                { id: 'calc', title: 'Agronomic Calculator', desc: 'Crop seed & rainfall calculation tool' },
+                {
+                  id: 'search',
+                  title: 'Web Search Engine',
+                  desc: 'Real-time grounding for Northeast news & weather',
+                },
+                {
+                  id: 'voice',
+                  title: 'Aeneas Speech ASR',
+                  desc: 'Speech-to-Text for 8 regional languages',
+                },
+                {
+                  id: 'translate',
+                  title: 'Script Normalizer',
+                  desc: 'Dual-script conversion (e.g. Meitei Mayek)',
+                },
+                {
+                  id: 'calc',
+                  title: 'Agronomic Calculator',
+                  desc: 'Crop seed & rainfall calculation tool',
+                },
               ].map((tool) => {
                 const isSelected = selectedTools.includes(tool.id);
                 return (
                   <div
                     key={tool.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleToggleTool(tool.id)}
-                    className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleToggleTool(tool.id);
+                      }
+                    }}
+                    className={cn(
+                      'p-4 rounded-2xl border cursor-pointer transition-all select-none focus-visible:outline-2 focus-visible:outline-(--border-focus)',
                       isSelected
-                        ? 'bg-[#063B45] text-white border-[#063B45] shadow-md'
-                        : 'bg-[#F0F4F8] text-[#063B45] border-transparent hover:bg-gray-100'
-                    }`}
+                        ? 'bg-(--primary) text-white border-(--primary) shadow-md'
+                        : 'bg-(--bg-elevated) text-(--text-primary) border-transparent hover:border-(--border-default)'
+                    )}
                   >
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-sm">{tool.title}</h4>
-                      <input type="checkbox" checked={isSelected} readOnly className="accent-[#F28C28]" />
+                      <h3 className="font-bold text-sm">{tool.title}</h3>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        readOnly
+                        aria-label={`Enable ${tool.title}`}
+                        className="accent-(--accent) pointer-events-none"
+                      />
                     </div>
-                    <p className={`text-xs mt-1 ${isSelected ? 'text-gray-200' : 'text-[#526B74]'}`}>{tool.desc}</p>
+                    <p
+                      className={cn(
+                        'text-xs mt-1 leading-relaxed',
+                        isSelected ? 'text-gray-200' : 'text-(--text-secondary)'
+                      )}
+                    >
+                      {tool.desc}
+                    </p>
                   </div>
                 );
               })}
@@ -264,18 +376,26 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         {/* STEP 5: LANGUAGE LAB TEST */}
         {currentStep === 5 && (
           <div className="space-y-6 max-w-3xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 5: Multi-lingual Test Suite</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 5: Multi-lingual Test Suite
+            </h2>
 
-            <div className="bg-[#F0F4F8] p-5 rounded-2xl space-y-4">
-              <div className="text-xs font-bold text-[#063B45]">Side-by-Side Prompt Test across Enabled Languages</div>
+            <div className="bg-(--bg-elevated) p-5 rounded-2xl space-y-4 border border-(--border-default)">
+              <div className="text-xs font-bold text-(--text-primary)">
+                Side-by-Side Prompt Test across Enabled Languages
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="bg-white p-4 rounded-xl space-y-2 border border-[#063B45]/10">
-                  <span className="font-bold text-[#087E8B]">Khasi Output (Latin Script):</span>
-                  <p className="text-gray-700 italic">"Khublei! Ha ka ri Meghalaya, Sohra leh Nokrek ki dei ki jaka ba phin sngewtynnad bha..."</p>
+                <div className="bg-(--bg-surface) p-4 rounded-xl space-y-2 border border-(--border-default)">
+                  <span className="font-bold text-(--secondary)">Khasi Output (Latin Script):</span>
+                  <p className="text-(--text-secondary) italic">
+                    "Khublei! Ha ka ri Meghalaya, Sohra leh Nokrek ki dei ki jaka ba phin sngewtynnad bha..."
+                  </p>
                 </div>
-                <div className="bg-white p-4 rounded-xl space-y-2 border border-[#063B45]/10">
-                  <span className="font-bold text-[#2E7D4F]">Garo Output (A·chik Kku):</span>
-                  <p className="text-gray-700 italic">"Nambegipa sal! Tura Peak aro Nokrek Biosphere-o re·anina dakchakani..."</p>
+                <div className="bg-(--bg-surface) p-4 rounded-xl space-y-2 border border-(--border-default)">
+                  <span className="font-bold text-(--success)">Garo Output (A·chik Kku):</span>
+                  <p className="text-(--text-secondary) italic">
+                    "Nambegipa sal! Tura Peak aro Nokrek Biosphere-o re·anina dakchakani..."
+                  </p>
                 </div>
               </div>
             </div>
@@ -285,24 +405,34 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         {/* STEP 6: EVALUATE */}
         {currentStep === 6 && (
           <div className="space-y-6 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 6: Evaluation & Accuracy Metrics</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 6: Evaluation & Accuracy Metrics
+            </h2>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-              <div className="bg-[#F0F4F8] p-4 rounded-2xl">
-                <span className="text-2xl font-extrabold text-[#2E7D4F] block">94.8%</span>
-                <span className="text-[10px] text-[#526B74] uppercase font-bold">Domain Accuracy</span>
+              <div className="bg-(--bg-elevated) p-4 rounded-2xl border border-(--border-subtle)">
+                <span className="text-2xl font-extrabold text-(--success) block">94.8%</span>
+                <span className="text-[10px] text-(--text-secondary) uppercase font-bold">
+                  Domain Accuracy
+                </span>
               </div>
-              <div className="bg-[#F0F4F8] p-4 rounded-2xl">
-                <span className="text-2xl font-extrabold text-[#087E8B] block">210ms</span>
-                <span className="text-[10px] text-[#526B74] uppercase font-bold">Avg Latency</span>
+              <div className="bg-(--bg-elevated) p-4 rounded-2xl border border-(--border-subtle)">
+                <span className="text-2xl font-extrabold text-(--secondary) block">210ms</span>
+                <span className="text-[10px] text-(--text-secondary) uppercase font-bold">
+                  Avg Latency
+                </span>
               </div>
-              <div className="bg-[#F0F4F8] p-4 rounded-2xl">
-                <span className="text-2xl font-extrabold text-[#063B45] block">1.8%</span>
-                <span className="text-[10px] text-[#526B74] uppercase font-bold">Hallucination Rate</span>
+              <div className="bg-(--bg-elevated) p-4 rounded-2xl border border-(--border-subtle)">
+                <span className="text-2xl font-extrabold text-(--text-primary) block">1.8%</span>
+                <span className="text-[10px] text-(--text-secondary) uppercase font-bold">
+                  Hallucination
+                </span>
               </div>
-              <div className="bg-[#F0F4F8] p-4 rounded-2xl">
-                <span className="text-2xl font-extrabold text-[#F28C28] block">98.2%</span>
-                <span className="text-[10px] text-[#526B74] uppercase font-bold">Citation Score</span>
+              <div className="bg-(--bg-elevated) p-4 rounded-2xl border border-(--border-subtle)">
+                <span className="text-2xl font-extrabold text-(--accent) block">98.2%</span>
+                <span className="text-[10px] text-(--text-secondary) uppercase font-bold">
+                  Citation Score
+                </span>
               </div>
             </div>
           </div>
@@ -311,47 +441,59 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         {/* STEP 7: PUBLISH */}
         {currentStep === 7 && (
           <div className="space-y-6 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#063B45]">Step 7: Deployment & Publishing</h2>
+            <h2 className="text-xl font-bold text-(--text-primary)">
+              Step 7: Deployment & Publishing
+            </h2>
 
             {isPublished ? (
-              <div className="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center space-y-4">
-                <div className="w-12 h-12 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg">
-                  <CheckCircle2 size={24} />
+              <div className="bg-(--success-light) border border-(--success)/30 p-6 rounded-2xl text-center space-y-4">
+                <div className="w-12 h-12 mx-auto rounded-full bg-(--success) text-white flex items-center justify-center shadow-lg">
+                  <CheckCircle2 size={24} aria-hidden="true" />
                 </div>
-                <h3 className="text-lg font-bold text-emerald-900">Agent Successfully Published to 7S Platform!</h3>
-                <p className="text-xs text-emerald-700 max-w-md mx-auto">
+                <h3 className="text-lg font-bold text-(--text-primary)">
+                  Agent Successfully Published to 7S Platform!
+                </h3>
+                <p className="text-xs text-(--text-secondary) max-w-md mx-auto">
                   Your agent is now live in the marketplace and accessible via share link or API endpoint.
                 </p>
 
-                <div className="bg-white p-3 rounded-xl border text-xs font-mono flex items-center justify-between text-[#063B45]">
-                  <span>https://7sisterslabs.org/agents/{agentName.toLowerCase().replace(/\s+/g, '-')}</span>
-                  <button 
-                    onClick={() => alert("Copied share URL!")}
-                    className="btn-outline text-[11px] py-1 px-3"
-                  >
+                <div className="bg-(--bg-surface) p-3 rounded-xl border border-(--border-default) text-xs font-mono flex items-center justify-between text-(--text-primary) gap-2">
+                  <span className="truncate">
+                    https://7sisterslab.org/agents/{agentName.toLowerCase().replace(/\s+/g, '-')}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={handleCopyLink} className="shrink-0 text-[11px] py-1">
                     Copy Link
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <div className="space-y-4">
-                <p className="text-xs text-[#526B74]">
+                <p className="text-xs text-(--text-secondary)">
                   Select visibility for <strong>{agentName}</strong>:
                 </p>
 
-                <div className="space-y-3">
-                  <div className="p-4 rounded-2xl bg-[#F0F4F8] border border-[#063B45]/10 flex items-center justify-between text-xs font-bold text-[#063B45]">
-                    <div>
-                      <div>Public Marketplace</div>
-                      <span className="text-[10px] text-gray-500 font-normal">Available for all users across 7 Sisters Labs</span>
-                    </div>
-                    <button 
-                      onClick={() => setIsPublished(true)}
-                      className="btn-primary text-xs"
-                    >
-                      Publish Publicly
-                    </button>
+                <div className="p-4 rounded-2xl bg-(--bg-elevated) border border-(--border-default) flex items-center justify-between text-xs font-bold text-(--text-primary)">
+                  <div>
+                    <div>Public Marketplace</div>
+                    <span className="text-[10px] text-(--text-secondary) font-normal">
+                      Available for all users across 7 Sisters Lab
+                    </span>
                   </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setIsPublished(true);
+                      showToast({
+                        type: 'success',
+                        title: 'Agent Deployed',
+                        message: `${agentName} published to live registry.`,
+                      });
+                    }}
+                  >
+                    <Sparkles size={14} aria-hidden="true" />
+                    <span>Publish Publicly</span>
+                  </Button>
                 </div>
               </div>
             )}
@@ -359,38 +501,42 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab, selected
         )}
 
         {/* Wizard Footer Navigation Controls */}
-        <div className="pt-6 border-t border-[#E1E9EC] flex items-center justify-between">
-          <button
+        <div className="pt-6 border-t border-(--border-default) flex items-center justify-between gap-3">
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
             disabled={currentStep === 1}
-            className="btn-outline text-xs disabled:opacity-40"
+            className="whitespace-nowrap inline-flex items-center gap-1.5"
           >
-            <ArrowLeft size={14} />
-            <span>Previous Step</span>
-          </button>
+            <ArrowLeft size={14} aria-hidden="true" className="shrink-0" />
+            <span className="whitespace-nowrap">Previous Step</span>
+          </Button>
 
           {currentStep < 7 ? (
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setCurrentStep(Math.min(7, currentStep + 1))}
-              className="btn-primary text-xs"
+              className="whitespace-nowrap inline-flex items-center gap-1.5"
             >
-              <span>Next Step</span>
-              <ArrowRight size={14} />
-            </button>
+              <span className="whitespace-nowrap">Next Step</span>
+              <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
+            </Button>
           ) : (
-            <button
-              onClick={() => setActiveTab('explore')}
-              className="btn-secondary text-xs"
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleFinish}
+              className="whitespace-nowrap inline-flex items-center gap-1.5"
             >
-              <PlusCircle size={14} />
-              <span>View in Marketplace</span>
-              <ArrowRight size={14} />
-            </button>
+              <PlusCircle size={14} aria-hidden="true" className="shrink-0" />
+              <span className="whitespace-nowrap">View in Marketplace</span>
+              <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
+            </Button>
           )}
         </div>
-
       </div>
-
     </div>
   );
 };

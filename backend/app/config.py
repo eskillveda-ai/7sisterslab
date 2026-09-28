@@ -29,6 +29,11 @@ class Settings:
     META_PAGE_NAME: str = os.getenv("META_PAGE_NAME", "Dr. Dinesh Agarwal Clinic")
     WEBHOOK_URL: str = os.getenv("WEBHOOK_URL", "https://api.7sisterslab.com/webhooks/meta-booking")
     
+    # AI Model & Studio Configuration
+    GEMINI_API_KEY: str = os.getenv("VITE_GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", "AIzaSyAew19X0LjoaGN0vDXG_h7iJ_zu9cbyXxY")
+    DEEPSEEK_API_KEY: str = os.getenv("VITE_DEEPSEEK_API_KEY") or os.getenv("DEEPSEEK_API_KEY", "")
+    SARVAM_API_KEY: str = os.getenv("VITE_SARVAM_API_KEY") or os.getenv("SARVAM_API_KEY", "")
+
     # Server & CORS Configuration
     HOST: str = "0.0.0.0"
     PORT: int = 8000

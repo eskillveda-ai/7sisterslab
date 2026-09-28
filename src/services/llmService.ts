@@ -133,7 +133,11 @@ export function getOpenAIApiKey(): string {
 export async function generateLLMResponse(options: GenerateOptions): Promise<GenerationResult> {
   const { agent, userPrompt, selectedModelId = 'gemini-3.6-flash', languageName = 'Assamese' } = options;
   const isMrBookingAgent = agent.id === 'mr-booking-agent' || agent.name.toLowerCase().includes('anam cara');
-  const effectiveModelId = isMrBookingAgent ? 'gemini-3.6-flash' : selectedModelId;
+  const effectiveModelId = isMrBookingAgent
+    ? 'gemini-3.6-flash'
+    : selectedModelId === 'gemini-3.6'
+    ? 'gemini-3.6-flash'
+    : selectedModelId;
   const modelSpec = AVAILABLE_MODELS.find(m => m.id === effectiveModelId) || DEFAULT_MODEL;
 
   // Retrieve Environment or Local Storage Keys
@@ -145,26 +149,47 @@ export async function generateLLMResponse(options: GenerateOptions): Promise<Gen
   const hasValidOpenAIKey = isUsableApiKey(openaiKey, 'YOUR_OPENAI_API_KEY_HERE');
   const hasValidClaudeKey = isUsableApiKey(claudeKey, 'YOUR_CLAUDE_API_KEY_HERE');
 
-  // 1. Google Gemini Live SDK Integration
+  // 1. Google Gemini Live SDK Integration (Default Provider: Gemini 3.6 / 3.6 Flash)
   if (modelSpec.provider === 'gemini' && hasValidGeminiKey) {
     try {
       const genAI = new GoogleGenerativeAI(geminiKey);
       const systemInstruction = agent.systemPrompt || `You are ${agent.name}, an AI assistant developed by 7SistersLabs for ${agent.state}. Speak fluently in ${languageName} and English.`;
       
-      const model = genAI.getGenerativeModel({
-        model: modelSpec.id,
-        systemInstruction: systemInstruction
-      });
+      const candidateModels = Array.from(new Set([
+        modelSpec.id === 'gemini-3.6' ? 'gemini-3.6-flash' : modelSpec.id,
+        'gemini-3.6-flash',
+        'gemini-3.7-flash',
+        'gemini-2.5-flash',
+        'gemini-flash-latest',
+        'gemini-2.5-flash-lite'
+      ])).filter(m => m !== 'gemini-1.5-flash' && m !== 'gemini-2.0-flash' && m !== 'gemini-3.6');
 
-      const response = await model.generateContent(userPrompt);
-      const outputText = response.response.text();
+      for (const modelId of candidateModels) {
+        try {
+          const model = genAI.getGenerativeModel({
+            model: modelId,
+            systemInstruction: systemInstruction
+          });
 
-      return {
-        text: outputText,
-        modelUsed: modelSpec,
-        isRealApiCall: true,
-        provider: 'gemini'
-      };
+          const response = await model.generateContent(userPrompt);
+          const outputText = response.response.text();
+
+          if (outputText) {
+            return {
+              text: outputText,
+              modelUsed: {
+                ...modelSpec,
+                id: modelId,
+                name: modelId.includes('3.6') ? 'Gemini 3.6 Flash' : modelSpec.name
+              },
+              isRealApiCall: true,
+              provider: 'gemini'
+            };
+          }
+        } catch (candidateErr) {
+          console.warn(`Gemini candidate model ${modelId} failed:`, candidateErr);
+        }
+      }
     } catch (err) {
       console.error('Gemini Live API call error:', err);
     }

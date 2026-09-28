@@ -555,13 +555,14 @@ export async function sendClinicEmailNotification(params: {
       sentAt: new Date().toISOString()
     });
     localStorage.setItem('7s_clinic_emails_sent', JSON.stringify(list));
-  } catch (e) {
+  } catch {
     // Non-blocking storage fallback
   }
 
   // 2. Dispatch to Python backend endpoint if available
   try {
-    await fetch('http://localhost:8000/api/clinic/send-email', {
+    const backendBase = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000').replace(/\/+$/, '');
+    await fetch(`${backendBase}/api/clinic/send-email`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -578,7 +579,7 @@ export async function sendClinicEmailNotification(params: {
         event_id: params.eventId
       })
     });
-  } catch (err) {
+  } catch {
     // Backend offline fallback handled gracefully
   }
 
@@ -680,7 +681,7 @@ export function processMrBookingStep(
     else if (inputTrimmed === '3' || inputTrimmed.startsWith('3.') || inputUpper.includes('HINDI') || inputUpper.includes('हिंदी')) chosenLang = 'Hindi';
     else if (inputTrimmed === '4' || inputTrimmed.startsWith('4.') || inputUpper.includes('BENGALI') || inputUpper.includes('বাংলা')) chosenLang = 'Bengali';
     else if (inputTrimmed === '1' || inputTrimmed.startsWith('1.') || inputUpper.includes('ENGLISH')) chosenLang = 'English';
-    else if (inputTrimmed.length > 2) chosenLang = inputTrimmed.replace(/^\d+[\.\s]*/, '').trim();
+    else if (inputTrimmed.length > 2) chosenLang = inputTrimmed.replace(/^\d+[.\s]*/, '').trim();
 
     nextSession.language = chosenLang;
     nextSession.step = 'COLLECT_NAME';
@@ -1037,7 +1038,7 @@ export function processMrBookingStep(
 
       return {
         nextSession,
-        responseMessage: `Your appointment is confirmed! 🎉\n\n📅 **Google Calendar:** [Add to Google Calendar](${calendarLink})\n\nAn email confirmation has also been sent to the clinic.`,
+        responseMessage: `Your appointment is confirmed!\n\n**Google Calendar:** [Add to Google Calendar](${calendarLink})\n\nAn email confirmation has also been sent to the clinic.`,
         mcpToolCall: {
           toolName: 'save_booking_to_google_sheets',
           args: {

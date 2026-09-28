@@ -1,0 +1,153 @@
+/* ==========================================================
+   7 SISTERS LAB -DESIGN TOKENS
+   Single Source of Truth for all visual properties.
+   ========================================================== */
+
+:root {
+  /* Canvas / Background Layers */
+  --bg-canvas: #F8FBFA;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F0F4F8;
+  --bg-overlay: rgba(0, 0, 0, 0.6);
+
+  /* Brand Colors */
+  --primary: #063B45;
+  --primary-hover: #0d5462;
+  --primary-active: #03252c;
+  --primary-muted: rgba(6, 59, 69, 0.1);
+
+  --secondary: #087E8B;
+  --secondary-hover: #06636e;
+  --secondary-muted: rgba(8, 126, 139, 0.1);
+
+  --accent: #F28C28;
+  --accent-hover: #e07b18;
+  --accent-muted: rgba(242, 140, 40, 0.12);
+
+  --success: #2E7D4F;
+  --success-light: #e8f5e9;
+  --success-muted: rgba(46, 125, 79, 0.1);
+  --danger: #DC2626;
+  --danger-muted: #FEE2E2;
+  --warning: #F59E0B;
+  --warning-muted: #FEF3C7;
+  --info: #087E8B;
+  --info-muted: rgba(8, 126, 139, 0.1);
+
+  /* Typography */
+  --text-primary: #0B252C;
+  --text-secondary: #526B74;
+  --text-muted: #8898A0;
+  --text-inverse: #FFFFFF;
+  --text-link: #087E8B;
+
+  /* Borders */
+  --border-subtle: rgba(6, 59, 69, 0.08);
+  --border-default: #E1E9EC;
+  --border-strong: rgba(6, 59, 69, 0.2);
+  --border-focus: #087E8B;
+
+  /* Shadows & Elevation */
+  --shadow-sm: 0 2px 8px rgba(6, 59, 69, 0.05);
+  --shadow-md: 0 8px 24px rgba(6, 59, 69, 0.08);
+  --shadow-lg: 0 16px 40px rgba(6, 59, 69, 0.12);
+  --shadow-floating: 0 24px 48px rgba(6, 59, 69, 0.18);
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Spacing (4px/8px mathematical scale) */
+  --spacing-0: 0px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+
+  /* Typography */
+  --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+
+  /* Fluid Typography */
+  --text-xs: clamp(0.6875rem, 0.65rem + 0.15vw, 0.75rem);
+  --text-sm: clamp(0.8125rem, 0.78rem + 0.15vw, 0.875rem);
+  --text-base: clamp(0.875rem, 0.825rem + 0.25vw, 1rem);
+  --text-lg: clamp(1rem, 0.925rem + 0.4vw, 1.125rem);
+  --text-xl: clamp(1.125rem, 1rem + 0.6vw, 1.25rem);
+  --text-2xl: clamp(1.375rem, 1.15rem + 1vw, 1.5rem);
+  --text-3xl: clamp(1.625rem, 1.3rem + 1.5vw, 1.875rem);
+  --text-4xl: clamp(2rem, 1.5rem + 2.5vw, 2.5rem);
+  --text-5xl: clamp(2.5rem, 1.8rem + 3.5vw, 3.25rem);
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 400ms;
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+  /* Z-index Scale */
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+}
+
+/* ----------DARK MODE TOKEN INVERSION ----------*/
+.dark {
+  --bg-canvas: #071518;
+  --bg-surface: #0C1E23;
+  --bg-elevated: #122A30;
+  --bg-overlay: rgba(3, 14, 17, 0.8);
+
+  /* Deep sovereign teal brand colors in dark mode -comfortable, elegant, high-contrast */
+  --primary: #125563;
+  --primary-hover: #186778;
+  --primary-active: #0B3F4A;
+  --primary-muted: rgba(18, 85, 99, 0.35);
+
+  --secondary: #2DD4BF;
+  --secondary-hover: #5EEAD4;
+  --secondary-muted: rgba(45, 212, 191, 0.15);
+
+  --accent: #F59E0B;
+  --accent-hover: #D97706;
+  --accent-muted: rgba(245, 158, 11, 0.18);
+
+  --success: #34D399;
+  --success-light: rgba(52, 211, 153, 0.15);
+  --success-muted: rgba(52, 211, 153, 0.15);
+  --danger: #F87171;
+  --danger-muted: rgba(248, 113, 113, 0.15);
+  --warning: #FBBF24;
+  --warning-muted: rgba(251, 191, 36, 0.15);
+  --info: #38BDF8;
+  --info-muted: rgba(56, 189, 248, 0.15);
+
+  --text-primary: #F0F6F8;
+  --text-secondary: #94A8B0;
+  --text-muted: #607B85;
+  --text-inverse: #071518;
+  --text-link: #38BDF8;
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --border-focus: #38BDF8;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-floating: 0 24px 48px rgba(0, 0, 0, 0.6);
+}

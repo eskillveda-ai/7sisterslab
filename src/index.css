@@ -1,216 +1,64 @@
+/* ==========================================================
+   7 SISTERS LAB -MAIN STYLESHEET ENTRY
+   Orchestrates all modular style imports.
+   ========================================================== */
+
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap');
 @import "tailwindcss";
 
-:root {
-  --color-primary: #0f5c63;
-  --color-primary-light: #1a7a82;
-  --color-primary-dark: #0a3a41;
-  --color-secondary: #2a8d99;
-  --color-growth: #2e8b62;
-  --color-growth-light: #eaf9ef;
-  --color-energy: #f29a3d;
-  --color-energy-hover: #e58b2d;
-  --color-surface: #f5faf9;
-  --color-surface-card: #FFFFFF;
-  --color-border: #dfeae9;
-  --color-text-main: #16363d;
-  --color-text-muted: #5f7178;
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-full: 9999px;
-  --shadow-sm: 0 2px 8px rgba(6, 59, 69, 0.05);
-  --shadow-md: 0 8px 24px rgba(6, 59, 69, 0.08);
-  --shadow-lg: 0 16px 40px rgba(6, 59, 69, 0.12);
-  --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-  --font-body: 'Plus Jakarta Sans', sans-serif;
-}
+/* Design Token System */
+@import "./styles/tokens.css";
+@import "./styles/global.css";
+@import "./styles/utilities.css";
+@import "./styles/animations.css";
 
-* {
-  box-sizing: border-box;
-}
+/* Tailwind v4 Theme Mapping -maps CSS tokens to Tailwind utility classes */
+@theme {
+  /* Background colors */
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
 
-html, body {
-  background: linear-gradient(180deg, #f4fbfa 0%, #eef7f7 100%);
-  color: var(--color-text-main);
-  font-family: var(--font-body);
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  min-height: 100vh;
-}
+  /* Brand */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-muted: var(--primary-muted);
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading);
-  color: var(--color-primary);
-  letter-spacing: -0.02em;
-}
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-muted: var(--secondary-muted);
 
-button, input, select, textarea {
-  font-family: inherit;
-}
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-muted: var(--accent-muted);
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
+  /* Feedback */
+  --color-success: var(--success);
+  --color-success-light: var(--success-light);
+  --color-success-muted: var(--success-muted);
+  --color-danger: var(--danger);
+  --color-danger-muted: var(--danger-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-info: var(--info);
+  --color-info-muted: var(--info-muted);
 
-::-webkit-scrollbar-track {
-  background: #f1f5f7;
-}
+  /* Typography colors */
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-inverse: var(--text-inverse);
+  --color-text-link: var(--text-link);
 
-::-webkit-scrollbar-thumb {
-  background: #087e8b40;
-  border-radius: 4px;
-}
+  /* Borders */
+  --color-border-subtle: var(--border-subtle);
+  --color-border-default: var(--border-default);
+  --color-border-strong: var(--border-strong);
+  --color-border-focus: var(--border-focus);
 
-::-webkit-scrollbar-thumb:hover {
-  background: #087e8b80;
-}
-
-/* Glassmorphism & UI Card Utilities */
-.glass-card {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(6, 59, 69, 0.08);
-  box-shadow: var(--shadow-md);
-  border-radius: var(--radius-md);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.glass-card:hover {
-  border-color: rgba(8, 126, 139, 0.25);
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-
-.glass-card-dark {
-  background: rgba(6, 59, 69, 0.95);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  border-radius: var(--radius-md);
-}
-
-.btn-primary {
-  background-color: var(--color-energy);
-  color: #ffffff;
-  font-weight: 600;
-  padding: 10px 22px;
-  border-radius: var(--radius-full);
-  border: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(242, 140, 40, 0.35);
-  text-decoration: none;
-}
-
-.btn-primary:hover {
-  background-color: var(--color-energy-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(242, 140, 40, 0.45);
-}
-
-.btn-secondary {
-  background-color: var(--color-primary);
-  color: #ffffff;
-  font-weight: 600;
-  padding: 10px 22px;
-  border-radius: var(--radius-full);
-  border: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(6, 59, 69, 0.2);
-}
-
-.btn-secondary:hover {
-  background-color: var(--color-primary-light);
-  transform: translateY(-1px);
-}
-
-.btn-outline {
-  background-color: transparent;
-  color: var(--color-primary);
-  border: 1.5px solid var(--color-primary);
-  font-weight: 600;
-  padding: 9px 20px;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-}
-
-.btn-outline:hover {
-  background-color: rgba(6, 59, 69, 0.05);
-  border-color: var(--color-secondary);
-  color: var(--color-secondary);
-}
-
-.badge-green {
-  background-color: var(--color-growth-light);
-  color: var(--color-growth);
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  font-size: 0.78rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.badge-teal {
-  background-color: rgba(8, 126, 139, 0.1);
-  color: var(--color-secondary);
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  font-size: 0.78rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.badge-orange {
-  background-color: rgba(242, 140, 40, 0.12);
-  color: #d6710d;
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  font-size: 0.78rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* Background Motifs */
-.river-bg {
-  background-image: 
-    radial-gradient(circle at 10% 20%, rgba(8, 126, 139, 0.05) 0%, transparent 40%),
-    radial-gradient(circle at 90% 80%, rgba(242, 140, 40, 0.05) 0%, transparent 40%);
-}
-
-.contour-lines {
-  background-size: 40px 40px;
-  background-image: 
-    linear-gradient(to right, rgba(6, 59, 69, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(6, 59, 69, 0.03) 1px, transparent 1px);
-}
-
-/* Animations */
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.03); }
-}
-
-.animate-pulse-subtle {
-  animation: pulse-subtle 4s infinite ease-in-out;
+  /* Fonts */
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
 }
