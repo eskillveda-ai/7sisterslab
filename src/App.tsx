@@ -35,11 +35,14 @@ const ChatInterfaceView = lazy(() =>
 const AnamCaraLandingPage = lazy(() =>
   import('./views/AnamCaraLandingPage').then((m) => ({ default: m.AnamCaraLandingPage }))
 );
+const WebAppAgentView = lazy(() =>
+  import('./views/WebAppAgentView').then((m) => ({ default: m.WebAppAgentView }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (!pathname.startsWith('/chat')) {
+    if (!pathname.startsWith('/chat') && !pathname.startsWith('/web-app-agent')) {
       window.scrollTo(0, 0);
     }
   }, [pathname]);
@@ -81,6 +84,8 @@ export function App() {
                 <Route path="/playground" element={<PlaygroundView />} />
                 <Route path="/playground/:agentId" element={<PlaygroundView />} />
                 <Route path="/builder" element={<BuilderView />} />
+                <Route path="/web-app-agent" element={<WebAppAgentView />} />
+                <Route path="/web-builder" element={<WebAppAgentView />} />
                 <Route path="/languages" element={<LanguagesView />} />
                 <Route path="/research" element={<ResearchView />} />
                 <Route path="/developers" element={<DevelopersView />} />

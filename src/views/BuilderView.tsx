@@ -16,6 +16,7 @@ import {
   FileText,
   Check,
   Sparkles,
+  Rocket,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
 
@@ -100,6 +101,32 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab: propSetA
         title="Create Your Custom Northeast AI Agent"
         description="Turn sovereign domain knowledge and local datasets into deployable multi-lingual AI agents. Zero programming required."
       />
+
+      {/* Switch to Web Builder AI Agent Platform Banner */}
+      <div className="bg-gradient-to-r from-(--secondary-muted) via-amber-500/10 to-(--secondary-muted) border border-(--secondary)/25 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+        <div className="flex items-center gap-3 text-left">
+          <div className="w-10 h-10 rounded-xl bg-(--primary) text-(--accent) flex items-center justify-center shrink-0 shadow-md">
+            <Rocket size={20} />
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-(--text-primary) flex items-center gap-2">
+              <span>Web Builder AI Agent (Full-Stack Creator)</span>
+              <span className="text-[9px] bg-(--accent) text-black px-1.5 py-0.2 rounded-full font-bold uppercase">New</span>
+            </div>
+            <p className="text-[11px] text-(--text-secondary)">
+              Build complete web applications with Neon DB, Gemini 3.8-Flash, GitHub MCP repository & Vercel deployments.
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={() => navigate('/web-app-agent')}
+          className="btn-primary text-xs whitespace-nowrap flex items-center gap-1.5 py-2 px-4 shadow-2xs cursor-pointer"
+        >
+          <Sparkles size={13} className="text-(--accent)" />
+          <span>Launch Web Builder AI Agent</span>
+          <ArrowRight size={14} />
+        </button>
+      </div>
 
       {/* Stepper Navigation */}
       <div className="bg-(--bg-surface) p-4 rounded-2xl border border-(--border-default) shadow-sm overflow-x-auto">

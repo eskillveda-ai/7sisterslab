@@ -62,10 +62,10 @@ const primaryNavItems: NavItem[] = [
 
 const studioSubItems = [
   {
-    path: '/chat',
-    label: '7SistersLabs AI Studio',
-    desc: 'Multi-turn chat, Docs, Slides, Resumes, Songs, Posters & Carousels',
-    icon: <Sparkles size={16} className="text-(--accent)" />,
+    path: '/web-app-agent',
+    label: 'Web Builder AI Agent',
+    desc: 'Gemini 3.8-Flash, Neon DB, GitHub MCP & Vercel Preview Deployments',
+    icon: <Rocket size={16} className="text-(--secondary)" />,
     isNew: true,
   },
   {
@@ -133,7 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   const currentLang = LANGUAGES[selectedLanguage] || LANGUAGES.en || LANGUAGES.as;
-  const isStudioActive = ['/chat', '/builder'].some((p) => location.pathname.startsWith(p));
+  const isStudioActive = ['/web-app-agent', '/web-builder', '/builder'].some((p) => location.pathname.startsWith(p));
   const isResearchActive = ['/research', '/languages', '/developers'].some((p) => location.pathname.startsWith(p));
   const isChatPage = location.pathname.startsWith('/chat');
 

@@ -369,6 +369,40 @@ class AuthService {
     localStorage.removeItem(STORAGE_KEY);
     this.notify();
   }
+
+  // ==================== MCP Tool Credentials (GitHub & Vercel) ====================
+
+  public getGitHubToken(): string {
+    return localStorage.getItem('7sisters_github_token') || (import.meta.env as any).VITE_GITHUB_TOKEN || '';
+  }
+
+  public setGitHubToken(token: string): void {
+    if (token.trim()) {
+      localStorage.setItem('7sisters_github_token', token.trim());
+    } else {
+      localStorage.removeItem('7sisters_github_token');
+    }
+  }
+
+  public clearGitHubToken(): void {
+    localStorage.removeItem('7sisters_github_token');
+  }
+
+  public getVercelToken(): string {
+    return localStorage.getItem('7sisters_vercel_token') || (import.meta.env as any).VITE_VERCEL_TOKEN || '';
+  }
+
+  public setVercelToken(token: string): void {
+    if (token.trim()) {
+      localStorage.setItem('7sisters_vercel_token', token.trim());
+    } else {
+      localStorage.removeItem('7sisters_vercel_token');
+    }
+  }
+
+  public clearVercelToken(): void {
+    localStorage.removeItem('7sisters_vercel_token');
+  }
 }
 
 export const authService = new AuthService();
