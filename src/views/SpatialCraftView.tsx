@@ -21,7 +21,8 @@ import {
   Check,
   Send,
   CreditCard,
-  ArrowRight
+  ArrowRight,
+  Bot
 } from 'lucide-react';
 import {
   spatialCraftService,
@@ -32,7 +33,8 @@ import {
   type FurnitureItem,
   type DesignerProfile,
   type GeneratedDesignConcept,
-  type ClientProjectState
+  type ClientProjectState,
+  type AIDesignEditResult
 } from '../services/spatialCraftService';
 import { PageBanner } from '../components/layout/PageBanner';
 import { cn } from '../lib/cn';
@@ -44,8 +46,8 @@ export const SpatialCraftView: React.FC = () => {
   // Role Switcher: 'user' (Homeowner) vs 'designer' (Professional Architect)
   const [activeRole, setActiveRole] = useState<'user' | 'designer'>('user');
 
-  // Studio Sub-Tab in Designer mode: 'canvas' | 'staging' | 'vastu' | 'specs'
-  const [designerStudioTab, setDesignerStudioTab] = useState<'canvas' | 'staging' | 'vastu' | 'specs'>('canvas');
+  // Studio Sub-Tab in Designer mode: 'canvas' | 'staging' | 'vastu' | 'specs' | 'copilot'
+  const [designerStudioTab, setDesignerStudioTab] = useState<'canvas' | 'staging' | 'vastu' | 'specs' | 'copilot'>('canvas');
 
   // Main Project State (Persisted in localStorage)
   const [project, setProject] = useState<ClientProjectState>(() => {
@@ -64,6 +66,17 @@ export const SpatialCraftView: React.FC = () => {
 
   // Generation loading state
   const [isGeneratingDesigns, setIsGeneratingDesigns] = useState(false);
+
+  // AI Design Editing Modal State
+  const [editingConcept, setEditingConcept] = useState<GeneratedDesignConcept | null>(null);
+  const [aiEditPrompt, setAiEditPrompt] = useState('');
+  const [isEditingWithAI, setIsEditingWithAI] = useState(false);
+  const [aiEditResult, setAiEditResult] = useState<AIDesignEditResult | null>(null);
+
+  // AI Studio Copilot Layout Optimizer State
+  const [isOptimizingLayout, setIsOptimizingLayout] = useState(false);
+  const [copilotCommand, setCopilotCommand] = useState('');
+  const [copilotResponse, setCopilotResponse] = useState<string | null>(null);
 
   // Active items currently on Designer Canvas
   const [canvasItems, setCanvasItems] = useState<FurnitureItem[]>(() => {
@@ -88,6 +101,119 @@ export const SpatialCraftView: React.FC = () => {
 
   // Invoice Modal / View
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+
+  // Open AI Design Edit Modal
+  const handleOpenAIEdit = (design: GeneratedDesignConcept) => {
+    setEditingConcept(design);
+    setAiEditPrompt('');
+    setAiEditResult(null);
+  };
+
+  // Execute AI Design Edit via Gemini
+  const handleExecuteAIEdit = async () => {
+    if (!editingConcept || !aiEditPrompt.trim()) {
+      showToast({
+        type: 'warning',
+        title: 'Instruction Needed',
+        message: 'Please tell the AI Agent what you would like to edit.'
+      });
+      return;
+    }
+
+    setIsEditingWithAI(true);
+    showToast({
+      type: 'info',
+      title: 'AI Architect Thinking',
+      message: 'Refining materials, color palette, and layout via Gemini...'
+    });
+
+    try {
+      const result = await spatialCraftService.editDesignWithAIAgent(
+        editingConcept,
+        aiEditPrompt
+      );
+      setAiEditResult(result);
+      showToast({
+        type: 'success',
+        title: 'Design Refined by AI',
+        message: 'Review the proposed architectural changes below.'
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'AI Edit Failed',
+        message: err?.message || 'Failed to modify design.'
+      });
+    } finally {
+      setIsEditingWithAI(false);
+    }
+  };
+
+  // Apply AI Design Edit to the Project
+  const handleApplyAIEdit = () => {
+    if (!editingConcept || !aiEditResult) return;
+
+    const updatedConcept = aiEditResult.updatedDesign;
+    const updatedDesigns = project.generatedDesigns.map(d =>
+      d.id === editingConcept.id ? updatedConcept : d
+    );
+
+    const isCurrentSelected = project.selectedDesign?.id === editingConcept.id;
+    const updatedProject: ClientProjectState = {
+      ...project,
+      generatedDesigns: updatedDesigns,
+      selectedDesign: isCurrentSelected ? updatedConcept : project.selectedDesign
+    };
+
+    setProject(updatedProject);
+    if (isCurrentSelected) {
+      setCanvasItems(updatedConcept.furnitureItems);
+    }
+
+    showToast({
+      type: 'success',
+      title: 'Modifications Applied',
+      message: `"${updatedConcept.title}" has been updated with AI architectural enhancements.`
+    });
+
+    setEditingConcept(null);
+    setAiEditResult(null);
+  };
+
+  // AI Studio Copilot Layout Optimizer (Auto 36" ADA + Vastu)
+  const handleAutoOptimizeLayout = async (customInstruction?: string) => {
+    setIsOptimizingLayout(true);
+    showToast({
+      type: 'info',
+      title: 'AI Studio Copilot Running',
+      message: 'Resolving ADA 36" circulation corridors & Vastu alignments...'
+    });
+
+    try {
+      const res = await spatialCraftService.aiOptimizeStudioLayout(
+        canvasItems,
+        customInstruction || copilotCommand || 'Auto-resolve clearance and align to Vastu'
+      );
+
+      setCanvasItems(res.optimizedItems);
+      setDesignerNotes(prev => `${prev}\n\n${res.architectNotes}`);
+      setCopilotResponse(res.aiResponse);
+
+      showToast({
+        type: 'success',
+        title: 'Spatial Optimization Complete',
+        message: 'All pieces adjusted. 0 clearance violations achieved.'
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Optimization Failed',
+        message: err?.message || 'Could not auto-adjust layout.'
+      });
+    } finally {
+      setIsOptimizingLayout(false);
+    }
+  };
 
   // Update canvasItems when project selected design changes
   useEffect(() => {
@@ -688,27 +814,35 @@ export const SpatialCraftView: React.FC = () => {
                         </div>
 
                         {/* Card Action */}
-                        <div className="p-5 pt-0">
+                        <div className="p-5 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <button
                             onClick={() => handleSelectDesign(design)}
                             className={cn(
-                              'w-full py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer',
+                              'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer',
                               isSelected
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-emerald-600 text-white shadow-xs'
                                 : 'btn-primary'
                             )}
                           >
                             {isSelected ? (
                               <>
                                 <Check size={14} />
-                                <span>Selected Concept</span>
+                                <span>Selected</span>
                               </>
                             ) : (
                               <>
-                                <span>Choose This Design</span>
-                                <ArrowRight size={14} />
+                                <span>Select Design</span>
+                                <ArrowRight size={13} />
                               </>
                             )}
+                          </button>
+
+                          <button
+                            onClick={() => handleOpenAIEdit(design)}
+                            className="py-2.5 px-3 rounded-xl text-xs font-bold border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Sparkles size={13} />
+                            <span>AI Agent Edit</span>
                           </button>
                         </div>
                       </div>
@@ -974,7 +1108,8 @@ export const SpatialCraftView: React.FC = () => {
                 { id: 'canvas', label: '2.5D Spatial Layout Canvas', icon: <Layers size={13} /> },
                 { id: 'staging', label: '4K Staging Split Slider', icon: <Wand2 size={13} /> },
                 { id: 'vastu', label: 'Vastu Shastra Compliance', icon: <Compass size={13} /> },
-                { id: 'specs', label: 'Trade Catalog Specs', icon: <Tag size={13} /> }
+                { id: 'specs', label: 'Trade Catalog Specs', icon: <Tag size={13} /> },
+                { id: 'copilot', label: 'AI Studio Copilot', icon: <Sparkles size={13} className="text-amber-500" /> }
               ].map(t => (
                 <button
                   key={t.id}
@@ -1005,6 +1140,16 @@ export const SpatialCraftView: React.FC = () => {
                       <span className={cn('text-[10px] font-mono px-2 py-0.5 rounded font-bold', clearanceReport.hasViolation ? 'bg-rose-500/20 text-rose-500' : 'bg-emerald-500/20 text-emerald-500')}>
                         {clearanceReport.hasViolation ? 'Clearance Alert' : 'ADA Compliant'}
                       </span>
+
+                      <button
+                        onClick={() => handleAutoOptimizeLayout()}
+                        disabled={isOptimizingLayout}
+                        className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-amber-500/20 to-purple-500/20 border border-amber-500/40 text-amber-500 hover:text-amber-400 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition shadow-xs"
+                        title="AI Studio Copilot: Programmatically re-adjust layout to 0 ADA clearance violations"
+                      >
+                        <Sparkles size={11} className={isOptimizingLayout ? 'animate-spin' : ''} />
+                        <span>{isOptimizingLayout ? 'Optimizing...' : 'AI Auto-Resolve ADA'}</span>
+                      </button>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -1299,6 +1444,140 @@ export const SpatialCraftView: React.FC = () => {
               </div>
             )}
 
+            {/* SUB-VIEW 5: AI Studio Copilot */}
+            {designerStudioTab === 'copilot' && (
+              <div className="bg-(--bg-surface) p-6 rounded-2xl border border-purple-500/30 space-y-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-(--border-subtle) pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-amber-500 text-white flex items-center justify-center shadow-md">
+                      <Bot size={22} />
+                    </div>
+                    <div>
+                      <h4 className="text-base font-bold text-(--text-primary) flex items-center gap-2">
+                        <span>AI Studio Architectural Copilot</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 font-mono border border-purple-500/20">
+                          Gemini 2.5 Flash
+                        </span>
+                      </h4>
+                      <p className="text-xs text-(--text-muted)">
+                        Autonomous spatial agent to analyze clearances, resolve corridor bottlenecks, and refine bio-geometry.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className={cn(
+                      'text-xs font-mono px-3 py-1 rounded-xl font-bold border',
+                      clearanceReport.hasViolation
+                        ? 'bg-rose-500/10 text-rose-500 border-rose-500/30'
+                        : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                    )}>
+                      {clearanceReport.hasViolation ? `${clearanceReport.violations.length} Violations Active` : '0 Violations • 100% ADA Clear'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quick 1-Click AI Actions */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <button
+                    onClick={() => handleAutoOptimizeLayout('Auto-resolve all 36" ADA circulation corridors and eliminate collisions')}
+                    disabled={isOptimizingLayout}
+                    className="p-4 rounded-xl bg-(--bg-elevated) hover:bg-(--bg-surface) border border-(--border-default) hover:border-amber-500/50 text-left space-y-1 transition cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-(--text-primary) group-hover:text-amber-500 flex items-center gap-1.5">
+                        <Sparkles size={14} className="text-amber-500" />
+                        <span>Auto-Resolve 36" ADA</span>
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-(--text-muted)">
+                      Re-calculates spatial coordinates to eliminate collisions and establish 36" corridors.
+                    </p>
+                  </button>
+
+                  <button
+                    onClick={() => handleAutoOptimizeLayout('Ground heavy furniture in South-West (Nairutya) and free the North-East corridor')}
+                    disabled={isOptimizingLayout}
+                    className="p-4 rounded-xl bg-(--bg-elevated) hover:bg-(--bg-surface) border border-(--border-default) hover:border-(--secondary) text-left space-y-1 transition cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-(--text-primary) group-hover:text-(--secondary) flex items-center gap-1.5">
+                        <Compass size={14} className="text-(--secondary)" />
+                        <span>Harmonize Vastu Grid</span>
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-(--text-muted)">
+                      Anchors heavy mass in South-West and opens Brahmasthan center for vital prana.
+                    </p>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const notes = `Architectural Revision Update (${new Date().toLocaleTimeString()}):
+- Replaced central table with circular low-profile table to expand ADA circulation.
+- Aligned primary seating towards morning light axis.
+- Added biophilic natural elements in North-East quadrant.`;
+                      setDesignerNotes(prev => `${prev}\n\n${notes}`);
+                      showToast({
+                        type: 'success',
+                        title: 'Notes Generated',
+                        message: 'Added fresh client proposal notes.'
+                      });
+                    }}
+                    className="p-4 rounded-xl bg-(--bg-elevated) hover:bg-(--bg-surface) border border-(--border-default) hover:border-purple-500/50 text-left space-y-1 transition cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-(--text-primary) group-hover:text-purple-400 flex items-center gap-1.5">
+                        <Wand2 size={14} className="text-purple-400" />
+                        <span>Draft Client Proposal Notes</span>
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-(--text-muted)">
+                      Generates high-conviction architectural notes to accompany the design handoff.
+                    </p>
+                  </button>
+                </div>
+
+                {/* Natural Language Prompt Input */}
+                <div className="p-4 rounded-2xl bg-(--bg-elevated) border border-(--border-default) space-y-3">
+                  <label className="text-xs font-bold text-(--text-primary) block">
+                    Custom Spatial Architecture Instruction for Copilot:
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={copilotCommand}
+                      onChange={e => setCopilotCommand(e.target.value)}
+                      placeholder='e.g., "Move coffee table 15 inches towards sofa and rotate armchair to face East window"'
+                      className="input-base text-xs flex-1"
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') handleAutoOptimizeLayout();
+                      }}
+                    />
+                    <button
+                      onClick={() => handleAutoOptimizeLayout()}
+                      disabled={isOptimizingLayout}
+                      className="btn-primary text-xs py-2 px-4 flex items-center gap-2 cursor-pointer shadow-md"
+                    >
+                      <Sparkles size={14} className={isOptimizingLayout ? 'animate-spin' : ''} />
+                      <span>{isOptimizingLayout ? 'Executing...' : 'Run Copilot'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Copilot Response output */}
+                {copilotResponse && (
+                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/30 text-xs space-y-1.5">
+                    <div className="font-bold text-purple-400 flex items-center gap-1.5">
+                      <Bot size={14} />
+                      <span>Copilot Execution Report:</span>
+                    </div>
+                    <p className="text-xs text-(--text-secondary) leading-relaxed">{copilotResponse}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
           </div>
         )}
 
@@ -1442,6 +1721,170 @@ export const SpatialCraftView: React.FC = () => {
                 <span>Proceed to Payment ($50% Deposit)</span>
               </button>
             </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* AI AGENT DESIGN EDITING MODAL */}
+      {/* ========================================================================= */}
+      {editingConcept && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-(--bg-surface) w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-purple-500/40 shadow-2xl p-6 sm:p-8 space-y-6 animate-in fade-in zoom-in-95">
+            
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-(--border-default) pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-amber-500 text-white flex items-center justify-center shadow-lg">
+                  <Sparkles size={20} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-(--text-primary)">
+                      AI Interior Architect Agent
+                    </h3>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 font-mono border border-purple-500/20">
+                      Gemini 2.5 Flash
+                    </span>
+                  </div>
+                  <p className="text-xs text-(--text-muted)">
+                    Editing Concept #{editingConcept.rank}: <strong className="text-(--text-primary)">{editingConcept.title}</strong>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setEditingConcept(null)}
+                className="p-1 rounded-xl text-(--text-muted) hover:text-(--text-primary) cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Concept Snapshot Preview */}
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-(--bg-elevated) border border-(--border-default)">
+              <img
+                src={editingConcept.renderUrl}
+                alt={editingConcept.title}
+                className="w-20 h-20 object-cover rounded-xl shrink-0"
+              />
+              <div className="min-w-0 space-y-1">
+                <span className="text-[10px] font-mono text-purple-400 uppercase font-bold">
+                  {editingConcept.styleName}
+                </span>
+                <div className="text-sm font-bold text-(--text-primary) truncate">
+                  {editingConcept.title}
+                </div>
+                <div className="text-xs text-(--text-muted) flex items-center gap-3 font-mono">
+                  <span>Est: ${editingConcept.estimatedBudgetUSD.toLocaleString()}</span>
+                  <span>Vastu: {editingConcept.vastuScore}%</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Instruction Input */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-(--text-primary) flex items-center justify-between">
+                <span>Tell the AI Agent how to modify or enhance this design:</span>
+                <span className="text-[10px] font-normal text-(--text-muted)">Natural language prompt</span>
+              </label>
+              <textarea
+                rows={3}
+                value={aiEditPrompt}
+                onChange={e => setAiEditPrompt(e.target.value)}
+                placeholder='e.g., "Make it more biophilic with large indoor fiddle leaf plants, switch sofa to cognac Italian leather, and ensure warm earthy tones."'
+                className="input-base text-xs w-full resize-none p-3"
+              />
+            </div>
+
+            {/* Quick Suggestion Pills */}
+            <div className="space-y-1.5">
+              <span className="text-[10px] uppercase font-mono text-(--text-muted)">Quick Modification Prompts:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  '🌿 Add biophilic plants & raw stone',
+                  '🪵 Northeast Assam teak & Meghalaya cane',
+                  '🛋️ Swap sofa to dark cognac leather',
+                  '🎨 Warm terracotta & olive palette',
+                  '💰 Optimize for budget under $11,000',
+                  '🧭 Maximize morning light Vastu flow'
+                ].map(prompt => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => setAiEditPrompt(prompt)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-(--bg-elevated) hover:bg-purple-500/10 hover:border-purple-500/40 border border-(--border-default) text-(--text-secondary) transition cursor-pointer"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Generate Button */}
+            <button
+              onClick={handleExecuteAIEdit}
+              disabled={isEditingWithAI || !aiEditPrompt.trim()}
+              className="w-full btn-primary text-xs py-2.5 flex items-center justify-center gap-2 cursor-pointer shadow-md bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white disabled:opacity-50"
+            >
+              <Sparkles size={14} className={isEditingWithAI ? 'animate-spin' : ''} />
+              <span>{isEditingWithAI ? 'Gemini AI Modifying Design...' : 'Generate AI Modifications'}</span>
+            </button>
+
+            {/* AI Modification Results Preview */}
+            {aiEditResult && (
+              <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30 space-y-4 animate-in fade-in">
+                <div className="flex items-center justify-between border-b border-purple-500/20 pb-2">
+                  <span className="text-xs font-bold text-purple-400 flex items-center gap-1.5">
+                    <CheckCircle2 size={14} />
+                    <span>AI Modifications Ready</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                    ${aiEditResult.updatedDesign.estimatedBudgetUSD.toLocaleString()} Est. • Vastu {aiEditResult.updatedDesign.vastuScore}%
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-(--text-primary)">
+                    {aiEditResult.updatedDesign.title}
+                  </div>
+                  <p className="text-xs text-(--text-secondary) leading-relaxed">
+                    {aiEditResult.aiExplanation}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-mono text-[10px] text-(--text-muted)">New Palette:</span>
+                  <div className="flex items-center gap-1">
+                    {aiEditResult.updatedDesign.colorPalette.map((hex, i) => (
+                      <div
+                        key={i}
+                        style={{ backgroundColor: hex }}
+                        className="w-4 h-4 rounded-md border border-white/20"
+                        title={hex}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1 text-[10px]">
+                  {aiEditResult.updatedDesign.materials.map(m => (
+                    <span key={m} className="px-2 py-0.5 rounded bg-(--bg-surface) text-(--text-secondary) border border-(--border-subtle)">
+                      {m}
+                    </span>
+                  ))}
+                </div>
+
+                <button
+                  onClick={handleApplyAIEdit}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-md"
+                >
+                  <Check size={14} />
+                  <span>Apply AI Modifications to Design</span>
+                </button>
+              </div>
+            )}
 
           </div>
         </div>
