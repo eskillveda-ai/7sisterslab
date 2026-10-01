@@ -1,5 +1,6 @@
 import React from 'react';
 import logoImg from '../assets/7sisterslabs_logo.png';
+import { cn } from '../lib/cn';
 
 export interface LogoProps {
   variant?: 'default' | 'header' | 'footer' | 'hero' | 'symbol-only';
@@ -17,10 +18,10 @@ export const Logo: React.FC<LogoProps> = ({
   onClick,
 }) => {
   const scaleMap = {
-    sm: { icon: 'w-8 h-8', title: 'text-base sm:text-lg', subtitle: 'text-[9px]', tagline: 'text-[8px]' },
-    md: { icon: 'w-9 h-9 sm:w-10 sm:h-10', title: 'text-lg sm:text-xl', subtitle: 'text-[10px]', tagline: 'text-[9px]' },
-    lg: { icon: 'w-12 h-12 sm:w-14 sm:h-14', title: 'text-2xl', subtitle: 'text-xs', tagline: 'text-[11px]' },
-    xl: { icon: 'w-16 h-16 sm:w-20 sm:h-20', title: 'text-4xl', subtitle: 'text-sm', tagline: 'text-xs' },
+    sm: { icon: 'w-7 h-7 sm:w-8 sm:h-8', title: 'text-sm sm:text-base', subtitle: 'text-[9px]', tagline: 'text-[8px]' },
+    md: { icon: 'w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10', title: 'text-base sm:text-lg md:text-xl', subtitle: 'text-[10px]', tagline: 'text-[9px]' },
+    lg: { icon: 'w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14', title: 'text-xl sm:text-2xl', subtitle: 'text-xs', tagline: 'text-[11px]' },
+    xl: { icon: 'w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20', title: 'text-3xl sm:text-4xl', subtitle: 'text-sm', tagline: 'text-xs' },
   };
 
   const currentScale = scaleMap[size];
@@ -40,7 +41,10 @@ export const Logo: React.FC<LogoProps> = ({
       tabIndex={onClick ? 0 : undefined}
       role={onClick ? 'button' : undefined}
       aria-label="7sisterslabs - Back to Home"
-      className={`inline-flex items-center gap-2.5 select-none group cursor-pointer focus-visible:outline-2 focus-visible:outline-(--border-focus) rounded-xl p-1 -m-1 transition-opacity shrink-0 whitespace-nowrap ${className}`}
+      className={cn(
+        "inline-flex items-center gap-2 select-none group cursor-pointer focus-visible:outline-2 focus-visible:outline-(--border-focus) rounded-xl p-1 -m-1 transition-opacity shrink-0 whitespace-nowrap",
+        className
+      )}
     >
       {/* 7sisterslabs Logo Image */}
       <div
