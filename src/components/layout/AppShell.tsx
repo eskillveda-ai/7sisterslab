@@ -220,8 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="7sisterslabs Homepage"
             onClick={handleNavClick}
           >
-            <Logo variant="header" size="md" showTagline={false} className="hidden sm:inline-flex" />
-            <Logo variant="header" size="sm" showTagline={false} className="sm:hidden" />
+            <Logo variant="header" size="md" showTagline={false} />
           </Link>
 
           {/* Desktop Navigation */}
