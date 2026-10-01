@@ -46,6 +46,13 @@ const primaryNavItems: NavItem[] = [
     icon: <Layers size={14} className="shrink-0" aria-hidden="true" />,
   },
   {
+    path: "/chat",
+    labelKey: "nav.chat",
+    defaultLabel: "AI Studio",
+    icon: <Sparkles size={14} className="shrink-0 text-amber-500 animate-pulse" aria-hidden="true" />,
+    isNew: true,
+  },
+  {
     path: "/explore",
     labelKey: "nav.explore",
     defaultLabel: "Explore AI Agents",
@@ -56,9 +63,9 @@ const primaryNavItems: NavItem[] = [
 const studioSubItems = [
   {
     path: '/chat',
-    label: 'Web App Agent Platform',
-    desc: 'Gemini 3.6-Flash, Neon DB, GitHub MCP & Vercel Preview Deployments',
-    icon: <Rocket size={16} className="text-(--secondary)" />,
+    label: '7SistersLabs AI Studio',
+    desc: 'Multi-turn chat, Docs, Slides, Resumes, Songs, Posters & Carousels',
+    icon: <Sparkles size={16} className="text-(--accent)" />,
     isNew: true,
   },
   {
@@ -191,11 +198,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 shrink-0 bg-(--bg-canvas) border-b border-(--border-default) px-4 sm:px-6 lg:px-8 py-2.5 transition-colors shadow-2xs">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Logo (Responsive vector SVG) */}
+          {/* Logo (7sisterslabs brand) */}
           <Link
             to="/"
             className="focus-visible:outline-2 focus-visible:outline-(--border-focus) rounded-xl shrink-0 inline-flex items-center"
-            aria-label="7 Sisters Lab Homepage"
+            aria-label="7sisterslabs Homepage"
             onClick={handleNavClick}
           >
             <Logo variant="header" size="md" showTagline={false} className="hidden sm:inline-flex" />
@@ -780,7 +787,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 lg:gap-8 relative z-10">
             {/* Brand Column */}
             <div className="lg:col-span-2 space-y-2.5">
-              <Link to="/" aria-label="7 Sisters Lab Home" className="inline-block">
+              <Link to="/" aria-label="7sisterslabs Home" className="inline-block">
                 <Logo variant="footer" size="md" showTagline={true} />
               </Link>
 
