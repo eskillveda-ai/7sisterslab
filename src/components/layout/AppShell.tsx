@@ -25,7 +25,8 @@ import {
   Layers,
   ChevronDown,
   LogOut,
-  Rocket
+  Rocket,
+  Compass,
 } from 'lucide-react';
 import { translate } from '../../utils/translations';
 import { cn } from '../../lib/cn';
@@ -66,6 +67,13 @@ const studioSubItems = [
     label: 'Web Builder AI Agent',
     desc: 'Gemini 3.8-Flash, Neon DB, GitHub MCP & Vercel Preview Deployments',
     icon: <Rocket size={16} className="text-(--secondary)" />,
+    isNew: true,
+  },
+  {
+    path: '/interior-designer',
+    label: 'Interior Designer AI Agent',
+    desc: 'SpatialCraft & VastuCraft AI: 2.5D canvas, Vastu compliance & Gemini multimodal dream home design',
+    icon: <Compass size={16} className="text-amber-500" />,
     isNew: true,
   },
   {
@@ -133,7 +141,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   const currentLang = LANGUAGES[selectedLanguage] || LANGUAGES.en || LANGUAGES.as;
-  const isStudioActive = ['/web-app-agent', '/web-builder', '/builder'].some((p) => location.pathname.startsWith(p));
+  const isStudioActive = [
+    '/web-app-agent',
+    '/web-builder',
+    '/interior-designer',
+    '/spatial-craft',
+    '/vastucraft',
+    '/builder'
+  ].some((p) => location.pathname.startsWith(p));
   const isResearchActive = ['/research', '/languages', '/developers'].some((p) => location.pathname.startsWith(p));
   const isChatPage = location.pathname.startsWith('/chat');
 

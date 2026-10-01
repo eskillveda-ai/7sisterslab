@@ -38,11 +38,20 @@ const AnamCaraLandingPage = lazy(() =>
 const WebAppAgentView = lazy(() =>
   import('./views/WebAppAgentView').then((m) => ({ default: m.WebAppAgentView }))
 );
+const SpatialCraftView = lazy(() =>
+  import('./views/SpatialCraftView').then((m) => ({ default: m.SpatialCraftView }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (!pathname.startsWith('/chat') && !pathname.startsWith('/web-app-agent')) {
+    if (
+      !pathname.startsWith('/chat') &&
+      !pathname.startsWith('/web-app-agent') &&
+      !pathname.startsWith('/interior-designer') &&
+      !pathname.startsWith('/spatial-craft') &&
+      !pathname.startsWith('/vastucraft')
+    ) {
       window.scrollTo(0, 0);
     }
   }, [pathname]);
@@ -86,6 +95,9 @@ export function App() {
                 <Route path="/builder" element={<BuilderView />} />
                 <Route path="/web-app-agent" element={<WebAppAgentView />} />
                 <Route path="/web-builder" element={<WebAppAgentView />} />
+                <Route path="/interior-designer" element={<SpatialCraftView />} />
+                <Route path="/spatial-craft" element={<SpatialCraftView />} />
+                <Route path="/vastucraft" element={<SpatialCraftView />} />
                 <Route path="/languages" element={<LanguagesView />} />
                 <Route path="/research" element={<ResearchView />} />
                 <Route path="/developers" element={<DevelopersView />} />
