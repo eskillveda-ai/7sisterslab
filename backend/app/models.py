@@ -102,3 +102,135 @@ class ChatMessageResponse(BaseModel):
     tokens_used: int
     creation_data: Optional[Dict[str, Any]] = None
     file_info: Optional[Dict[str, Any]] = None
+
+class SocialLoginRequest(BaseModel):
+    provider: str = "google" # google, facebook, github, linkedin
+    token: Optional[str] = None
+    email: str
+    full_name: str
+    avatar_url: Optional[str] = None
+    user_id: Optional[str] = None
+    preferred_language: Optional[str] = "as"
+
+class UserProfileResponse(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    avatar_url: Optional[str] = None
+    provider: str
+    plan: str = "pro"
+    preferred_language: str = "as"
+    created_at: Optional[Any] = None
+    updated_at: Optional[Any] = None
+
+class SaveLastChatRequest(BaseModel):
+    user_id: str
+    user_prompt: str
+    reply_text: str
+    task_type: Optional[str] = "general"
+    language: Optional[str] = "as"
+    model_used: Optional[str] = "gemini-3.6-flash"
+    creation_data: Optional[Dict[str, Any]] = None
+
+class LastChatResponse(BaseModel):
+    status: str = "success"
+    user_id: str
+    session: Optional[Dict[str, Any]] = None
+    messages: Optional[List[Dict[str, Any]]] = None
+
+# ==================== Web App Agent Platform Models ====================
+
+class CreateProjectRequest(BaseModel):
+    user_id: str = "guest"
+    name: str
+    summary_idea: str
+
+class GenerateDescriptionRequest(BaseModel):
+    name: str
+    summary_idea: str
+    project_id: Optional[str] = None
+
+class SelectLogoRequest(BaseModel):
+    project_id: str
+    logo_id: str
+    logo_data: Dict[str, Any]
+
+class GenerateCollagesRequest(BaseModel):
+    project_id: str
+    logo: Optional[Dict[str, Any]] = None
+    detailed_description: Optional[str] = None
+
+class SelectCollageRequest(BaseModel):
+    project_id: str
+    collage_id: str
+    collage_data: Dict[str, Any]
+
+class StitchEnhanceRequest(BaseModel):
+    project_id: str
+    user_social_token: Optional[str] = None
+    user_email: Optional[str] = None
+
+class SelectFinalScreensRequest(BaseModel):
+    project_id: str
+    screens: List[Dict[str, Any]]
+
+class GitHubCreateRepoRequest(BaseModel):
+    project_id: str
+    repo_name: Optional[str] = None
+    github_token: Optional[str] = None
+    description: Optional[str] = None
+
+class MergeBranchRequest(BaseModel):
+    project_id: str
+    branch_name: str
+    target_branch: str = "develop"
+    approved_by_user: bool = True
+    github_token: Optional[str] = None
+
+class VercelDeployRequest(BaseModel):
+    project_id: str
+    branch: str = "develop"
+    vercel_token: Optional[str] = None
+
+class VercelPromoteRequest(BaseModel):
+    project_id: str
+    preview_deployment_id: Optional[str] = None
+    vercel_token: Optional[str] = None
+
+class ConnectGithubRequest(BaseModel):
+    github_token: str
+
+class ConnectVercelRequest(BaseModel):
+    vercel_token: str
+
+class ApproveLogoRequest(BaseModel):
+    project_id: str
+    logo_id: str
+    logo_data: Dict[str, Any]
+
+class ApproveWebDesignRequest(BaseModel):
+    project_id: str
+    collage_id: str
+    collage_data: Dict[str, Any]
+    figma_url: Optional[str] = None
+
+class SelectCodingAgentRequest(BaseModel):
+    project_id: str
+    agent_id: str = "gemini" # gemini, gpt, claude, deepseek
+    model: str = "gemini-3.8-flash"
+    agent_data: Optional[Dict[str, Any]] = None
+
+class SandboxMicroservicesRequest(BaseModel):
+    project_id: str
+    github_token: Optional[str] = None
+
+class ApprovePullRequestRequest(BaseModel):
+    project_id: str
+    pr_id: Optional[str] = None
+    branch_name: str = "feature/microservices-arch"
+    target_branch: str = "develop"
+    github_token: Optional[str] = None
+
+
+
+
