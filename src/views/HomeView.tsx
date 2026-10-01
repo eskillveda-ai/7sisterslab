@@ -8,8 +8,84 @@ import { AgentCard } from '../components/shared/AgentCard';
 import { PaperCard } from '../components/shared/PaperCard';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { Sparkles, PlusCircle, ArrowRight, Play, Globe, BookOpen, Bot, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Sparkles,
+  PlusCircle,
+  ArrowRight,
+  Play,
+  Globe,
+  BookOpen,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquare,
+  FileText,
+  Presentation,
+  Music,
+  Image,
+  FileBadge,
+  Layout,
+} from 'lucide-react';
 import { translate } from '../utils/translations';
+
+const AI_STUDIOS = [
+  {
+    id: 'chat',
+    title: 'Multi-Turn Chat Studio',
+    desc: 'Cognitive reasoning and conversational intelligence with live Gemini 3+ and DeepSeek model switching.',
+    tag: 'Conversational',
+    icon: <MessageSquare size={18} className="text-teal-600 dark:text-teal-400" aria-hidden="true" />,
+    bgClass: 'bg-teal-500/10',
+  },
+  {
+    id: 'docs',
+    title: 'Chat with Docs',
+    desc: 'Deep semantic analysis and query grounding across PDFs, Word, and text documents up to 5MB.',
+    tag: 'Document QA',
+    icon: <FileText size={18} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />,
+    bgClass: 'bg-blue-500/10',
+  },
+  {
+    id: 'slides',
+    title: 'Regional Slide Decks',
+    desc: 'Generate rich presentation slide decks in Assamese, Bengali, Bodo, and other Northeast regional languages.',
+    tag: 'Presentations',
+    icon: <Presentation size={18} className="text-purple-600 dark:text-purple-400" aria-hidden="true" />,
+    bgClass: 'bg-purple-500/10',
+  },
+  {
+    id: 'resume',
+    title: 'Indic Resume Builder',
+    desc: 'Generate professional ATS-formatted bilingual CVs tailored for state exams and tech careers.',
+    tag: 'Career',
+    icon: <FileBadge size={18} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />,
+    bgClass: 'bg-emerald-500/10',
+  },
+  {
+    id: 'poster',
+    title: 'Visual Poster Design',
+    desc: 'Design community flyers, cultural festival banners, and tourism media with regional typography.',
+    tag: 'Graphics',
+    icon: <Image size={18} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />,
+    bgClass: 'bg-amber-500/10',
+  },
+  {
+    id: 'song',
+    title: 'Northeast Song & Lyrics',
+    desc: 'Compose poetic lyrics, regional ballad rhymes, and folk melody song structures.',
+    tag: 'Folk & Audio',
+    icon: <Music size={18} className="text-rose-600 dark:text-rose-400" aria-hidden="true" />,
+    bgClass: 'bg-rose-500/10',
+  },
+  {
+    id: 'carousel',
+    title: 'Social Carousel Studio',
+    desc: 'Generate 5-slide viral educational carousels with Tavily web research and social hooks.',
+    tag: 'Social Deck',
+    icon: <Layout size={18} className="text-indigo-600 dark:text-indigo-400" aria-hidden="true" />,
+    bgClass: 'bg-indigo-500/10',
+  },
+];
 
 export interface HomeViewProps {
   setActiveTab?: (tab: TabType) => void;
@@ -192,7 +268,82 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* 3. LANGUAGE R&D LAYER HIGHLIGHTS */}
+      {/* 3. 7SISTERSLABS AI STUDIO SHOWCASE SECTION */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-(--bg-surface) p-6 sm:p-8 lg:p-10 rounded-3xl border border-(--border-default) shadow-sm space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
+                <Sparkles size={13} className="shrink-0 animate-pulse" />
+                <span>Multi-Modal Sovereign Intelligence</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-(--text-primary) tracking-tight">
+                7SistersLabs AI Studio
+              </h2>
+              <p className="text-xs sm:text-sm text-(--text-secondary) mt-1 max-w-2xl leading-relaxed">
+                Autonomous task execution engines powered by Gemini 3.8 Flash & DeepSeek reasoner with native Sarvam Indic translation across all 8 Northeast regional languages.
+              </p>
+            </div>
+
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => handleNav('chat', '/chat')}
+              className="self-start sm:self-auto shrink-0 shadow-xs inline-flex items-center gap-2 font-bold text-xs"
+            >
+              <Sparkles size={15} className="shrink-0 text-(--accent)" />
+              <span>Launch Full AI Studio</span>
+              <ArrowRight size={15} className="shrink-0" />
+            </Button>
+          </div>
+
+          {/* Studios Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {AI_STUDIOS.map((studio) => (
+              <div
+                key={studio.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleNav('chat', '/chat')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleNav('chat', '/chat');
+                  }
+                }}
+                className="group p-5 rounded-2xl bg-(--bg-elevated) hover:bg-(--bg-canvas) border border-(--border-subtle) hover:border-(--secondary)/40 transition-all duration-200 hover:shadow-md cursor-pointer flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${studio.bgClass}`}>
+                      {studio.icon}
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-(--bg-surface) text-(--text-secondary) border border-(--border-default)">
+                      {studio.tag}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-(--text-primary) group-hover:text-(--secondary) transition-colors">
+                      {studio.title}
+                    </h3>
+                    <p className="text-xs text-(--text-secondary) mt-1 line-clamp-2 leading-relaxed">
+                      {studio.desc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-4 mt-4 border-t border-(--border-subtle) flex items-center justify-between text-xs font-semibold text-(--secondary) group-hover:text-(--primary) transition-colors">
+                  <span>Open Studio</span>
+                  <ArrowRight size={13} className="shrink-0 transition-transform group-hover:translate-x-1" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. LANGUAGE R&D LAYER HIGHLIGHTS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-linear-to-r from-(--primary) via-(--primary-hover) to-(--primary-active) text-white py-12 lg:py-14 px-6 sm:px-8 lg:px-10 rounded-3xl shadow-2xl relative overflow-hidden border border-(--border-subtle)">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
