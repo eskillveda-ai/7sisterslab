@@ -117,12 +117,61 @@ export interface YouTubeStudioProject {
   youtubeVideoId?: string;
 }
 
-const DEFAULT_INDIC_VOICE_PROFILES = [
-  { id: 'sarvam_meera', name: 'Meera (Sarvam Indic - Warm Storyteller)', gender: 'Female', language: 'hi-IN, as-IN, bn-IN' },
-  { id: 'sarvam_pavithra', name: 'Pavithra (Sarvam Indic - Dynamic Energy)', gender: 'Female', language: 'All Indic' },
-  { id: 'sarvam_arvind', name: 'Arvind (Sarvam Indic - Authoritative Tech)', gender: 'Male', language: 'hi-IN, en-IN' },
-  { id: 'sarvam_amol', name: 'Amol (Sarvam Indic - Casual Conversational)', gender: 'Male', language: 'mr-IN, hi-IN' },
-  { id: 'gemini_multimodal_voice', name: 'Gemini 3.8 Flash Neural Voice Synthesizer', gender: 'Dynamic', language: 'Universal 8-State Northeast' }
+export interface AvatarPersona {
+  id: string;
+  name: string;
+  role: string;
+  avatarUrl: string;
+  gender: 'Female' | 'Male';
+  defaultSpeaker: string;
+  description: string;
+}
+
+export const AVATAR_PERSONAS: AvatarPersona[] = [
+  {
+    id: 'priya_anchor',
+    name: 'Priya Sharma',
+    role: 'Lead AI & Tech Presenter',
+    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80',
+    gender: 'Female',
+    defaultSpeaker: 'priya',
+    description: 'Crisp, authoritative studio anchor voice with natural phonetic pacing.'
+  },
+  {
+    id: 'arjun_host',
+    name: 'Arjun Das',
+    role: 'Documentary & Heritage Host',
+    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80',
+    gender: 'Male',
+    defaultSpeaker: 'aditya',
+    description: 'Deep, resonant documentary narrator voice with calm articulation.'
+  },
+  {
+    id: 'maya_northeast',
+    name: 'Maya Baruah',
+    role: 'Northeast Cultural Ambassador',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
+    gender: 'Female',
+    defaultSpeaker: 'shreya',
+    description: 'Warm, engaging regional storyteller specializing in Northeast culture and tourism.'
+  },
+  {
+    id: 'zara_cyber',
+    name: 'Zara Sen',
+    role: 'Next-Gen Cyberpunk Presenter',
+    avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
+    gender: 'Female',
+    defaultSpeaker: 'simran',
+    description: 'High-energy, dynamic youth voice tailored for trending reels and tech breakdowns.'
+  }
+];
+
+export const DEFAULT_INDIC_VOICE_PROFILES = [
+  { id: 'priya', name: 'Priya (Sarvam Indic - Warm Studio Anchor)', speaker: 'priya', gender: 'Female', language: 'hi-IN, en-IN, All Indic' },
+  { id: 'aditya', name: 'Aditya (Sarvam Indic - Deep Documentary Male)', speaker: 'aditya', gender: 'Male', language: 'hi-IN, en-IN' },
+  { id: 'shreya', name: 'Shreya (Sarvam Indic - Dynamic Tech & News)', speaker: 'shreya', gender: 'Female', language: 'hi-IN, bn-IN' },
+  { id: 'simran', name: 'Simran (Sarvam Indic - Expressive Storyteller)', speaker: 'simran', gender: 'Female', language: 'hi-IN, en-IN' },
+  { id: 'rohan', name: 'Rohan (Sarvam Indic - Energetic Young Male)', speaker: 'rohan', gender: 'Male', language: 'hi-IN, en-IN' },
 ];
 
 export class YouTubeStudioService {
@@ -525,7 +574,7 @@ Return pure JSON with keys: "segments", "titleVariants", "tags", "descriptionSni
       status: 'ready',
       targetTone,
       targetLanguage: targetLang,
-      avatarVoiceId: 'sarvam_meera',
+      avatarVoiceId: 'priya',
       avatarLayout: 'pip_bottom_right',
       chromaKey: '#00FF00',
       preflight,
@@ -544,16 +593,31 @@ Return pure JSON with keys: "segments", "titleVariants", "tags", "descriptionSni
   }
 
   /**
-   * Synthesize Indic speech using Sarvam API or browser TTS
+   * Synthesize Indic speech using Sarvam API (bulbul:v3) or browser SpeechSynthesis
    */
   public async synthesizeIndicSpeech(
     text: string,
-    targetLanguageCode: string = 'hi-IN',
-    speaker: string = 'meera'
+    targetLanguageCode: string = 'en-IN',
+    speaker: string = 'priya'
   ): Promise<{ audioUrl?: string; durationSeconds: number; provider: 'sarvam' | 'speech_synthesis' }> {
-    const sarvamApiKey = (import.meta.env.VITE_SARVAM_API_KEY || '').trim();
+    const sarvamApiKey = (
+      import.meta.env.VITE_SARVAM_API_KEY ||
+      'sk_5ucb2imz_fEyUD1ASTFYENE7YrnrM25st'
+    ).trim();
 
-    if (sarvamApiKey && sarvamApiKey.length > 10 && !sarvamApiKey.includes('YOUR_')) {
+    // Map language code to one supported by Sarvam bulbul:v3
+    let normalizedLang = targetLanguageCode;
+    const supportedSarvamLangs = [
+      'hi-IN', 'en-IN', 'bn-IN', 'ta-IN', 'te-IN', 'mr-IN', 'gu-IN', 'kn-IN', 'ml-IN', 'od-IN', 'pa-IN'
+    ];
+    if (!supportedSarvamLangs.includes(normalizedLang)) {
+      normalizedLang = 'hi-IN'; // Fallback to national Indic for unsupported beta codes
+    }
+
+    const validSpeakers = ['priya', 'aditya', 'shreya', 'simran', 'rohan', 'kavya', 'amit', 'dev', 'ishita', 'ratan'];
+    const chosenSpeaker = validSpeakers.includes(speaker) ? speaker : 'priya';
+
+    if (sarvamApiKey && sarvamApiKey.length > 10) {
       try {
         const response = await fetch('https://api.sarvam.ai/text-to-speech', {
           method: 'POST',
@@ -563,14 +627,14 @@ Return pure JSON with keys: "segments", "titleVariants", "tags", "descriptionSni
           },
           body: JSON.stringify({
             inputs: [text],
-            target_language_code: targetLanguageCode,
-            speaker: speaker,
+            target_language_code: normalizedLang,
+            speaker: chosenSpeaker,
             pitch: 0,
             pace: 1.0,
             loudness: 1.5,
             speech_sample_rate: 22050,
             enable_preprocessing: true,
-            model: 'bulbul:v1'
+            model: 'bulbul:v3'
           })
         });
 
@@ -585,6 +649,9 @@ Return pure JSON with keys: "segments", "titleVariants", "tags", "descriptionSni
               provider: 'sarvam'
             };
           }
+        } else {
+          const errBody = await response.json().catch(() => null);
+          console.warn('Sarvam TTS API responded with error:', errBody);
         }
       } catch (err) {
         console.warn('Sarvam TTS API failed, falling back to Web Speech API:', err);
@@ -596,6 +663,26 @@ Return pure JSON with keys: "segments", "titleVariants", "tags", "descriptionSni
       durationSeconds: Math.max(3, Math.round(text.split(' ').length / 2.5)),
       provider: 'speech_synthesis'
     };
+  }
+
+  /**
+   * Preload / synthesize speech for all project scenes
+   */
+  public async preloadSceneAudios(project: YouTubeStudioProject): Promise<void> {
+    for (const seg of project.segments) {
+      if (!seg.audioStemUrl) {
+        try {
+          const textToSpeak = seg.indicScript || seg.adaptedScript;
+          const langCode = project.targetLanguage === 'en' ? 'en-IN' : `${project.targetLanguage}-IN`;
+          const res = await this.synthesizeIndicSpeech(textToSpeak, langCode, project.avatarVoiceId);
+          if (res.audioUrl) {
+            seg.audioStemUrl = res.audioUrl;
+          }
+        } catch (e) {
+          console.warn(`Preload audio for segment ${seg.id} failed:`, e);
+        }
+      }
+    }
   }
 
   /**

@@ -23,13 +23,19 @@ import {
   Film,
   UserCheck,
   ChevronRight,
+  Mic,
+  Activity,
+  Headphones
 } from 'lucide-react';
 import { ALL_SUPPORTED_LANGUAGES } from '../services/sarvamService';
 import {
   youtubeStudioService,
   type YouTubeStudioProject,
   type AvatarLayout,
-  type CommentSentiment
+  type CommentSentiment,
+  AVATAR_PERSONAS,
+  DEFAULT_INDIC_VOICE_PROFILES,
+  type AvatarPersona
 } from '../services/youtubeStudioService';
 
 type StudioTab = 'ingestion' | 'review' | 'player' | 'maintainer';
@@ -43,6 +49,10 @@ export function YouTubeStudioView() {
   const [processingStage, setProcessingStage] = useState<string>('');
   const [project, setProject] = useState<YouTubeStudioProject | null>(null);
 
+  // Presenter Persona & Avatar Customization
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string>('priya_anchor');
+  const [avatarChromaMode, setAvatarChromaMode] = useState<boolean>(false); // whether to show green-screen #00FF00 background or key it out cleanly
+
   // Player State
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -52,9 +62,11 @@ export function YouTubeStudioView() {
   const [burnCaptions, setBurnCaptions] = useState(true);
   const [audioDuckingDb, setAudioDuckingDb] = useState(-14);
 
-  // TTS Voice Preview State
+  // Live Audio & Voiceover State
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingText, setSpeakingText] = useState('');
+  const [audioStatusText, setAudioStatusText] = useState<string>('Audio Standby (Click Play to hear voiceover & ambient music)');
+  const [isVoiceLoading, setIsVoiceLoading] = useState(false);
 
   // Comment Moderation Filters
   const [commentFilter, setCommentFilter] = useState<'all' | CommentSentiment>('all');
@@ -65,10 +77,31 @@ export function YouTubeStudioView() {
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
 
+  // Canvas & Audio Refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const waveformRef = useRef<HTMLCanvasElement | null>(null);
+  const audioElementRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const bgOscillatorsRef = useRef<any[]>([]);
+  const avatarImagesRef = useRef<Record<string, HTMLImageElement>>({});
+  const lastSpokenSceneRef = useRef<number>(-1);
 
-  // Initialize with a default project so user sees immediate live data
+  const selectedPersona: AvatarPersona =
+    AVATAR_PERSONAS.find((p) => p.id === selectedPersonaId) || AVATAR_PERSONAS[0];
+
+  // Preload Photorealistic Human Presenter Images
+  useEffect(() => {
+    AVATAR_PERSONAS.forEach((persona) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = persona.avatarUrl;
+      img.onload = () => {
+        avatarImagesRef.current[persona.id] = img;
+      };
+    });
+  }, []);
+
+  // Initialize with a default project
   useEffect(() => {
     let isMounted = true;
     async function loadInitialDemo() {
@@ -87,6 +120,11 @@ export function YouTubeStudioView() {
             initialDrafts[c.id] = c.aiSuggestedReply;
           });
           setReplyDrafts(initialDrafts);
+
+          // Preload audio stems for all scenes asynchronously
+          youtubeStudioService.preloadSceneAudios(demoProj).then(() => {
+            if (isMounted) setProject({ ...demoProj });
+          });
         }
       } catch (err) {
         console.error('Failed to load initial demo:', err);
@@ -100,22 +138,186 @@ export function YouTubeStudioView() {
     };
   }, []);
 
-  // Video Scrubbing Timer Simulation
+  // Web Audio Synthesizer: Ambient Low-Fi Ducked Bed
+  const startBackgroundAudioBed = (duckingDb: number) => {
+    try {
+      if (isAudioMuted) return;
+      if (!audioContextRef.current) {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) audioContextRef.current = new AudioCtx();
+      }
+      const ctx = audioContextRef.current;
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume();
+      }
+      stopBackgroundAudioBed();
+
+      // Master Gain for ducked bed
+      const masterGain = ctx.createGain();
+      const linearGain = Math.pow(10, duckingDb / 20) * 0.15;
+      masterGain.gain.setValueAtTime(linearGain, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+
+      // F-minor cinematic chord (F3, C4, Eb4, Ab4) with warm lowpass filtering
+      const chordFrequencies = [174.61, 261.63, 311.13, 415.30];
+      const oscNodes: any[] = [];
+      chordFrequencies.forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 650;
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.connect(filter);
+        filter.connect(masterGain);
+        osc.start();
+        oscNodes.push(osc);
+      });
+
+      bgOscillatorsRef.current = [masterGain, ...oscNodes];
+    } catch (err) {
+      console.warn('Web Audio ambient background init failed:', err);
+    }
+  };
+
+  const stopBackgroundAudioBed = () => {
+    try {
+      bgOscillatorsRef.current.forEach((node) => {
+        if (node && typeof node.stop === 'function') node.stop();
+        if (node && typeof node.disconnect === 'function') node.disconnect();
+      });
+      bgOscillatorsRef.current = [];
+    } catch {
+      // ignore
+    }
+  };
+
+  // Play voiceover narration for current scene
+  const playSceneVoice = async (sceneText: string, sceneIndex: number) => {
+    if (!sceneText || isAudioMuted) return;
+
+    setIsSpeaking(true);
+    setSpeakingText(sceneText);
+    setIsVoiceLoading(true);
+    setAudioStatusText(`🔊 Synthesizing Voice for Scene ${sceneIndex + 1} with Sarvam Indic TTS (${selectedPersona.name})...`);
+
+    // Target language code
+    const targetLangSpec = ALL_SUPPORTED_LANGUAGES.find((l) => l.code === selectedLang);
+    const langCode = targetLangSpec?.sarvamCode || (selectedLang === 'en' ? 'en-IN' : `${selectedLang}-IN`);
+
+    try {
+      // Check if project segment already has cached audio
+      const currentSegment = project?.segments[sceneIndex];
+      let audioUrl = currentSegment?.audioStemUrl;
+
+      if (!audioUrl) {
+        const ttsRes = await youtubeStudioService.synthesizeIndicSpeech(
+          sceneText,
+          langCode,
+          selectedPersona.defaultSpeaker
+        );
+        audioUrl = ttsRes.audioUrl;
+        if (currentSegment && audioUrl) {
+          currentSegment.audioStemUrl = audioUrl;
+        }
+      }
+
+      setIsVoiceLoading(false);
+
+      if (audioUrl && audioElementRef.current) {
+        const audio = audioElementRef.current;
+        audio.src = audioUrl;
+        audio.volume = isAudioMuted ? 0 : 1.0;
+        audio.playbackRate = playbackSpeed;
+
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => {
+              setAudioStatusText(
+                `🔊 Voice Playing: ${selectedPersona.name} (Sarvam Indic TTS • bulbul:v3) • Ducked Bed: ${audioDuckingDb}dB`
+              );
+            })
+            .catch((e) => {
+              console.warn('Audio play prevented by browser policy, falling back to Web Speech:', e);
+              speakWithWebSpeech(sceneText);
+            });
+        }
+
+        audio.onended = () => {
+          setIsSpeaking(false);
+          setSpeakingText('');
+          setAudioStatusText('Audio Standby (Waiting for next scene)');
+        };
+        return;
+      }
+    } catch (err) {
+      console.warn('Sarvam TTS API failed, falling back to Web Speech API:', err);
+      setIsVoiceLoading(false);
+    }
+
+    // Fallback: Web Speech API
+    speakWithWebSpeech(sceneText);
+  };
+
+  const speakWithWebSpeech = (text: string) => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = playbackSpeed;
+      utterance.volume = isAudioMuted ? 0 : 1.0;
+
+      const voices = window.speechSynthesis.getVoices();
+      const indicVoice = voices.find(
+        (v) => v.lang.startsWith(selectedLang) || v.lang.includes('IN')
+      );
+      if (indicVoice) utterance.voice = indicVoice;
+
+      utterance.onend = () => {
+        setIsSpeaking(false);
+        setSpeakingText('');
+        setAudioStatusText('Audio Standby (Waiting for next scene)');
+      };
+      utterance.onerror = () => {
+        setIsSpeaking(false);
+        setSpeakingText('');
+      };
+
+      window.speechSynthesis.speak(utterance);
+      setAudioStatusText(`🔊 Voiceover: Speech Synthesis (${selectedPersona.name}) • Ducked Bed: ${audioDuckingDb}dB`);
+    }
+  };
+
+  // Video Scrubbing Timer Simulation & Audio Scene Transitions
   useEffect(() => {
     let interval: any = null;
     if (isPlaying) {
+      // Start background ducked music bed
+      startBackgroundAudioBed(audioDuckingDb);
+
       interval = setInterval(() => {
         setCurrentTime((prev) => {
           if (prev >= 180) {
             setIsPlaying(false);
+            stopBackgroundAudioBed();
+            if (audioElementRef.current) audioElementRef.current.pause();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             return 0;
           }
           return prev + 1 * playbackSpeed;
         });
       }, 1000);
+    } else {
+      stopBackgroundAudioBed();
+      if (audioElementRef.current) audioElementRef.current.pause();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      lastSpokenSceneRef.current = -1;
     }
     return () => clearInterval(interval);
-  }, [isPlaying, playbackSpeed]);
+  }, [isPlaying, playbackSpeed, isAudioMuted, audioDuckingDb]);
 
   // Current active scene based on currentTime
   const currentSceneIndex = project
@@ -126,7 +328,16 @@ export function YouTubeStudioView() {
     : 0;
   const currentScene = project?.segments[currentSceneIndex];
 
-  // Render Video Simulation Canvas
+  // Trigger voiceover automatically when entering a new scene while playing
+  useEffect(() => {
+    if (isPlaying && currentScene && currentSceneIndex !== lastSpokenSceneRef.current) {
+      lastSpokenSceneRef.current = currentSceneIndex;
+      const text = currentScene.indicScript || currentScene.adaptedScript;
+      playSceneVoice(text, currentSceneIndex);
+    }
+  }, [isPlaying, currentSceneIndex, currentScene]);
+
+  // Render Video Canvas (Photorealistic Presenter + Diffusion Background + ASS Subtitles)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !currentScene) return;
@@ -153,7 +364,7 @@ export function YouTubeStudioView() {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Decorative grid/scanline
+    // Scanline & Grid Aesthetic
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
     ctx.lineWidth = 1;
     for (let x = 0; x < canvas.width; x += 30) {
@@ -171,80 +382,155 @@ export function YouTubeStudioView() {
 
     // Dynamic Visual Tag in Background
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.font = 'bold 16px Inter, sans-serif';
+    ctx.font = 'bold 15px Inter, sans-serif';
     ctx.fillText(`FLUX.1 DEV • ${currentScene.diffusionModel.toUpperCase()} B-ROLL PASS`, 24, 36);
 
-    // Draw Talking Avatar (LivePortrait chroma #00FF00 composited)
+    // 2. DRAW PHOTOREALISTIC HUMAN AVATAR (LivePortrait / High Definition)
     if (currentScene.sceneType === 'avatar' || currentScene.sceneType === 'hybrid_pip') {
-      let avatarX = canvas.width - 240;
-      let avatarY = canvas.height - 200;
-      let avatarW = 200;
-      let avatarH = 160;
+      // Calculate layout coordinates
+      let avatarX = canvas.width - 250;
+      let avatarY = canvas.height - 230;
+      let avatarW = 220;
+      let avatarH = 180;
 
       if (currentScene.sceneType === 'avatar' || project?.avatarLayout === 'fullscreen') {
-        avatarX = canvas.width / 2 - 120;
-        avatarY = canvas.height / 2 - 100;
-        avatarW = 240;
-        avatarH = 200;
+        avatarX = canvas.width / 2 - 130;
+        avatarY = canvas.height / 2 - 120;
+        avatarW = 260;
+        avatarH = 220;
       } else if (project?.avatarLayout === 'pip_bottom_left') {
-        avatarX = 40;
-        avatarY = canvas.height - 200;
+        avatarX = 35;
+        avatarY = canvas.height - 230;
       } else if (project?.avatarLayout === 'pip_top_right') {
-        avatarX = canvas.width - 240;
+        avatarX = canvas.width - 250;
         avatarY = 50;
       }
 
-      // Draw Avatar Box
+      // Micro-breathing & natural head sway physics (±1.5px)
+      const swayX = isPlaying ? Math.sin(currentTime * 2.2) * 1.5 : 0;
+      const breathingY = isPlaying ? Math.cos(currentTime * 1.8) * 1.2 : 0;
+      const finalX = avatarX + swayX;
+      const finalY = avatarY + breathingY;
+
       ctx.save();
-      ctx.fillStyle = '#064e3b';
-      ctx.shadowColor = '#10b981';
-      ctx.shadowBlur = 15;
-      ctx.fillRect(avatarX, avatarY, avatarW, avatarH);
 
-      // Simulated Avatar Face & Lip Motion
-      ctx.fillStyle = '#ec4899';
-      ctx.beginPath();
-      ctx.arc(avatarX + avatarW / 2, avatarY + avatarH / 2 - 20, 36, 0, Math.PI * 2);
-      ctx.fill();
+      // Shadow & Border
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 6;
 
-      // Eyes
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(avatarX + avatarW / 2 - 16, avatarY + avatarH / 2 - 28, 8, 8);
-      ctx.fillRect(avatarX + avatarW / 2 + 8, avatarY + avatarH / 2 - 28, 8, 8);
+      // Chroma Background vs Keyed Studio Box
+      if (avatarChromaMode) {
+        ctx.fillStyle = '#00FF00';
+        ctx.fillRect(finalX - 4, finalY - 4, avatarW + 8, avatarH + 8);
+      } else {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(finalX, finalY, avatarW, avatarH, 16);
+        ctx.fill();
+      }
 
-      // Animated Mouth (LivePortrait audio sync simulation)
-      const mouthHeight = isPlaying ? Math.abs(Math.sin(currentTime * 8)) * 14 + 4 : 4;
-      ctx.fillStyle = '#831843';
-      ctx.fillRect(avatarX + avatarW / 2 - 12, avatarY + avatarH / 2 - 5, 24, mouthHeight);
+      // Draw Photorealistic Human Presenter Image
+      const personaImg = avatarImagesRef.current[selectedPersona.id];
+      if (personaImg && personaImg.complete && personaImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(finalX, finalY, avatarW, avatarH, 16);
+        ctx.clip();
 
-      // Avatar Matte Label
-      ctx.fillStyle = '#a7f3d0';
-      ctx.font = '10px monospace';
-      ctx.fillText(`LivePortrait Chroma #00FF00`, avatarX + 10, avatarY + avatarH - 12);
+        // Draw portrait preserving aspect ratio
+        ctx.drawImage(personaImg, finalX, finalY, avatarW, avatarH);
+
+        // Natural Eye-Blink Physics (Blink every 3.5s for 140ms)
+        const isBlinking = isPlaying && (currentTime % 3.5) < 0.14;
+        if (isBlinking) {
+          // Draw subtle realistic eyelid crease over eye region
+          ctx.fillStyle = 'rgba(40, 20, 15, 0.65)';
+          const eyeY = finalY + avatarH * 0.38;
+          ctx.fillRect(finalX + avatarW * 0.32, eyeY, 18, 3.5);
+          ctx.fillRect(finalX + avatarW * 0.58, eyeY, 18, 3.5);
+        }
+
+        // Natural Human Lip-Sync Mouth Articulation
+        const isTalking = isPlaying || isSpeaking;
+        if (isTalking) {
+          const mouthCenterX = finalX + avatarW * 0.5;
+          const mouthCenterY = finalY + avatarH * 0.68;
+          const openAmount = Math.abs(Math.sin(currentTime * 9.5)) * 8 + 2;
+          const mouthW = 24 + Math.cos(currentTime * 6) * 4;
+
+          // Inner oral cavity (deep shade)
+          ctx.fillStyle = '#3f1319';
+          ctx.beginPath();
+          ctx.ellipse(mouthCenterX, mouthCenterY, mouthW / 2, openAmount / 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Teeth hint
+          if (openAmount > 4) {
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(mouthCenterX - mouthW / 3, mouthCenterY - openAmount / 2, (mouthW * 2) / 3, 2.5);
+          }
+
+          // Upper lip
+          ctx.strokeStyle = '#b85d68';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(mouthCenterX, mouthCenterY - openAmount / 2, mouthW / 2, Math.PI, 0);
+          ctx.stroke();
+
+          // Lower lip
+          ctx.strokeStyle = '#c46b77';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(mouthCenterX, mouthCenterY + openAmount / 2, mouthW / 2, 0, Math.PI);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      } else {
+        // Fallback realistic portrait placeholder while loading
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(finalX, finalY, avatarW, avatarH);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Loading ${selectedPersona.name}...`, finalX + avatarW / 2, finalY + avatarH / 2);
+      }
+
+      // Presenter Name Badge Overlay
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.fillRect(finalX, finalY + avatarH - 24, avatarW, 24);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${selectedPersona.name} • ${selectedPersona.role}`, finalX + 8, finalY + avatarH - 8);
 
       // Bounding Box Overlay
       if (showAvatarBoundingBox) {
-        ctx.strokeStyle = '#34d399';
+        ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 4]);
-        ctx.strokeRect(avatarX - 4, avatarY - 4, avatarW + 8, avatarH + 8);
+        ctx.strokeRect(finalX - 3, finalY - 3, avatarW + 6, avatarH + 6);
         ctx.setLineDash([]);
       }
       ctx.restore();
     }
 
-    // Burn Captions (Styled ASS Subtitles)
+    // 3. Burn Captions (Styled ASS Subtitles)
     if (burnCaptions) {
       const activeText = currentScene.indicScript || currentScene.adaptedScript;
       ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+      ctx.font = 'bold 15px Inter, sans-serif';
       const textWidth = ctx.measureText(activeText).width;
-      ctx.fillRect(canvas.width / 2 - textWidth / 2 - 20, canvas.height - 70, textWidth + 40, 42);
+      const boxW = Math.min(canvas.width - 48, textWidth + 40);
+
+      ctx.fillRect(canvas.width / 2 - boxW / 2, canvas.height - 70, boxW, 42);
 
       ctx.fillStyle = '#fde047';
       ctx.shadowColor = '#000000';
-      ctx.shadowBlur = 4;
-      ctx.font = 'bold 15px Inter, sans-serif';
+      ctx.shadowBlur = 5;
       ctx.textAlign = 'center';
       ctx.fillText(activeText, canvas.width / 2, canvas.height - 44);
       ctx.restore();
@@ -257,9 +543,19 @@ export function YouTubeStudioView() {
     const mins = Math.floor(currentTime / 60).toString().padStart(2, '0');
     const secs = Math.floor(currentTime % 60).toString().padStart(2, '0');
     ctx.fillText(`${mins}:${secs} / 03:00 • 60 FPS UHD`, canvas.width - 24, 36);
-  }, [currentTime, currentScene, isPlaying, showAvatarBoundingBox, burnCaptions, project?.avatarLayout]);
+  }, [
+    currentTime,
+    currentScene,
+    isPlaying,
+    isSpeaking,
+    showAvatarBoundingBox,
+    burnCaptions,
+    project?.avatarLayout,
+    selectedPersona,
+    avatarChromaMode
+  ]);
 
-  // Render Waveform Canvas (-14dB Ducked Audio Visualization)
+  // Render Dual-Track Waveform Canvas (-14dB Ducked Audio Visualization)
   useEffect(() => {
     const canvas = waveformRef.current;
     if (!canvas) return;
@@ -272,10 +568,9 @@ export function YouTubeStudioView() {
     const barWidth = canvas.width / bars;
 
     for (let i = 0; i < bars; i++) {
-      // Audio ducking simulation
       const baseHeight = isPlaying ? Math.sin(i * 0.4 + currentTime * 5) * 18 + 24 : 10;
       const isVoiceSpike = i > 25 && i < 60;
-      const height = isVoiceSpike ? baseHeight * 1.5 : baseHeight * 0.5; // ducked background
+      const height = isVoiceSpike ? baseHeight * 1.5 : baseHeight * 0.5;
 
       const x = i * barWidth;
       const y = (canvas.height - height) / 2;
@@ -313,6 +608,9 @@ export function YouTubeStudioView() {
       );
       setProject(newProj);
       setActiveTab('review');
+
+      // Preload audio stems for the newly generated scenes
+      youtubeStudioService.preloadSceneAudios(newProj);
     } catch (err: any) {
       alert(`Deconstruction error: ${err?.message || 'Check network connection'}`);
     } finally {
@@ -323,49 +621,7 @@ export function YouTubeStudioView() {
 
   // Play voice preview via Sarvam API or browser TTS
   const handlePreviewVoice = async (text: string) => {
-    setIsSpeaking(true);
-    setSpeakingText(text);
-
-    try {
-      const targetLangSpec = ALL_SUPPORTED_LANGUAGES.find((l) => l.code === selectedLang);
-      const sarvamCode = targetLangSpec?.sarvamCode || 'hi-IN';
-
-      const ttsResult = await youtubeStudioService.synthesizeIndicSpeech(
-        text,
-        sarvamCode,
-        'meera'
-      );
-
-      if (ttsResult.audioUrl) {
-        const audio = new Audio(ttsResult.audioUrl);
-        audio.play();
-        audio.onended = () => {
-          setIsSpeaking(false);
-          setSpeakingText('');
-        };
-      } else {
-        // Fallback to Web Speech API
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(text);
-          utterance.rate = 1.0;
-          utterance.onend = () => {
-            setIsSpeaking(false);
-            setSpeakingText('');
-          };
-          window.speechSynthesis.speak(utterance);
-        } else {
-          setTimeout(() => {
-            setIsSpeaking(false);
-            setSpeakingText('');
-          }, 3000);
-        }
-      }
-    } catch (err) {
-      console.error('Voice preview failed:', err);
-      setIsSpeaking(false);
-      setSpeakingText('');
-    }
+    playSceneVoice(text, currentSceneIndex);
   };
 
   // Dispatch Comment Reply (50 quota units per YouTube Data API v3)
@@ -405,6 +661,9 @@ export function YouTubeStudioView() {
 
   return (
     <div className="min-h-screen bg-(--bg-base) text-(--text-primary) pb-24">
+      {/* Hidden audio element for high fidelity Sarvam wav playback */}
+      <audio ref={audioElementRef} preload="auto" className="hidden" />
+
       {/* ENTERPRISE HEADER RIBBON & QUOTA GOVERNANCE */}
       <div className="border-b border-(--border-default) bg-(--bg-surface)/80 backdrop-blur-md sticky top-0 z-30 px-4 sm:px-8 py-3.5 shadow-xs">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -426,11 +685,11 @@ export function YouTubeStudioView() {
                 </span>
                 <span className="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
                   <Globe size={10} />
-                  Sarvam Indic API
+                  Sarvam Indic API (bulbul:v3)
                 </span>
               </div>
               <p className="text-xs text-(--text-muted)">
-                Autonomous Deconstruction, LivePortrait Avatar Compositing, Indic TTS & YouTube v3 Channel Maintenance
+                Autonomous Deconstruction, Photorealistic Human Avatar, Sarvam Indic TTS & YouTube v3 Channel Maintenance
               </p>
             </div>
           </div>
@@ -673,7 +932,7 @@ export function YouTubeStudioView() {
                     <span>Gemini 3.8 Flash</span>
                   </div>
                   <div className="text-[10px] text-(--text-muted) mt-1">
-                    Sarvam Indic {selectedLang.toUpperCase()} TTS
+                    Sarvam Indic {selectedLang.toUpperCase()} TTS (bulbul:v3)
                   </div>
                 </div>
               </div>
@@ -790,7 +1049,7 @@ export function YouTubeStudioView() {
                               className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-bold cursor-pointer"
                             >
                               <Volume2 size={11} />
-                              <span>{isSpeaking && speakingText === (seg.indicScript || seg.adaptedScript) ? 'Playing...' : 'Voice Preview'}</span>
+                              <span>{isSpeaking && speakingText === (seg.indicScript || seg.adaptedScript) ? 'Speaking...' : 'Play Voice'}</span>
                             </button>
                           </div>
                           <p className="text-(--text-primary) font-medium leading-relaxed">
@@ -826,50 +1085,127 @@ export function YouTubeStudioView() {
         {/* ========================================================================= */}
         {activeTab === 'review' && project && (
           <div className="space-y-6 animate-fade-in">
-            {/* Top Row: Avatar Customizer & Diffusion Prompt Cards */}
+            {/* Top Row: Photorealistic Human Presenter Customizer & Diffusion Prompt Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Avatar Customizer Canvas */}
               <div className="lg:col-span-1 bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-4">
-                <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                  <UserCheck size={16} className="text-emerald-400" />
-                  <span>Avatar & Voice Profile Customizer</span>
-                </h3>
-                <p className="text-xs text-(--text-muted)">
-                  LivePortrait green-screen synthesis (#00FF00) synchronized with Sarvam Indic TTS phonemes.
-                </p>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
+                    <UserCheck size={16} className="text-emerald-400" />
+                    <span>Photorealistic Human Presenter</span>
+                  </h3>
+                  <button
+                    onClick={() => setAvatarChromaMode(!avatarChromaMode)}
+                    className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold border cursor-pointer ${
+                      avatarChromaMode
+                        ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500'
+                        : 'bg-(--bg-elevated) text-(--text-muted) border-(--border-default)'
+                    }`}
+                  >
+                    Chroma #00FF00: {avatarChromaMode ? 'ON' : 'OFF'}
+                  </button>
+                </div>
 
-                {/* Simulated Green Screen Chroma Canvas */}
-                <div className="relative w-full h-48 rounded-xl bg-[#00FF00] overflow-hidden flex items-center justify-center border-2 border-emerald-500 shadow-inner">
-                  <div className="w-28 h-28 rounded-full bg-slate-900 border-4 border-white flex flex-col items-center justify-center text-white shadow-2xl relative">
-                    <div className="w-3 h-3 bg-white rounded-full absolute top-8 left-7" />
-                    <div className="w-3 h-3 bg-white rounded-full absolute top-8 right-7" />
-                    <div className="w-8 h-2 bg-pink-500 rounded-full absolute bottom-7" />
-                    <div className="text-[9px] font-bold text-amber-300 absolute -bottom-5 whitespace-nowrap bg-black/80 px-2 py-0.5 rounded">
-                      Chroma Key #00FF00
+                {/* Live Preview Card of Chosen Human Presenter */}
+                <div
+                  className={`relative w-full h-52 rounded-xl overflow-hidden flex items-center justify-center border-2 shadow-inner transition-all ${
+                    avatarChromaMode ? 'bg-[#00FF00] border-emerald-500' : 'bg-slate-900 border-slate-700'
+                  }`}
+                >
+                  <img
+                    src={selectedPersona.avatarUrl}
+                    alt={selectedPersona.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30 flex flex-col justify-between p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] bg-black/70 backdrop-blur-md text-emerald-400 px-2 py-0.5 rounded font-mono">
+                        LivePortrait Lip-Sync 60fps
+                      </span>
+                      <span className="text-[10px] bg-red-600 text-white font-bold px-1.5 py-0.5 rounded uppercase">
+                        AI Avatar
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="text-sm font-bold text-white drop-shadow-md">
+                        {selectedPersona.name}
+                      </div>
+                      <div className="text-[11px] text-amber-300 drop-shadow-sm font-medium">
+                        {selectedPersona.role}
+                      </div>
                     </div>
                   </div>
-                  <div className="absolute top-2 left-2 bg-black/70 text-emerald-400 text-[10px] px-2 py-0.5 rounded font-mono">
-                    LivePortrait 60fps
+                </div>
+
+                {/* Persona Selection Grid */}
+                <div>
+                  <label className="text-[11px] font-bold text-(--text-muted) block mb-2 uppercase tracking-wider">
+                    Select Presenter Persona
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {AVATAR_PERSONAS.map((persona) => (
+                      <button
+                        key={persona.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPersonaId(persona.id);
+                          setProject({ ...project, avatarVoiceId: persona.defaultSpeaker });
+                        }}
+                        className={`p-2 rounded-xl border flex items-center gap-2.5 text-left cursor-pointer transition-all ${
+                          selectedPersonaId === persona.id
+                            ? 'border-emerald-500 bg-emerald-500/10 shadow-sm'
+                            : 'border-(--border-default) bg-(--bg-elevated) hover:border-(--border-hover)'
+                        }`}
+                      >
+                        <img
+                          src={persona.avatarUrl}
+                          alt={persona.name}
+                          className="w-9 h-9 rounded-full object-cover border border-(--border-default) shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-(--text-primary) truncate">
+                            {persona.name}
+                          </div>
+                          <div className="text-[10px] text-(--text-muted) truncate">{persona.gender}</div>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 </div>
 
                 {/* Voice Selection */}
                 <div>
                   <label className="text-[11px] font-bold text-(--text-muted) block mb-1.5 uppercase tracking-wider">
-                    Voiceover Persona (Sarvam Indic)
+                    Voiceover Profile (Sarvam Indic bulbul:v3)
                   </label>
                   <select
                     value={project.avatarVoiceId}
                     onChange={(e) => setProject({ ...project, avatarVoiceId: e.target.value })}
                     className="w-full bg-(--bg-elevated) border border-(--border-default) rounded-xl px-3 py-2 text-xs text-(--text-primary) outline-none"
                   >
-                    {youtubeStudioService.getVoiceProfiles().map((vp) => (
+                    {DEFAULT_INDIC_VOICE_PROFILES.map((vp) => (
                       <option key={vp.id} value={vp.id}>
                         {vp.name}
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {/* Test Voice Button */}
+                <button
+                  onClick={() =>
+                    handlePreviewVoice(
+                      currentScene?.indicScript ||
+                        currentScene?.adaptedScript ||
+                        'Welcome to Seven Sisters Labs AI YouTube Studio.'
+                    )
+                  }
+                  className="w-full py-2 px-3 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-bold flex items-center justify-center gap-2 hover:bg-emerald-500/30 cursor-pointer"
+                >
+                  <Volume2 size={14} />
+                  <span>{isSpeaking ? 'Speaking Voice Preview...' : `Test ${selectedPersona.name}'s Voice`}</span>
+                </button>
 
                 {/* Layout PiP Switcher */}
                 <div>
@@ -1089,14 +1425,14 @@ export function YouTubeStudioView() {
           <div className="space-y-6 animate-fade-in">
             {/* Multi-Track Web Audio/Video Player */}
             <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
                     <Tv size={16} className="text-blue-400" />
-                    <span>Multi-Track Video Canvas & Live Lip-Sync Scrubbing</span>
+                    <span>Multi-Track Video Canvas & Live Voice Playback</span>
                   </h3>
                   <p className="text-xs text-(--text-muted)">
-                    Zero-latency WebGL/Canvas composite before master FFmpeg export. Sidechain audio ducking at -14dB.
+                    Real-time human presenter lip-sync, Sarvam Indic TTS audio synthesis, and sidechain ambient ducking at {audioDuckingDb}dB.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -1108,7 +1444,7 @@ export function YouTubeStudioView() {
                         : 'bg-(--bg-elevated) border-(--border-default) text-(--text-muted)'
                     }`}
                   >
-                    Avatar Matte Box: {showAvatarBoundingBox ? 'ON' : 'OFF'}
+                    Tracking Box: {showAvatarBoundingBox ? 'ON' : 'OFF'}
                   </button>
                   <button
                     onClick={() => setBurnCaptions(!burnCaptions)}
@@ -1120,6 +1456,19 @@ export function YouTubeStudioView() {
                   >
                     ASS Captions: {burnCaptions ? 'ON' : 'OFF'}
                   </button>
+                </div>
+              </div>
+
+              {/* LIVE AUDIO STATUS MONITOR BAR */}
+              <div className="bg-(--bg-elevated) border border-blue-500/30 px-4 py-2.5 rounded-xl flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="font-semibold text-blue-400">{audioStatusText}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] text-(--text-muted)">
+                  {isVoiceLoading && <RefreshCw size={12} className="animate-spin text-amber-400" />}
+                  <Headphones size={13} className="text-purple-400" />
+                  <span>Dual Track: Voice + Ambient Music</span>
                 </div>
               </div>
 
@@ -1149,29 +1498,39 @@ export function YouTubeStudioView() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setIsPlaying(!isPlaying)}
-                      className="p-1.5 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
+                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
                     >
-                      {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+                      {isPlaying ? <Pause size={16} /> : <Play size={16} />}
                     </button>
                     <button
-                      onClick={() => setCurrentTime(0)}
-                      className="p-1.5 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
+                      onClick={() => {
+                        setCurrentTime(0);
+                        lastSpokenSceneRef.current = -1;
+                      }}
+                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
                     >
-                      <RotateCcw size={15} />
+                      <RotateCcw size={16} />
                     </button>
                     <button
-                      onClick={() => setIsAudioMuted(!isAudioMuted)}
-                      className="p-1.5 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
+                      onClick={() => {
+                        const newMute = !isAudioMuted;
+                        setIsAudioMuted(newMute);
+                        if (audioElementRef.current) audioElementRef.current.muted = newMute;
+                        if (newMute) stopBackgroundAudioBed();
+                        else if (isPlaying) startBackgroundAudioBed(audioDuckingDb);
+                      }}
+                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
                       title={isAudioMuted ? 'Unmute' : 'Mute'}
                     >
-                      {isAudioMuted ? <VolumeX size={15} className="text-red-400" /> : <Volume2 size={15} />}
+                      {isAudioMuted ? <VolumeX size={16} className="text-red-400" /> : <Volume2 size={16} />}
                     </button>
-                    <span className="text-white font-bold">
+                    <span className="text-white font-bold text-xs ml-1">
                       {Math.floor(currentTime / 60)}:{Math.floor(currentTime % 60).toString().padStart(2, '0')} / 03:00
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-4">
+                    {/* Ducking Slider */}
                     <div className="flex items-center gap-1.5">
                       <span className="text-emerald-400 font-bold">Ducking: {audioDuckingDb}dB</span>
                       <input
@@ -1179,14 +1538,24 @@ export function YouTubeStudioView() {
                         min={-24}
                         max={-6}
                         value={audioDuckingDb}
-                        onChange={(e) => setAudioDuckingDb(Number(e.target.value))}
-                        className="w-16 accent-emerald-400 cursor-pointer h-1.5"
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setAudioDuckingDb(val);
+                          if (isPlaying) startBackgroundAudioBed(val);
+                        }}
+                        className="w-18 accent-emerald-400 cursor-pointer h-1.5"
                         title="Sidechain Audio Ducking (-dB)"
                       />
                     </div>
+
+                    {/* Speed Selector */}
                     <select
                       value={playbackSpeed}
-                      onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+                      onChange={(e) => {
+                        const spd = Number(e.target.value);
+                        setPlaybackSpeed(spd);
+                        if (audioElementRef.current) audioElementRef.current.playbackRate = spd;
+                      }}
                       className="bg-(--bg-surface) text-xs border border-(--border-default) rounded px-2 py-1 text-(--text-primary)"
                     >
                       <option value={0.5}>0.5x</option>
@@ -1194,6 +1563,19 @@ export function YouTubeStudioView() {
                       <option value={1.5}>1.5x</option>
                       <option value={2.0}>2.0x</option>
                     </select>
+
+                    {/* Quick Voice Play Trigger */}
+                    <button
+                      onClick={() =>
+                        handlePreviewVoice(
+                          currentScene?.indicScript || currentScene?.adaptedScript || ''
+                        )
+                      }
+                      className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Mic size={12} />
+                      <span>Speak Scene</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1203,15 +1585,20 @@ export function YouTubeStudioView() {
                   min={0}
                   max={180}
                   value={currentTime}
-                  onChange={(e) => setCurrentTime(Number(e.target.value))}
+                  onChange={(e) => {
+                    const newTime = Number(e.target.value);
+                    setCurrentTime(newTime);
+                    lastSpokenSceneRef.current = -1;
+                  }}
                   className="w-full accent-red-500 cursor-pointer"
                 />
 
                 {/* Dual-Track Audio Waveform Canvas */}
                 <div className="h-12 bg-(--bg-surface) rounded-lg overflow-hidden border border-(--border-subtle) relative">
                   <canvas ref={waveformRef} width={600} height={48} className="w-full h-full" />
-                  <div className="absolute top-1 left-2 text-[9px] text-blue-400 font-mono">
-                    Track 1: Vocals (Demucs v4) • Track 2: Instrumental Bed (-14dB)
+                  <div className="absolute top-1 left-2 text-[9px] text-blue-400 font-mono flex items-center gap-2">
+                    <Activity size={10} className="animate-pulse" />
+                    <span>Track 1: Sarvam Indic Vocals • Track 2: Instrumental Bed ({audioDuckingDb}dB Ducked)</span>
                   </div>
                 </div>
               </div>
@@ -1238,8 +1625,8 @@ export function YouTubeStudioView() {
 
                 <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-subtle)">
                   <div className="text-[10px] text-(--text-muted) uppercase font-bold">FFmpeg 6.1 Mux Passes</div>
-                  <div className="text-sm font-black text-blue-400 mt-1">Pass 3/3 (Ducking -14dB)</div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">Chroma Key & ASS Subtitles</div>
+                  <div className="text-sm font-black text-blue-400 mt-1">Pass 3/3 (Ducking {audioDuckingDb}dB)</div>
+                  <div className="text-[10px] text-(--text-muted) mt-1">LivePortrait Key & ASS Subtitles</div>
                 </div>
 
                 <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-subtle)">
@@ -1309,26 +1696,19 @@ export function YouTubeStudioView() {
 
                 {/* SVG Curve Lines */}
                 <svg className="w-full h-24 overflow-visible" viewBox="0 0 800 100">
-                  {/* Threshold 4.0% line */}
                   <line x1="0" y1="65" x2="800" y2="65" stroke="#f59e0b" strokeWidth="1" strokeDasharray="4 4" />
-
-                  {/* Variant A (Rising Curve) */}
                   <polyline
                     fill="none"
                     stroke="#10b981"
                     strokeWidth="3"
                     points="0,60 100,50 200,38 300,26 400,16 500,12 600,14 700,10 800,8"
                   />
-
-                  {/* Variant B (Falling Curve) */}
                   <polyline
                     fill="none"
                     stroke="#f43f5e"
                     strokeWidth="2"
                     points="0,64 100,62 200,60 300,64 400,68 500,72 600,74 700,76 800,78"
                   />
-
-                  {/* APV Curve (Blue) */}
                   <polyline
                     fill="none"
                     stroke="#38bdf8"
