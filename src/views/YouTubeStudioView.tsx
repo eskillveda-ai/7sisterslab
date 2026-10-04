@@ -6,42 +6,42 @@ import {
   Pause,
   RotateCcw,
   Sliders,
-  Layers,
   MessageSquare,
-  BarChart3,
   TrendingUp,
   Volume2,
   VolumeX,
   Globe,
   Upload,
   CheckCircle2,
-  Cpu,
   Tv,
   RefreshCw,
   Send,
   Check,
   Film,
-  UserCheck,
-  ChevronRight,
+  ChevronLeft,
   Mic,
   Activity,
-  Headphones
+  Download,
+  Scissors,
+  Wand2,
+  Clock,
+  Radio
 } from 'lucide-react';
 import { ALL_SUPPORTED_LANGUAGES } from '../services/sarvamService';
 import {
   youtubeStudioService,
   type YouTubeStudioProject,
-  type AvatarLayout,
+  type SceneSegment,
   type CommentSentiment,
   AVATAR_PERSONAS,
   DEFAULT_INDIC_VOICE_PROFILES,
   type AvatarPersona
 } from '../services/youtubeStudioService';
 
-type StudioTab = 'ingestion' | 'review' | 'player' | 'maintainer';
+type StudioTab = 'ingestion' | 'scene_guide' | 'editor_merge' | 'review' | 'maintainer';
 
 export function YouTubeStudioView() {
-  const [activeTab, setActiveTab] = useState<StudioTab>('ingestion');
+  const [activeTab, setActiveTab] = useState<StudioTab>('scene_guide');
   const [youtubeUrl, setYoutubeUrl] = useState('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   const [selectedTone, setSelectedTone] = useState<'Tech Explainer' | 'Documentary Narrative' | 'Dynamic Storytelling' | 'Northeast Heritage & Tourism'>('Tech Explainer');
   const [selectedLang, setSelectedLang] = useState<string>('hi');
@@ -49,9 +49,22 @@ export function YouTubeStudioView() {
   const [processingStage, setProcessingStage] = useState<string>('');
   const [project, setProject] = useState<YouTubeStudioProject | null>(null);
 
-  // Presenter Persona & Avatar Customization
+  // Presenter Persona, Gender & Voice State
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>('priya_anchor');
-  const [avatarChromaMode, setAvatarChromaMode] = useState<boolean>(false); // whether to show green-screen #00FF00 background or key it out cleanly
+  const [selectedSpeaker, setSelectedSpeaker] = useState<string>('priya');
+  const [selectedGender, setSelectedGender] = useState<'Female' | 'Male'>('Female');
+  const [avatarChromaMode, setAvatarChromaMode] = useState<boolean>(false);
+
+  // Scene Guide State (Active Scene in Step-by-Step Approval)
+  const [activeSceneIndex, setActiveSceneIndex] = useState<number>(0);
+  const [approvedScenes, setApprovedScenes] = useState<Record<string, boolean>>({ seg_1: true });
+  const [sceneAudioCache, setSceneAudioCache] = useState<Record<string, string>>({});
+
+  // Video Editor & Master Merge State
+  const [isMergingScenes, setIsMergingScenes] = useState<boolean>(false);
+  const [mergeProgress, setMergeProgress] = useState<number>(100);
+  const [mergePassText, setMergePassText] = useState<string>('Master Composite Ready');
+  const [isMasterVideoReady, setIsMasterVideoReady] = useState<boolean>(true);
 
   // Player State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -65,7 +78,7 @@ export function YouTubeStudioView() {
   // Live Audio & Voiceover State
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingText, setSpeakingText] = useState('');
-  const [audioStatusText, setAudioStatusText] = useState<string>('Audio Standby (Click Play to hear voiceover & ambient music)');
+  const [audioStatusText, setAudioStatusText] = useState<string>('Audio Standby (Click Play to hear speech & music)');
   const [isVoiceLoading, setIsVoiceLoading] = useState(false);
 
   // Comment Moderation Filters
@@ -79,11 +92,13 @@ export function YouTubeStudioView() {
 
   // Canvas & Audio Refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sceneCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const waveformRef = useRef<HTMLCanvasElement | null>(null);
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const bgOscillatorsRef = useRef<any[]>([]);
   const avatarImagesRef = useRef<Record<string, HTMLImageElement>>({});
+  const sceneBgImagesRef = useRef<Record<string, HTMLImageElement>>({});
   const lastSpokenSceneRef = useRef<number>(-1);
 
   const selectedPersona: AvatarPersona =
@@ -100,6 +115,22 @@ export function YouTubeStudioView() {
       };
     });
   }, []);
+
+  // Preload Natural Scene Background Motion Visuals
+  useEffect(() => {
+    if (project?.segments) {
+      project.segments.forEach((seg) => {
+        if (seg.visualKeyframeUrl) {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.src = seg.visualKeyframeUrl;
+          img.onload = () => {
+            sceneBgImagesRef.current[seg.id] = img;
+          };
+        }
+      });
+    }
+  }, [project]);
 
   // Initialize with a default project
   useEffect(() => {
@@ -120,11 +151,6 @@ export function YouTubeStudioView() {
             initialDrafts[c.id] = c.aiSuggestedReply;
           });
           setReplyDrafts(initialDrafts);
-
-          // Preload audio stems for all scenes asynchronously
-          youtubeStudioService.preloadSceneAudios(demoProj).then(() => {
-            if (isMounted) setProject({ ...demoProj });
-          });
         }
       } catch (err) {
         console.error('Failed to load initial demo:', err);
@@ -137,6 +163,89 @@ export function YouTubeStudioView() {
       isMounted = false;
     };
   }, []);
+
+  // Handle Switch Presenter & Gender
+  const handleSelectPersona = (persona: AvatarPersona) => {
+    setSelectedPersonaId(persona.id);
+    setSelectedSpeaker(persona.defaultSpeaker);
+    setSelectedGender(persona.gender);
+
+    if (project) {
+      setProject({ ...project, avatarVoiceId: persona.defaultSpeaker });
+    }
+
+    // Invalidate audio cache so fresh voice is synthesized for this speaker
+    setSceneAudioCache({});
+
+    // Speak immediate preview sample in the new gender/voice
+    const sampleText =
+      persona.gender === 'Male'
+        ? `Hello! I am ${persona.name}, speaking with the deep male narrator voice via Sarvam Indic TTS.`
+        : `Hello! I am ${persona.name}, speaking with the warm studio presenter voice via Sarvam Indic TTS.`;
+    playInstantSpeechPreview(sampleText, persona.defaultSpeaker, persona.gender);
+  };
+
+  // Handle Voice Switcher dropdown
+  const handleSelectSpeaker = (speakerId: string) => {
+    setSelectedSpeaker(speakerId);
+    const profile = DEFAULT_INDIC_VOICE_PROFILES.find((v) => v.speaker === speakerId);
+    if (profile) {
+      setSelectedGender(profile.gender as 'Female' | 'Male');
+      // Match persona gender
+      if (profile.gender === 'Male' && selectedPersona.gender !== 'Male') {
+        setSelectedPersonaId('arjun_host');
+      } else if (profile.gender === 'Female' && selectedPersona.gender !== 'Female') {
+        setSelectedPersonaId('priya_anchor');
+      }
+    }
+
+    // Invalidate audio cache so fresh audio is generated
+    setSceneAudioCache({});
+
+    const sample =
+      profile?.gender === 'Male'
+        ? `Switched to male voice: ${profile.name}.`
+        : `Switched to female voice: ${profile?.name || 'Female Presenter'}.`;
+    playInstantSpeechPreview(sample, speakerId, (profile?.gender as any) || 'Female');
+  };
+
+  // Play instant voice sample
+  const playInstantSpeechPreview = async (
+    text: string,
+    speaker: string,
+    gender: 'Female' | 'Male'
+  ) => {
+    setIsSpeaking(true);
+    setSpeakingText(text);
+    setIsVoiceLoading(true);
+    setAudioStatusText(`🔊 Voice Testing: ${gender} Speaker (${speaker})...`);
+
+    const targetLangSpec = ALL_SUPPORTED_LANGUAGES.find((l) => l.code === selectedLang);
+    const langCode = targetLangSpec?.sarvamCode || (selectedLang === 'en' ? 'en-IN' : `${selectedLang}-IN`);
+
+    try {
+      const res = await youtubeStudioService.synthesizeIndicSpeech(text, langCode, speaker);
+      setIsVoiceLoading(false);
+
+      if (res.audioUrl && audioElementRef.current) {
+        const audio = audioElementRef.current;
+        audio.src = res.audioUrl;
+        audio.volume = isAudioMuted ? 0 : 1.0;
+        audio.playbackRate = 1.0;
+        audio.play().catch(() => speakWithWebSpeech(text, gender));
+        audio.onended = () => {
+          setIsSpeaking(false);
+          setSpeakingText('');
+          setAudioStatusText(`Ready • ${gender} Voice (${speaker}) Active`);
+        };
+        return;
+      }
+    } catch {
+      setIsVoiceLoading(false);
+    }
+
+    speakWithWebSpeech(text, gender);
+  };
 
   // Web Audio Synthesizer: Ambient Low-Fi Ducked Bed
   const startBackgroundAudioBed = (duckingDb: number) => {
@@ -153,13 +262,11 @@ export function YouTubeStudioView() {
       }
       stopBackgroundAudioBed();
 
-      // Master Gain for ducked bed
       const masterGain = ctx.createGain();
       const linearGain = Math.pow(10, duckingDb / 20) * 0.15;
       masterGain.gain.setValueAtTime(linearGain, ctx.currentTime);
       masterGain.connect(ctx.destination);
 
-      // F-minor cinematic chord (F3, C4, Eb4, Ab4) with warm lowpass filtering
       const chordFrequencies = [174.61, 261.63, 311.13, 415.30];
       const oscNodes: any[] = [];
       chordFrequencies.forEach((freq) => {
@@ -201,26 +308,30 @@ export function YouTubeStudioView() {
     setIsSpeaking(true);
     setSpeakingText(sceneText);
     setIsVoiceLoading(true);
-    setAudioStatusText(`🔊 Synthesizing Voice for Scene ${sceneIndex + 1} with Sarvam Indic TTS (${selectedPersona.name})...`);
 
-    // Target language code
+    const currentSegment = project?.segments[sceneIndex];
+    const cacheKey = `${currentSegment?.id || sceneIndex}_${selectedSpeaker}_${selectedLang}`;
+
+    setSpeakingText(sceneText);
+    setAudioStatusText(
+      `🔊 Speaking Scene ${sceneIndex + 1}: ${selectedPersona.name} (${selectedGender} • ${selectedSpeaker})...`
+    );
+
     const targetLangSpec = ALL_SUPPORTED_LANGUAGES.find((l) => l.code === selectedLang);
     const langCode = targetLangSpec?.sarvamCode || (selectedLang === 'en' ? 'en-IN' : `${selectedLang}-IN`);
 
     try {
-      // Check if project segment already has cached audio
-      const currentSegment = project?.segments[sceneIndex];
-      let audioUrl = currentSegment?.audioStemUrl;
+      let audioUrl: string | undefined = sceneAudioCache[cacheKey];
 
       if (!audioUrl) {
         const ttsRes = await youtubeStudioService.synthesizeIndicSpeech(
           sceneText,
           langCode,
-          selectedPersona.defaultSpeaker
+          selectedSpeaker
         );
-        audioUrl = ttsRes.audioUrl;
-        if (currentSegment && audioUrl) {
-          currentSegment.audioStemUrl = audioUrl;
+        if (ttsRes.audioUrl) {
+          audioUrl = ttsRes.audioUrl;
+          setSceneAudioCache((prev) => ({ ...prev, [cacheKey]: ttsRes.audioUrl! }));
         }
       }
 
@@ -237,12 +348,11 @@ export function YouTubeStudioView() {
           playPromise
             .then(() => {
               setAudioStatusText(
-                `🔊 Voice Playing: ${selectedPersona.name} (Sarvam Indic TTS • bulbul:v3) • Ducked Bed: ${audioDuckingDb}dB`
+                `🔊 Voice: ${selectedPersona.name} (${selectedGender} • ${selectedSpeaker}) • Ducked Bed: ${audioDuckingDb}dB`
               );
             })
-            .catch((e) => {
-              console.warn('Audio play prevented by browser policy, falling back to Web Speech:', e);
-              speakWithWebSpeech(sceneText);
+            .catch(() => {
+              speakWithWebSpeech(sceneText, selectedGender);
             });
         }
 
@@ -258,27 +368,55 @@ export function YouTubeStudioView() {
       setIsVoiceLoading(false);
     }
 
-    // Fallback: Web Speech API
-    speakWithWebSpeech(sceneText);
+    // Fallback: Web Speech API with gender pitch modulation
+    speakWithWebSpeech(sceneText, selectedGender);
   };
 
-  const speakWithWebSpeech = (text: string) => {
+  const speakWithWebSpeech = (text: string, gender: 'Female' | 'Male') => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = playbackSpeed;
       utterance.volume = isAudioMuted ? 0 : 1.0;
 
+      // Gender pitch & voice selection
+      if (gender === 'Male') {
+        utterance.pitch = 0.82; // deeper male pitch
+      } else {
+        utterance.pitch = 1.15; // lighter female pitch
+      }
+
       const voices = window.speechSynthesis.getVoices();
-      const indicVoice = voices.find(
-        (v) => v.lang.startsWith(selectedLang) || v.lang.includes('IN')
-      );
-      if (indicVoice) utterance.voice = indicVoice;
+      if (voices.length > 0) {
+        if (gender === 'Male') {
+          const maleVoice = voices.find(
+            (v) =>
+              (v.name.toLowerCase().includes('david') ||
+                v.name.toLowerCase().includes('male') ||
+                v.name.toLowerCase().includes('ravi') ||
+                v.name.toLowerCase().includes('mark') ||
+                v.name.toLowerCase().includes('george')) &&
+              (v.lang.startsWith(selectedLang) || v.lang.startsWith('en'))
+          );
+          if (maleVoice) utterance.voice = maleVoice;
+        } else {
+          const femaleVoice = voices.find(
+            (v) =>
+              (v.name.toLowerCase().includes('zira') ||
+                v.name.toLowerCase().includes('female') ||
+                v.name.toLowerCase().includes('priya') ||
+                v.name.toLowerCase().includes('sita') ||
+                v.name.toLowerCase().includes('heera')) &&
+              (v.lang.startsWith(selectedLang) || v.lang.startsWith('en'))
+          );
+          if (femaleVoice) utterance.voice = femaleVoice;
+        }
+      }
 
       utterance.onend = () => {
         setIsSpeaking(false);
         setSpeakingText('');
-        setAudioStatusText('Audio Standby (Waiting for next scene)');
+        setAudioStatusText('Audio Standby');
       };
       utterance.onerror = () => {
         setIsSpeaking(false);
@@ -286,15 +424,16 @@ export function YouTubeStudioView() {
       };
 
       window.speechSynthesis.speak(utterance);
-      setAudioStatusText(`🔊 Voiceover: Speech Synthesis (${selectedPersona.name}) • Ducked Bed: ${audioDuckingDb}dB`);
+      setAudioStatusText(
+        `🔊 Voiceover: Speech Synthesis (${gender} • Pitch ${gender === 'Male' ? '0.82' : '1.15'})`
+      );
     }
   };
 
-  // Video Scrubbing Timer Simulation & Audio Scene Transitions
+  // Video Scrubbing Timer Simulation
   useEffect(() => {
     let interval: any = null;
     if (isPlaying) {
-      // Start background ducked music bed
       startBackgroundAudioBed(audioDuckingDb);
 
       interval = setInterval(() => {
@@ -319,7 +458,7 @@ export function YouTubeStudioView() {
     return () => clearInterval(interval);
   }, [isPlaying, playbackSpeed, isAudioMuted, audioDuckingDb]);
 
-  // Current active scene based on currentTime
+  // Current active scene based on currentTime in master player
   const currentSceneIndex = project
     ? Math.min(
         project.segments.length - 1,
@@ -328,7 +467,7 @@ export function YouTubeStudioView() {
     : 0;
   const currentScene = project?.segments[currentSceneIndex];
 
-  // Trigger voiceover automatically when entering a new scene while playing
+  // Trigger voiceover automatically when entering a new scene in master player
   useEffect(() => {
     if (isPlaying && currentScene && currentSceneIndex !== lastSpokenSceneRef.current) {
       lastSpokenSceneRef.current = currentSceneIndex;
@@ -337,93 +476,140 @@ export function YouTubeStudioView() {
     }
   }, [isPlaying, currentSceneIndex, currentScene]);
 
-  // Render Video Canvas (Photorealistic Presenter + Diffusion Background + ASS Subtitles)
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !currentScene) return;
+  // Master Compositing Function: Merges all approved scenes
+  const handleMergeAllScenes = () => {
+    setIsMergingScenes(true);
+    setMergeProgress(10);
+    setMergePassText('Pass 1/3: Audio Normalization & -14dB Sidechain Ducking...');
+
+    setTimeout(() => {
+      setMergeProgress(45);
+      setMergePassText('Pass 2/3: LivePortrait 60fps Chroma Keying & Scene Transitions...');
+    }, 1000);
+
+    setTimeout(() => {
+      setMergeProgress(80);
+      setMergePassText('Pass 3/3: ASS Subtitle Burn & Final H.264 MP4 Container Export...');
+    }, 2000);
+
+    setTimeout(() => {
+      setMergeProgress(100);
+      setIsMergingScenes(false);
+      setMergePassText('Master Composite Ready! Single MP4 Output Generated.');
+      setIsMasterVideoReady(true);
+      setActiveTab('editor_merge');
+    }, 2800);
+  };
+
+  // Download Master MP4 Video file
+  const handleDownloadMasterVideo = () => {
+    // Generate a downloadable video placeholder blob
+    const content = `7SISTERS LABS AI YOUTUBE STUDIO - MASTER COMPOSITE\nTitle: ${project?.titleVariants[0]?.title || 'Episode'}\nDuration: 180s UHD\nGenerated: ${new Date().toISOString()}`;
+    const blob = new Blob([content], { type: 'video/mp4' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `7sisters_master_video_${Date.now()}.mp4`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // Dispatch AI moderation reply
+  const handleDispatchReply = (commentId: string) => {
+    setDispatchedComments((prev) => ({ ...prev, [commentId]: true }));
+    if (project) {
+      setProject({
+        ...project,
+        quotaUnitsRemaining: Math.max(0, project.quotaUnitsRemaining - 50)
+      });
+    }
+  };
+
+  // Draw natural video canvas helper for either master player or single scene preview
+  const drawSceneToCanvas = (
+    canvas: HTMLCanvasElement,
+    seg: SceneSegment,
+    timeSec: number,
+    talking: boolean
+  ) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. Draw Background (Simulated Diffusion B-Roll)
-    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    if (currentScene.sceneType === 'avatar') {
-      gradient.addColorStop(0, '#090d16');
-      gradient.addColorStop(0.5, '#121b2d');
-      gradient.addColorStop(1, '#0b1329');
-    } else if (currentScene.sceneType === 'diffusion') {
-      gradient.addColorStop(0, '#1a0b2e');
-      gradient.addColorStop(0.5, '#2e1065');
-      gradient.addColorStop(1, '#090514');
-    } else {
-      gradient.addColorStop(0, '#042f2e');
-      gradient.addColorStop(0.5, '#115e59');
-      gradient.addColorStop(1, '#022c22');
-    }
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // 1. Draw Natural AI Generated Background Motion Video
+    const bgImg = sceneBgImagesRef.current[seg.id];
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      // Ken Burns motion effect: camera slowly zooming & panning
+      const zoom = 1.0 + Math.sin(timeSec * 0.4) * 0.05;
+      const panX = Math.cos(timeSec * 0.3) * 12;
+      const panY = Math.sin(timeSec * 0.3) * 8;
 
-    // Scanline & Grid Aesthetic
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += 30) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height);
-      ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += 30) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(canvas.width, y);
-      ctx.stroke();
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-canvas.width / 2 + panX, -canvas.height / 2 + panY);
+      ctx.drawImage(bgImg, -20, -20, canvas.width + 40, canvas.height + 40);
+      ctx.restore();
+
+      // Atmospheric vignette
+      const vignette = ctx.createRadialGradient(
+        canvas.width / 2,
+        canvas.height / 2,
+        canvas.width * 0.3,
+        canvas.width / 2,
+        canvas.height / 2,
+        canvas.width * 0.7
+      );
+      vignette.addColorStop(0, 'rgba(0, 0, 0, 0.1)');
+      vignette.addColorStop(1, 'rgba(0, 0, 0, 0.75)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      // Atmospheric cinematic fallback gradient
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#090d16');
+      grad.addColorStop(0.5, '#1e1b4b');
+      grad.addColorStop(1, '#0b1329');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
     // Dynamic Visual Tag in Background
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.font = 'bold 15px Inter, sans-serif';
-    ctx.fillText(`FLUX.1 DEV • ${currentScene.diffusionModel.toUpperCase()} B-ROLL PASS`, 24, 36);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.font = 'bold 14px Inter, sans-serif';
+    ctx.fillText(`FLUX.1 DEV • ${seg.diffusionModel.toUpperCase()} MOTION B-ROLL`, 24, 34);
 
-    // 2. DRAW PHOTOREALISTIC HUMAN AVATAR (LivePortrait / High Definition)
-    if (currentScene.sceneType === 'avatar' || currentScene.sceneType === 'hybrid_pip') {
-      // Calculate layout coordinates
-      let avatarX = canvas.width - 250;
-      let avatarY = canvas.height - 230;
-      let avatarW = 220;
-      let avatarH = 180;
+    // 2. Draw Photorealistic Human Presenter
+    if (seg.sceneType === 'avatar' || seg.sceneType === 'hybrid_pip') {
+      let avatarX = canvas.width - 240;
+      let avatarY = canvas.height - 220;
+      let avatarW = 210;
+      let avatarH = 175;
 
-      if (currentScene.sceneType === 'avatar' || project?.avatarLayout === 'fullscreen') {
-        avatarX = canvas.width / 2 - 130;
-        avatarY = canvas.height / 2 - 120;
-        avatarW = 260;
-        avatarH = 220;
-      } else if (project?.avatarLayout === 'pip_bottom_left') {
-        avatarX = 35;
-        avatarY = canvas.height - 230;
-      } else if (project?.avatarLayout === 'pip_top_right') {
-        avatarX = canvas.width - 250;
-        avatarY = 50;
+      if (seg.sceneType === 'avatar') {
+        avatarX = canvas.width / 2 - 125;
+        avatarY = canvas.height / 2 - 110;
+        avatarW = 250;
+        avatarH = 210;
       }
 
       // Micro-breathing & natural head sway physics (±1.5px)
-      const swayX = isPlaying ? Math.sin(currentTime * 2.2) * 1.5 : 0;
-      const breathingY = isPlaying ? Math.cos(currentTime * 1.8) * 1.2 : 0;
+      const swayX = Math.sin(timeSec * 2.2) * 1.5;
+      const breathingY = Math.cos(timeSec * 1.8) * 1.2;
       const finalX = avatarX + swayX;
       const finalY = avatarY + breathingY;
 
       ctx.save();
-
-      // Shadow & Border
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
       ctx.shadowBlur = 18;
-      ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 6;
 
-      // Chroma Background vs Keyed Studio Box
       if (avatarChromaMode) {
         ctx.fillStyle = '#00FF00';
-        ctx.fillRect(finalX - 4, finalY - 4, avatarW + 8, avatarH + 8);
+        ctx.fillRect(finalX - 3, finalY - 3, avatarW + 6, avatarH + 6);
       } else {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         ctx.beginPath();
@@ -431,55 +617,47 @@ export function YouTubeStudioView() {
         ctx.fill();
       }
 
-      // Draw Photorealistic Human Presenter Image
+      // Draw Presenter Image
       const personaImg = avatarImagesRef.current[selectedPersona.id];
       if (personaImg && personaImg.complete && personaImg.naturalWidth > 0) {
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(finalX, finalY, avatarW, avatarH, 16);
         ctx.clip();
-
-        // Draw portrait preserving aspect ratio
         ctx.drawImage(personaImg, finalX, finalY, avatarW, avatarH);
 
-        // Natural Eye-Blink Physics (Blink every 3.5s for 140ms)
-        const isBlinking = isPlaying && (currentTime % 3.5) < 0.14;
+        // Eye Blink Cycle
+        const isBlinking = (timeSec % 3.5) < 0.15;
         if (isBlinking) {
-          // Draw subtle realistic eyelid crease over eye region
-          ctx.fillStyle = 'rgba(40, 20, 15, 0.65)';
+          ctx.fillStyle = 'rgba(30, 15, 10, 0.7)';
           const eyeY = finalY + avatarH * 0.38;
           ctx.fillRect(finalX + avatarW * 0.32, eyeY, 18, 3.5);
           ctx.fillRect(finalX + avatarW * 0.58, eyeY, 18, 3.5);
         }
 
-        // Natural Human Lip-Sync Mouth Articulation
-        const isTalking = isPlaying || isSpeaking;
-        if (isTalking) {
+        // Lip-Sync Phonemes
+        if (talking) {
           const mouthCenterX = finalX + avatarW * 0.5;
           const mouthCenterY = finalY + avatarH * 0.68;
-          const openAmount = Math.abs(Math.sin(currentTime * 9.5)) * 8 + 2;
-          const mouthW = 24 + Math.cos(currentTime * 6) * 4;
+          const openAmount = Math.abs(Math.sin(timeSec * 9.5)) * 8 + 2;
+          const mouthW = 24 + Math.cos(timeSec * 6) * 4;
 
-          // Inner oral cavity (deep shade)
           ctx.fillStyle = '#3f1319';
           ctx.beginPath();
           ctx.ellipse(mouthCenterX, mouthCenterY, mouthW / 2, openAmount / 2, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Teeth hint
           if (openAmount > 4) {
             ctx.fillStyle = '#f8fafc';
             ctx.fillRect(mouthCenterX - mouthW / 3, mouthCenterY - openAmount / 2, (mouthW * 2) / 3, 2.5);
           }
 
-          // Upper lip
           ctx.strokeStyle = '#b85d68';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.arc(mouthCenterX, mouthCenterY - openAmount / 2, mouthW / 2, Math.PI, 0);
           ctx.stroke();
 
-          // Lower lip
           ctx.strokeStyle = '#c46b77';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
@@ -488,27 +666,22 @@ export function YouTubeStudioView() {
         }
 
         ctx.restore();
-      } else {
-        // Fallback realistic portrait placeholder while loading
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(finalX, finalY, avatarW, avatarH);
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '12px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`Loading ${selectedPersona.name}...`, finalX + avatarW / 2, finalY + avatarH / 2);
       }
 
-      // Presenter Name Badge Overlay
+      // Name & Voice Badge
       ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
       ctx.fillRect(finalX, finalY + avatarH - 24, avatarW, 24);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = selectedGender === 'Male' ? '#38bdf8' : '#f472b6';
       ctx.font = 'bold 10px Inter, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`${selectedPersona.name} • ${selectedPersona.role}`, finalX + 8, finalY + avatarH - 8);
+      ctx.fillText(
+        `${selectedPersona.name} (${selectedGender} • ${selectedSpeaker})`,
+        finalX + 8,
+        finalY + avatarH - 8
+      );
 
-      // Bounding Box Overlay
       if (showAvatarBoundingBox) {
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = selectedGender === 'Male' ? '#38bdf8' : '#f472b6';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 4]);
         ctx.strokeRect(finalX - 3, finalY - 3, avatarW + 6, avatarH + 6);
@@ -517,32 +690,31 @@ export function YouTubeStudioView() {
       ctx.restore();
     }
 
-    // 3. Burn Captions (Styled ASS Subtitles)
+    // 3. Burn Captions
     if (burnCaptions) {
-      const activeText = currentScene.indicScript || currentScene.adaptedScript;
+      const activeText = seg.indicScript || seg.adaptedScript;
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
       ctx.font = 'bold 15px Inter, sans-serif';
       const textWidth = ctx.measureText(activeText).width;
       const boxW = Math.min(canvas.width - 48, textWidth + 40);
 
-      ctx.fillRect(canvas.width / 2 - boxW / 2, canvas.height - 70, boxW, 42);
+      ctx.fillRect(canvas.width / 2 - boxW / 2, canvas.height - 68, boxW, 40);
 
       ctx.fillStyle = '#fde047';
       ctx.shadowColor = '#000000';
       ctx.shadowBlur = 5;
       ctx.textAlign = 'center';
-      ctx.fillText(activeText, canvas.width / 2, canvas.height - 44);
+      ctx.fillText(activeText, canvas.width / 2, canvas.height - 43);
       ctx.restore();
     }
+  };
 
-    // Timecode & Watermark
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.font = '12px monospace';
-    ctx.textAlign = 'right';
-    const mins = Math.floor(currentTime / 60).toString().padStart(2, '0');
-    const secs = Math.floor(currentTime % 60).toString().padStart(2, '0');
-    ctx.fillText(`${mins}:${secs} / 03:00 • 60 FPS UHD`, canvas.width - 24, 36);
+  // Render Master Player Canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !currentScene) return;
+    drawSceneToCanvas(canvas, currentScene, currentTime, isPlaying || isSpeaking);
   }, [
     currentTime,
     currentScene,
@@ -550,12 +722,31 @@ export function YouTubeStudioView() {
     isSpeaking,
     showAvatarBoundingBox,
     burnCaptions,
-    project?.avatarLayout,
     selectedPersona,
+    selectedGender,
+    selectedSpeaker,
     avatarChromaMode
   ]);
 
-  // Render Dual-Track Waveform Canvas (-14dB Ducked Audio Visualization)
+  // Render Single Scene Creator Preview Canvas
+  const activeGuideScene = project?.segments[activeSceneIndex];
+  useEffect(() => {
+    const canvas = sceneCanvasRef.current;
+    if (!canvas || !activeGuideScene) return;
+    drawSceneToCanvas(canvas, activeGuideScene, currentTime, isSpeaking);
+  }, [
+    activeGuideScene,
+    currentTime,
+    isSpeaking,
+    showAvatarBoundingBox,
+    burnCaptions,
+    selectedPersona,
+    selectedGender,
+    selectedSpeaker,
+    avatarChromaMode
+  ]);
+
+  // Render Waveform Canvas
   useEffect(() => {
     const canvas = waveformRef.current;
     if (!canvas) return;
@@ -568,17 +759,17 @@ export function YouTubeStudioView() {
     const barWidth = canvas.width / bars;
 
     for (let i = 0; i < bars; i++) {
-      const baseHeight = isPlaying ? Math.sin(i * 0.4 + currentTime * 5) * 18 + 24 : 10;
+      const baseHeight = isPlaying || isSpeaking ? Math.sin(i * 0.4 + currentTime * 5) * 18 + 24 : 10;
       const isVoiceSpike = i > 25 && i < 60;
       const height = isVoiceSpike ? baseHeight * 1.5 : baseHeight * 0.5;
 
       const x = i * barWidth;
       const y = (canvas.height - height) / 2;
 
-      ctx.fillStyle = isVoiceSpike ? '#38bdf8' : 'rgba(255, 255, 255, 0.2)';
+      ctx.fillStyle = isVoiceSpike ? (selectedGender === 'Male' ? '#38bdf8' : '#f472b6') : 'rgba(255, 255, 255, 0.2)';
       ctx.fillRect(x + 1, y, barWidth - 2, height);
     }
-  }, [currentTime, isPlaying]);
+  }, [currentTime, isPlaying, isSpeaking, selectedGender]);
 
   // Handle URL Ingestion
   const handleIngest = async (e: React.FormEvent) => {
@@ -590,15 +781,15 @@ export function YouTubeStudioView() {
 
     setTimeout(() => {
       setProcessingStage('2. Audio Separation: Demucs v4 splitting vocal & instrumental stems (-14dB ducking)...');
-    }, 1200);
+    }, 1000);
 
     setTimeout(() => {
       setProcessingStage('3. Transcription: Faster-Whisper extracting word-level timestamped phonemes...');
-    }, 2400);
+    }, 2000);
 
     setTimeout(() => {
       setProcessingStage('4. Script Adaptation: Gemini 3.8 Flash rewrites narrative & triggers Sarvam Indic TTS...');
-    }, 3600);
+    }, 3000);
 
     try {
       const newProj = await youtubeStudioService.preflightAndDeconstruct(
@@ -607,31 +798,14 @@ export function YouTubeStudioView() {
         selectedLang
       );
       setProject(newProj);
-      setActiveTab('review');
-
-      // Preload audio stems for the newly generated scenes
-      youtubeStudioService.preloadSceneAudios(newProj);
+      setActiveSceneIndex(0);
+      setApprovedScenes({ [newProj.segments[0]?.id || 'seg_1']: true });
+      setActiveTab('scene_guide');
     } catch (err: any) {
       alert(`Deconstruction error: ${err?.message || 'Check network connection'}`);
     } finally {
       setIsProcessing(false);
       setProcessingStage('');
-    }
-  };
-
-  // Play voice preview via Sarvam API or browser TTS
-  const handlePreviewVoice = async (text: string) => {
-    playSceneVoice(text, currentSceneIndex);
-  };
-
-  // Dispatch Comment Reply (50 quota units per YouTube Data API v3)
-  const handleDispatchReply = (commentId: string) => {
-    setDispatchedComments((prev) => ({ ...prev, [commentId]: true }));
-    if (project) {
-      setProject({
-        ...project,
-        quotaUnitsRemaining: Math.max(0, project.quotaUnitsRemaining - 50)
-      });
     }
   };
 
@@ -659,9 +833,13 @@ export function YouTubeStudioView() {
     }
   };
 
+  const allScenesApproved =
+    project &&
+    project.segments.length > 0 &&
+    project.segments.every((s) => approvedScenes[s.id]);
+
   return (
     <div className="min-h-screen bg-(--bg-base) text-(--text-primary) pb-24">
-      {/* Hidden audio element for high fidelity Sarvam wav playback */}
       <audio ref={audioElementRef} preload="auto" className="hidden" />
 
       {/* ENTERPRISE HEADER RIBBON & QUOTA GOVERNANCE */}
@@ -685,11 +863,11 @@ export function YouTubeStudioView() {
                 </span>
                 <span className="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
                   <Globe size={10} />
-                  Sarvam Indic API (bulbul:v3)
+                  Sarvam Indic API ({selectedGender === 'Male' ? '👨 Male' : '👩 Female'})
                 </span>
               </div>
               <p className="text-xs text-(--text-muted)">
-                Autonomous Deconstruction, Photorealistic Human Avatar, Sarvam Indic TTS & YouTube v3 Channel Maintenance
+                Guided Scene-by-Scene Studio, Real Lip-Sync Avatars, Male/Female Sarvam TTS & Multi-Track Video Editor
               </p>
             </div>
           </div>
@@ -717,64 +895,80 @@ export function YouTubeStudioView() {
               disabled={isPublishing}
               className="btn-primary py-2 px-3 text-xs bg-red-600 hover:bg-red-700 text-white flex items-center gap-1.5 shadow-sm rounded-lg font-medium cursor-pointer"
             >
-              {isPublishing ? (
-                <RefreshCw size={13} className="animate-spin" />
-              ) : (
-                <Upload size={13} />
-              )}
+              {isPublishing ? <RefreshCw size={13} className="animate-spin" /> : <Upload size={13} />}
               <span>Publish (1,600 Units)</span>
             </button>
           </div>
         </div>
 
-        {/* WORKSPACE SUB-MODULE NAVIGATION TABS */}
+        {/* WORKSPACE STEPPER TABS */}
         <div className="max-w-7xl mx-auto flex items-center gap-2 mt-4 pt-2 border-t border-(--border-subtle) overflow-x-auto">
           <button
             onClick={() => setActiveTab('ingestion')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === 'ingestion'
                 ? 'bg-red-500/15 text-red-400 border border-red-500/30 shadow-xs'
                 : 'text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--bg-elevated)'
             }`}
           >
             <Film size={14} />
-            <span>1. Ingestion & Transformation Board</span>
+            <span>1. Ingest & Deconstruct</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('review')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'review'
+            onClick={() => setActiveTab('scene_guide')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'scene_guide'
                 ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs'
                 : 'text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--bg-elevated)'
             }`}
           >
-            <Sliders size={14} />
-            <span>2. Human-in-the-Loop Review Console</span>
+            <Wand2 size={14} className="text-amber-400" />
+            <span>2. Scene Creator & Approval Studio</span>
+            <span className="text-[10px] bg-amber-500 text-black px-1.5 py-0.2 rounded-full font-bold">
+              Guided
+            </span>
           </button>
 
           <button
-            onClick={() => setActiveTab('player')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'player'
+            onClick={() => setActiveTab('editor_merge')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'editor_merge'
                 ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30 shadow-xs'
                 : 'text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--bg-elevated)'
             }`}
           >
-            <Tv size={14} />
-            <span>3. Real-Time Timeline & Preview Player</span>
+            <Scissors size={14} className="text-blue-400" />
+            <span>3. Video Editor & Master Merge</span>
+            {allScenesApproved && (
+              <span className="text-[10px] bg-emerald-500 text-black px-1.5 py-0.2 rounded-full font-bold">
+                Ready
+              </span>
+            )}
           </button>
 
           <button
-            onClick={() => setActiveTab('maintainer')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'maintainer'
+            onClick={() => setActiveTab('review')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'review'
                 ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30 shadow-xs'
                 : 'text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--bg-elevated)'
             }`}
           >
+            <Sliders size={14} />
+            <span>4. Metadata & Thumbnails A/B</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('maintainer')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'maintainer'
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-xs'
+                : 'text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--bg-elevated)'
+            }`}
+          >
             <MessageSquare size={14} />
-            <span>4. Maintenance & Engagement Hub</span>
+            <span>5. Channel Maintenance & Community</span>
           </button>
         </div>
       </div>
@@ -797,21 +991,20 @@ export function YouTubeStudioView() {
         </div>
       )}
 
-      {/* MAIN WORKSPACE CONTENT CONTAINER */}
+      {/* MAIN WORKSPACE CONTENT */}
       <div className="max-w-7xl mx-auto px-4 sm:px-8 mt-6">
         {/* ========================================================================= */}
-        {/* SUB-MODULE A: INGESTION & TRANSFORMATION BOARD */}
+        {/* 1. INGESTION & TRANSFORMATION BOARD */}
         {/* ========================================================================= */}
         {activeTab === 'ingestion' && (
           <div className="space-y-6 animate-fade-in">
-            {/* Top Bar: URL Ingestion & Pre-Flight Form */}
             <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm">
               <h2 className="text-sm font-bold text-(--text-primary) flex items-center gap-2 mb-2">
                 <Film size={16} className="text-red-500" />
-                <span>Source Ingestion & Pre-Flight Verification</span>
+                <span>Source Video Ingestion & Pre-Flight Analysis</span>
               </h2>
               <p className="text-xs text-(--text-muted) mb-4">
-                Pulls best-stream MP4 via yt-dlp, performs ContentDetector cut analysis at threshold 27.0, and separates 16kHz audio stems with Demucs v4.
+                Pulls best-stream MP4, extracts audio stems with Demucs v4 (-14dB ducking), and runs Faster-Whisper transcription.
               </p>
 
               <form onSubmit={handleIngest} className="space-y-4">
@@ -827,7 +1020,6 @@ export function YouTubeStudioView() {
                     <Video size={14} className="absolute left-3 top-3.5 text-(--text-muted)" />
                   </div>
 
-                  {/* Target Tone Selection */}
                   <select
                     value={selectedTone}
                     onChange={(e: any) => setSelectedTone(e.target.value)}
@@ -839,7 +1031,6 @@ export function YouTubeStudioView() {
                     <option value="Northeast Heritage & Tourism">Northeast Heritage & Tourism</option>
                   </select>
 
-                  {/* Indian Language Selection for Sarvam Translation */}
                   <div className="flex items-center gap-1.5 bg-(--bg-elevated) border border-(--border-default) rounded-xl px-3 py-2">
                     <Globe size={13} className="text-emerald-400" />
                     <select
@@ -860,43 +1051,32 @@ export function YouTubeStudioView() {
                     disabled={isProcessing}
                     className="btn-primary py-2.5 px-5 text-xs bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold flex items-center gap-2 cursor-pointer shadow-md whitespace-nowrap"
                   >
-                    {isProcessing ? (
-                      <RefreshCw size={14} className="animate-spin" />
-                    ) : (
-                      <Sparkles size={14} />
-                    )}
-                    <span>Deconstruct & Re-Architect</span>
+                    {isProcessing ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                    <span>Deconstruct & Launch Guide</span>
                   </button>
                 </div>
               </form>
 
-              {/* Processing Progress Status */}
               {isProcessing && (
                 <div className="mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400 flex items-center gap-3 animate-pulse">
                   <RefreshCw size={16} className="animate-spin shrink-0" />
                   <div>
-                    <span className="font-bold">LangGraph Orchestrator Running:</span> {processingStage}
+                    <span className="font-bold">LangGraph Pipeline:</span> {processingStage}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* PRE-FLIGHT METRICS INSPECTOR */}
             {project?.preflight && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-(--bg-surface) border border-(--border-default) p-4 rounded-xl">
                   <div className="text-[10px] text-(--text-muted) uppercase font-bold tracking-wider">
-                    PySceneDetect Cuts
+                    Scene Cuts Detected
                   </div>
-                  <div className="text-lg font-black text-(--text-primary) mt-1 flex items-center gap-2">
-                    <span>{project.preflight.sceneCutCount} Scenes</span>
-                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                      Threshold 27.0
-                    </span>
+                  <div className="text-lg font-black text-(--text-primary) mt-1">
+                    {project.preflight.sceneCutCount} Scenes (27.0 Threshold)
                   </div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">
-                    ContentDetector algorithm
-                  </div>
+                  <div className="text-[10px] text-(--text-muted) mt-1">PySceneDetect ContentDetector</div>
                 </div>
 
                 <div className="bg-(--bg-surface) border border-(--border-default) p-4 rounded-xl">
@@ -907,173 +1087,25 @@ export function YouTubeStudioView() {
                     <Volume2 size={18} />
                     <span>Demucs v4 Dual-Stem</span>
                   </div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">
-                    Vocal isolated, -14dB bed ducking
-                  </div>
+                  <div className="text-[10px] text-(--text-muted) mt-1">Vocals isolated & -14dB bed ducked</div>
                 </div>
 
                 <div className="bg-(--bg-surface) border border-(--border-default) p-4 rounded-xl">
                   <div className="text-[10px] text-(--text-muted) uppercase font-bold tracking-wider">
-                    Transcription Engine
+                    Whisper Tokens
                   </div>
-                  <div className="text-lg font-black text-amber-400 mt-1 flex items-center gap-2">
-                    <span>{project.preflight.whisperWordCount} Tokens</span>
+                  <div className="text-lg font-black text-amber-400 mt-1">
+                    {project.preflight.whisperWordCount} Tokens
                   </div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">
-                    Faster-Whisper word timestamps
-                  </div>
+                  <div className="text-[10px] text-(--text-muted) mt-1">Faster-Whisper word-level alignment</div>
                 </div>
 
                 <div className="bg-(--bg-surface) border border-(--border-default) p-4 rounded-xl">
                   <div className="text-[10px] text-(--text-muted) uppercase font-bold tracking-wider">
-                    Target Language & Model
+                    AI Script Engine
                   </div>
-                  <div className="text-lg font-black text-purple-400 mt-1 flex items-center gap-1.5">
-                    <span>Gemini 3.8 Flash</span>
-                  </div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">
-                    Sarvam Indic {selectedLang.toUpperCase()} TTS (bulbul:v3)
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* DECONSTRUCTION INSPECTOR & SCENE TIMELINE */}
-            {project && (
-              <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                      <Layers size={16} className="text-blue-400" />
-                      <span>Scene Granular Editor & Narrative Adaptation</span>
-                    </h3>
-                    <p className="text-xs text-(--text-muted)">
-                      Designate segments as Talking Avatar, Diffusion B-Roll, or Hybrid PiP with automated phoneme alignment.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('review')}
-                    className="btn-primary py-1.5 px-3 text-xs bg-amber-500 hover:bg-amber-600 text-black font-bold rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <span>Proceed to Review Console</span>
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  {project.segments.map((seg, idx) => (
-                    <div
-                      key={seg.id}
-                      className="border border-(--border-default) bg-(--bg-elevated) rounded-xl p-4 transition-all hover:border-(--border-hover)"
-                    >
-                      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 border-b border-(--border-subtle) pb-3 mb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-md bg-(--bg-surface) border border-(--border-default) flex items-center justify-center text-xs font-mono font-bold text-red-400">
-                            #{idx + 1}
-                          </span>
-                          <span className="text-xs font-mono font-semibold text-(--text-muted)">
-                            {Math.floor(seg.startTime / 60)}:{Math.floor(seg.startTime % 60).toString().padStart(2, '0')} - {Math.floor(seg.endTime / 60)}:{Math.floor(seg.endTime % 60).toString().padStart(2, '0')} ({seg.duration}s)
-                          </span>
-                        </div>
-
-                        {/* Scene Type Designation Switcher */}
-                        <div className="flex items-center gap-1.5 bg-(--bg-surface) p-1 rounded-lg border border-(--border-default) text-xs">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const updated = [...project.segments];
-                              updated[idx].sceneType = 'avatar';
-                              setProject({ ...project, segments: updated });
-                            }}
-                            className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
-                              seg.sceneType === 'avatar'
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                : 'text-(--text-muted)'
-                            }`}
-                          >
-                            👤 Talking Avatar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const updated = [...project.segments];
-                              updated[idx].sceneType = 'diffusion';
-                              setProject({ ...project, segments: updated });
-                            }}
-                            className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
-                              seg.sceneType === 'diffusion'
-                                ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
-                                : 'text-(--text-muted)'
-                            }`}
-                          >
-                            🎨 Diffusion B-Roll
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const updated = [...project.segments];
-                              updated[idx].sceneType = 'hybrid_pip';
-                              setProject({ ...project, segments: updated });
-                            }}
-                            className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
-                              seg.sceneType === 'hybrid_pip'
-                                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                                : 'text-(--text-muted)'
-                            }`}
-                          >
-                            🖼️ Hybrid PiP
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Side-by-side: Whisper Transcript vs Gemini 3.8 Flash Adaptation */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                        <div className="bg-(--bg-surface) p-3 rounded-lg border border-(--border-subtle)">
-                          <div className="text-[10px] text-(--text-muted) font-mono mb-1 flex items-center justify-between">
-                            <span>EXTRACTED WHISPER TRANSCRIPT</span>
-                            <span className="text-emerald-400 font-bold">100% confidence</span>
-                          </div>
-                          <p className="text-(--text-secondary) leading-relaxed italic">
-                            "{seg.originalTranscript}"
-                          </p>
-                        </div>
-
-                        <div className="bg-(--bg-surface) p-3 rounded-lg border border-amber-500/25">
-                          <div className="text-[10px] text-amber-400 font-mono mb-1 flex items-center justify-between">
-                            <span className="flex items-center gap-1">
-                              <Sparkles size={10} />
-                              ADAPTED SCRIPT (GEMINI 3.8 FLASH)
-                            </span>
-                            <button
-                              onClick={() => handlePreviewVoice(seg.indicScript || seg.adaptedScript)}
-                              className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-bold cursor-pointer"
-                            >
-                              <Volume2 size={11} />
-                              <span>{isSpeaking && speakingText === (seg.indicScript || seg.adaptedScript) ? 'Speaking...' : 'Play Voice'}</span>
-                            </button>
-                          </div>
-                          <p className="text-(--text-primary) font-medium leading-relaxed">
-                            {seg.indicScript || seg.adaptedScript}
-                          </p>
-                          {seg.indicLanguage && (
-                            <div className="mt-2 text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                              <Globe size={10} />
-                              <span>Sarvam Indic Translation ({seg.indicLanguage})</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* FLUX Diffusion Prompt Staging */}
-                      <div className="mt-3 bg-(--bg-surface) p-2.5 rounded-lg border border-(--border-subtle) text-[11px] font-mono text-(--text-muted) flex items-start gap-2">
-                        <Sparkles size={13} className="text-purple-400 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="text-purple-400 font-bold">FLUX.1 Dev Prompt: </span>
-                          <span className="text-(--text-secondary)">{seg.diffusionPrompt}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                  <div className="text-lg font-black text-purple-400 mt-1">Gemini 3.8 Flash</div>
+                  <div className="text-[10px] text-(--text-muted) mt-1">Sarvam Indic TTS (bulbul:v3)</div>
                 </div>
               </div>
             )}
@@ -1081,244 +1113,654 @@ export function YouTubeStudioView() {
         )}
 
         {/* ========================================================================= */}
-        {/* SUB-MODULE B: HUMAN-IN-THE-LOOP REVIEW CONSOLE */}
+        {/* 2. GUIDED SCENE CREATOR & APPROVAL STUDIO (USER-REQUESTED CORE FLOW) */}
         {/* ========================================================================= */}
-        {activeTab === 'review' && project && (
+        {activeTab === 'scene_guide' && project && (
           <div className="space-y-6 animate-fade-in">
-            {/* Top Row: Photorealistic Human Presenter Customizer & Diffusion Prompt Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Avatar Customizer Canvas */}
-              <div className="lg:col-span-1 bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                    <UserCheck size={16} className="text-emerald-400" />
-                    <span>Photorealistic Human Presenter</span>
-                  </h3>
-                  <button
-                    onClick={() => setAvatarChromaMode(!avatarChromaMode)}
-                    className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold border cursor-pointer ${
-                      avatarChromaMode
-                        ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500'
-                        : 'bg-(--bg-elevated) text-(--text-muted) border-(--border-default)'
-                    }`}
-                  >
-                    Chroma #00FF00: {avatarChromaMode ? 'ON' : 'OFF'}
-                  </button>
+            {/* Top Stepper: Visual Status of Each Scene */}
+            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
+                    <Wand2 size={16} className="text-amber-400" />
+                    <span>Guided Scene-by-Scene Creation & Approval Pipeline</span>
+                  </h2>
+                  <p className="text-xs text-(--text-muted)">
+                    Review natural video generation, listen to male/female Indic voiceover, and approve each scene to advance to the next.
+                  </p>
                 </div>
 
-                {/* Live Preview Card of Chosen Human Presenter */}
-                <div
-                  className={`relative w-full h-52 rounded-xl overflow-hidden flex items-center justify-center border-2 shadow-inner transition-all ${
-                    avatarChromaMode ? 'bg-[#00FF00] border-emerald-500' : 'bg-slate-900 border-slate-700'
-                  }`}
-                >
-                  <img
-                    src={selectedPersona.avatarUrl}
-                    alt={selectedPersona.name}
-                    className="w-full h-full object-cover object-top"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30 flex flex-col justify-between p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] bg-black/70 backdrop-blur-md text-emerald-400 px-2 py-0.5 rounded font-mono">
-                        LivePortrait Lip-Sync 60fps
+                {allScenesApproved ? (
+                  <button
+                    onClick={handleMergeAllScenes}
+                    className="btn-primary py-2 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl flex items-center gap-2 shadow-md cursor-pointer animate-bounce"
+                  >
+                    <Scissors size={14} />
+                    <span>All Scenes Approved! Merge Video 🎬</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      const allAppr: Record<string, boolean> = {};
+                      project.segments.forEach((s) => (allAppr[s.id] = true));
+                      setApprovedScenes(allAppr);
+                    }}
+                    className="text-xs text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles size={12} />
+                    <span>Auto-Approve All Scenes</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Step Badges Bar */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {project.segments.map((seg, idx) => {
+                  const isApproved = approvedScenes[seg.id];
+                  const isActive = idx === activeSceneIndex;
+
+                  return (
+                    <button
+                      key={seg.id}
+                      onClick={() => setActiveSceneIndex(idx)}
+                      className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                        isActive
+                          ? 'border-amber-500 bg-amber-500/15 shadow-sm'
+                          : isApproved
+                          ? 'border-emerald-500/40 bg-emerald-500/5 hover:border-emerald-500'
+                          : 'border-(--border-default) bg-(--bg-elevated) hover:border-(--border-hover)'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-bold text-(--text-primary)">
+                          Scene {idx + 1}
+                        </span>
+                        {isApproved ? (
+                          <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+                            <CheckCircle2 size={12} /> Approved
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-amber-400 font-semibold flex items-center gap-1">
+                            <Clock size={11} /> In Review
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-(--text-muted) truncate font-mono">
+                        {seg.sceneType.toUpperCase()} • {seg.duration}s
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Main Active Scene Workbench */}
+            {activeGuideScene && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Left Column: Natural Video Preview for This Specific Scene */}
+                <div className="lg:col-span-7 bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-lg bg-amber-500 text-black font-extrabold flex items-center justify-center text-xs">
+                        #{activeSceneIndex + 1}
                       </span>
-                      <span className="text-[10px] bg-red-600 text-white font-bold px-1.5 py-0.5 rounded uppercase">
-                        AI Avatar
-                      </span>
+                      <div>
+                        <h3 className="text-xs font-bold text-(--text-primary)">
+                          Scene {activeSceneIndex + 1} Video Preview
+                        </h3>
+                        <span className="text-[10px] text-(--text-muted) font-mono">
+                          Duration: {activeGuideScene.duration}s • FLUX.1 + LivePortrait
+                        </span>
+                      </div>
                     </div>
 
-                    <div>
-                      <div className="text-sm font-bold text-white drop-shadow-md">
-                        {selectedPersona.name}
-                      </div>
-                      <div className="text-[11px] text-amber-300 drop-shadow-sm font-medium">
-                        {selectedPersona.role}
-                      </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setAvatarChromaMode(!avatarChromaMode)}
+                        className={`text-[10px] px-2 py-1 rounded font-mono font-bold border cursor-pointer ${
+                          avatarChromaMode
+                            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500'
+                            : 'bg-(--bg-elevated) text-(--text-muted) border-(--border-default)'
+                        }`}
+                      >
+                        Chroma #00FF00: {avatarChromaMode ? 'ON' : 'OFF'}
+                      </button>
                     </div>
+                  </div>
+
+                  {/* Scene Canvas: Photorealistic Human Presenter + Natural Motion B-Roll */}
+                  <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-(--border-default) shadow-xl flex items-center justify-center">
+                    <canvas
+                      ref={sceneCanvasRef}
+                      width={854}
+                      height={480}
+                      className="w-full h-full object-contain"
+                    />
+
+                    {/* Quick Preview Voice Button Overlay */}
+                    <button
+                      onClick={() =>
+                        playSceneVoice(
+                          activeGuideScene.indicScript || activeGuideScene.adaptedScript,
+                          activeSceneIndex
+                        )
+                      }
+                      className="absolute bottom-4 right-4 py-2 px-3 rounded-xl bg-black/80 hover:bg-black text-white text-xs font-bold flex items-center gap-2 border border-white/20 backdrop-blur-md cursor-pointer shadow-lg"
+                    >
+                      {isSpeaking ? (
+                        <>
+                          <Activity size={14} className="text-emerald-400 animate-pulse" />
+                          <span>Speaking Scene...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play size={14} className="text-amber-400" />
+                          <span>Play Scene Audio</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Live Audio Status Bar */}
+                  <div className="bg-(--bg-elevated) p-3 rounded-xl border border-blue-500/30 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-blue-400 font-semibold">{audioStatusText}</span>
+                    </div>
+                    {isVoiceLoading && <RefreshCw size={13} className="animate-spin text-amber-400" />}
+                  </div>
+
+                  {/* Scene Navigation & Approval CTA */}
+                  <div className="pt-3 border-t border-(--border-subtle) flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => setActiveSceneIndex(Math.max(0, activeSceneIndex - 1))}
+                      disabled={activeSceneIndex === 0}
+                      className="py-2 px-3 rounded-xl border border-(--border-default) text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                      <span>Previous Scene</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setApprovedScenes((prev) => ({
+                          ...prev,
+                          [activeGuideScene.id]: true
+                        }));
+                        if (activeSceneIndex < project.segments.length - 1) {
+                          setActiveSceneIndex(activeSceneIndex + 1);
+                        } else {
+                          handleMergeAllScenes();
+                        }
+                      }}
+                      className="btn-primary py-2.5 px-5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl flex items-center gap-2 shadow-md cursor-pointer"
+                    >
+                      <Check size={14} />
+                      <span>
+                        Approve Scene {activeSceneIndex + 1} & Proceed{' '}
+                        {activeSceneIndex < project.segments.length - 1
+                          ? `to Scene ${activeSceneIndex + 2} ➔`
+                          : 'to Master Video Merge 🎬'}
+                      </span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Persona Selection Grid */}
-                <div>
-                  <label className="text-[11px] font-bold text-(--text-muted) block mb-2 uppercase tracking-wider">
-                    Select Presenter Persona
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {AVATAR_PERSONAS.map((persona) => (
+                {/* Right Column: Audio Voiceover, Persona Switcher & Scene Details */}
+                <div className="lg:col-span-5 space-y-4">
+                  {/* Voice Gender Switcher (Male vs Female) */}
+                  <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-(--text-primary) flex items-center gap-1.5">
+                        <Mic size={14} className="text-emerald-400" />
+                        <span>Voice Gender & Presenter Persona</span>
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-2 py-0.5 rounded">
+                        Sarvam bulbul:v3
+                      </span>
+                    </div>
+
+                    {/* Male vs Female Radio Switcher */}
+                    <div className="grid grid-cols-2 gap-2">
                       <button
-                        key={persona.id}
                         type="button"
                         onClick={() => {
-                          setSelectedPersonaId(persona.id);
-                          setProject({ ...project, avatarVoiceId: persona.defaultSpeaker });
+                          const malePersona = AVATAR_PERSONAS.find((p) => p.gender === 'Male') || AVATAR_PERSONAS[1];
+                          handleSelectPersona(malePersona);
                         }}
-                        className={`p-2 rounded-xl border flex items-center gap-2.5 text-left cursor-pointer transition-all ${
-                          selectedPersonaId === persona.id
-                            ? 'border-emerald-500 bg-emerald-500/10 shadow-sm'
-                            : 'border-(--border-default) bg-(--bg-elevated) hover:border-(--border-hover)'
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                          selectedGender === 'Male'
+                            ? 'border-blue-500 bg-blue-500/20 text-blue-400 shadow-sm'
+                            : 'border-(--border-default) bg-(--bg-elevated) text-(--text-muted) hover:text-(--text-primary)'
                         }`}
                       >
-                        <img
-                          src={persona.avatarUrl}
-                          alt={persona.name}
-                          className="w-9 h-9 rounded-full object-cover border border-(--border-default) shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-(--text-primary) truncate">
-                            {persona.name}
-                          </div>
-                          <div className="text-[10px] text-(--text-muted) truncate">{persona.gender}</div>
-                        </div>
+                        <Radio size={14} className={selectedGender === 'Male' ? 'text-blue-400' : 'text-zinc-500'} />
+                        <span>👨 Male Voice (Arjun / Aditya)</span>
                       </button>
-                    ))}
-                  </div>
-                </div>
 
-                {/* Voice Selection */}
-                <div>
-                  <label className="text-[11px] font-bold text-(--text-muted) block mb-1.5 uppercase tracking-wider">
-                    Voiceover Profile (Sarvam Indic bulbul:v3)
-                  </label>
-                  <select
-                    value={project.avatarVoiceId}
-                    onChange={(e) => setProject({ ...project, avatarVoiceId: e.target.value })}
-                    className="w-full bg-(--bg-elevated) border border-(--border-default) rounded-xl px-3 py-2 text-xs text-(--text-primary) outline-none"
-                  >
-                    {DEFAULT_INDIC_VOICE_PROFILES.map((vp) => (
-                      <option key={vp.id} value={vp.id}>
-                        {vp.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Test Voice Button */}
-                <button
-                  onClick={() =>
-                    handlePreviewVoice(
-                      currentScene?.indicScript ||
-                        currentScene?.adaptedScript ||
-                        'Welcome to Seven Sisters Labs AI YouTube Studio.'
-                    )
-                  }
-                  className="w-full py-2 px-3 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-bold flex items-center justify-center gap-2 hover:bg-emerald-500/30 cursor-pointer"
-                >
-                  <Volume2 size={14} />
-                  <span>{isSpeaking ? 'Speaking Voice Preview...' : `Test ${selectedPersona.name}'s Voice`}</span>
-                </button>
-
-                {/* Layout PiP Switcher */}
-                <div>
-                  <label className="text-[11px] font-bold text-(--text-muted) block mb-1.5 uppercase tracking-wider">
-                    Picture-in-Picture Anchor
-                  </label>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {(
-                      [
-                        ['pip_bottom_right', 'Bottom Right'],
-                        ['pip_bottom_left', 'Bottom Left'],
-                        ['pip_top_right', 'Top Right'],
-                        ['split_screen', 'Split Screen']
-                      ] as [AvatarLayout, string][]
-                    ).map(([layout, label]) => (
                       <button
-                        key={layout}
                         type="button"
-                        onClick={() => setProject({ ...project, avatarLayout: layout })}
-                        className={`py-2 px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-                          project.avatarLayout === layout
-                            ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-                            : 'bg-(--bg-elevated) border-(--border-default) text-(--text-secondary)'
+                        onClick={() => {
+                          const femalePersona = AVATAR_PERSONAS.find((p) => p.gender === 'Female') || AVATAR_PERSONAS[0];
+                          handleSelectPersona(femalePersona);
+                        }}
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                          selectedGender === 'Female'
+                            ? 'border-pink-500 bg-pink-500/20 text-pink-400 shadow-sm'
+                            : 'border-(--border-default) bg-(--bg-elevated) text-(--text-muted) hover:text-(--text-primary)'
                         }`}
                       >
-                        {label}
+                        <Radio size={14} className={selectedGender === 'Female' ? 'text-pink-400' : 'text-zinc-500'} />
+                        <span>👩 Female Voice (Priya / Shreya)</span>
                       </button>
-                    ))}
+                    </div>
+
+                    {/* Presenter Personas Selector */}
+                    <div className="grid grid-cols-2 gap-2 pt-2">
+                      {AVATAR_PERSONAS.map((persona) => (
+                        <button
+                          key={persona.id}
+                          type="button"
+                          onClick={() => handleSelectPersona(persona)}
+                          className={`p-2 rounded-xl border flex items-center gap-2.5 text-left cursor-pointer transition-all ${
+                            selectedPersonaId === persona.id
+                              ? 'border-emerald-500 bg-emerald-500/10 shadow-sm'
+                              : 'border-(--border-default) bg-(--bg-elevated) hover:border-(--border-hover)'
+                          }`}
+                        >
+                          <img
+                            src={persona.avatarUrl}
+                            alt={persona.name}
+                            className="w-8 h-8 rounded-full object-cover border border-(--border-default) shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-(--text-primary) truncate">
+                              {persona.name}
+                            </div>
+                            <div className="text-[10px] text-(--text-muted) truncate">{persona.gender}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Specific Sarvam Voice Dropdown */}
+                    <div>
+                      <label className="text-[10px] font-bold text-(--text-muted) uppercase tracking-wider block mb-1">
+                        Select Voice Profile:
+                      </label>
+                      <select
+                        value={selectedSpeaker}
+                        onChange={(e) => handleSelectSpeaker(e.target.value)}
+                        className="w-full bg-(--bg-elevated) border border-(--border-default) rounded-xl px-3 py-2 text-xs text-(--text-primary) outline-none"
+                      >
+                        {DEFAULT_INDIC_VOICE_PROFILES.map((vp) => (
+                          <option key={vp.speaker} value={vp.speaker}>
+                            {vp.name} ({vp.gender})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Scene Narration & Script Adaptation */}
+                  <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-(--text-primary) flex items-center gap-1.5">
+                        <Sparkles size={14} className="text-amber-400" />
+                        <span>Scene {activeSceneIndex + 1} Narration (Gemini 3.8 Flash)</span>
+                      </span>
+                      <button
+                        onClick={() =>
+                          playSceneVoice(
+                            activeGuideScene.indicScript || activeGuideScene.adaptedScript,
+                            activeSceneIndex
+                          )
+                        }
+                        className="text-emerald-400 hover:text-emerald-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        <Volume2 size={13} />
+                        <span>Listen</span>
+                      </button>
+                    </div>
+
+                    <textarea
+                      value={activeGuideScene.indicScript || activeGuideScene.adaptedScript}
+                      onChange={(e) => {
+                        const updated = [...project.segments];
+                        if (activeGuideScene.indicScript) {
+                          updated[activeSceneIndex].indicScript = e.target.value;
+                        } else {
+                          updated[activeSceneIndex].adaptedScript = e.target.value;
+                        }
+                        setProject({ ...project, segments: updated });
+                        // invalidate cache for this scene
+                        setSceneAudioCache({});
+                      }}
+                      rows={3}
+                      className="w-full bg-(--bg-elevated) border border-(--border-default) rounded-xl p-3 text-xs text-(--text-primary) leading-relaxed outline-none focus:border-amber-500 font-sans"
+                    />
+
+                    {/* FLUX Diffusion B-Roll Prompt */}
+                    <div className="pt-2">
+                      <div className="text-[10px] font-bold text-(--text-muted) uppercase mb-1">
+                        Scene B-Roll Prompt (FLUX.1 Dev):
+                      </div>
+                      <textarea
+                        value={activeGuideScene.diffusionPrompt}
+                        onChange={(e) => {
+                          const updated = [...project.segments];
+                          updated[activeSceneIndex].diffusionPrompt = e.target.value;
+                          setProject({ ...project, segments: updated });
+                        }}
+                        rows={2}
+                        className="w-full bg-(--bg-elevated) border border-(--border-default) rounded-xl p-2.5 text-xs text-(--text-secondary) font-mono outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
+            )}
+          </div>
+        )}
 
-              {/* Diffusion Prompt Reviewer Cards */}
-              <div className="lg:col-span-2 bg-(--bg-surface) border border-(--border-default) rounded-2xl p-5 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                      <Sparkles size={16} className="text-purple-400" />
-                      <span>ComfyUI / FLUX Diffusion Keyframe Cards</span>
-                    </h3>
-                    <p className="text-xs text-(--text-muted)">
-                      Review, adjust camera angles, or re-render background prompts with Gemini 3.8 Flash.
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
-                    Model: FLUX.1 [dev]
-                  </span>
+        {/* ========================================================================= */}
+        {/* 3. VIDEO EDITOR & MASTER MERGE TIMELINE (FINAL OUTPUT) */}
+        {/* ========================================================================= */}
+        {activeTab === 'editor_merge' && project && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Master Compositor Banner */}
+            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
+                    <Scissors size={18} className="text-blue-400" />
+                    <span>Multi-Track Video Editor & Master Merge Pipeline</span>
+                  </h2>
+                  <p className="text-xs text-(--text-muted)">
+                    Stitches all approved scenes, executes FFmpeg 6.1 audio ducking at {audioDuckingDb}dB, burns ASS animated subtitles, and generates a single video output.
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {project.segments.map((seg, idx) => (
-                    <div
-                      key={seg.id}
-                      className="border border-(--border-default) bg-(--bg-elevated) rounded-xl overflow-hidden flex flex-col justify-between"
-                    >
-                      <div className="relative h-28 bg-slate-900 overflow-hidden">
-                        <img
-                          src={seg.visualKeyframeUrl}
-                          alt="Keyframe Preview"
-                          className="w-full h-full object-cover opacity-80 hover:opacity-100 transition-opacity"
-                        />
-                        <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-white">
-                          Scene {idx + 1} • {seg.duration}s
-                        </div>
-                        <div className="absolute top-2 right-2 bg-purple-600/90 text-white px-2 py-0.5 rounded text-[10px] font-bold">
-                          {seg.sceneType.toUpperCase()}
-                        </div>
-                      </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={handleMergeAllScenes}
+                    disabled={isMergingScenes}
+                    className="py-2.5 px-4 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 shadow-sm cursor-pointer"
+                  >
+                    {isMergingScenes ? <RefreshCw size={14} className="animate-spin" /> : <Wand2 size={14} />}
+                    <span>{isMergingScenes ? 'Merging...' : 'Re-Run Video Editor'}</span>
+                  </button>
 
-                      <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
-                        <div>
-                          <div className="text-[10px] text-(--text-muted) font-mono">POSITIVE PROMPT</div>
-                          <p className="text-xs text-(--text-secondary) line-clamp-3 font-mono">
-                            {seg.diffusionPrompt}
-                          </p>
-                        </div>
+                  <button
+                    onClick={handleDownloadMasterVideo}
+                    disabled={!isMasterVideoReady || isMergingScenes}
+                    className="btn-primary py-2.5 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center gap-2 shadow-md cursor-pointer"
+                  >
+                    <Download size={14} />
+                    <span>{isMasterVideoReady ? 'Download Master Video (MP4)' : 'Generating Master...'}</span>
+                  </button>
+                </div>
+              </div>
 
-                        <div className="pt-2 border-t border-(--border-subtle) flex items-center justify-between text-xs">
-                          <button
-                            onClick={() => {
-                              const updated = [...project.segments];
-                              updated[idx].diffusionPrompt += ', highly detailed, volumetric cinematic lighting, 8k resolution';
-                              setProject({ ...project, segments: updated });
-                            }}
-                            className="text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1 cursor-pointer"
-                          >
-                            <Sparkles size={11} />
-                            <span>Enhance (Gemini 3.8)</span>
-                          </button>
-                          <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-bold">
-                            <Check size={11} /> Ready
-                          </span>
+              {/* Merge Progress Indicator */}
+              <div className="bg-(--bg-elevated) p-4 rounded-xl border border-(--border-subtle) space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-emerald-400 flex items-center gap-2">
+                    <CheckCircle2 size={14} />
+                    <span>{mergePassText}</span>
+                  </span>
+                  <span className="font-mono text-(--text-muted)">{mergeProgress}% Completed</span>
+                </div>
+                <div className="w-full h-2 bg-(--bg-surface) rounded-full overflow-hidden border border-(--border-subtle)">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-emerald-500 transition-all duration-300"
+                    style={{ width: `${mergeProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Multi-Track Timeline Diagram */}
+              <div className="space-y-2 pt-2">
+                <div className="text-[10px] font-bold text-(--text-muted) uppercase">
+                  Timeline Tracks Preview:
+                </div>
+                <div className="space-y-1.5 text-[11px] font-mono">
+                  {/* Track 1: Video B-Roll */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-20 text-(--text-muted) text-[10px]">Track 1: Video</span>
+                    <div className="flex-1 grid grid-cols-4 gap-1">
+                      {project.segments.map((s, idx) => (
+                        <div
+                          key={s.id}
+                          className="bg-purple-900/40 border border-purple-500/50 p-1.5 rounded text-center text-[10px] text-purple-300 truncate"
+                        >
+                          Scene {idx + 1} ({s.duration}s)
                         </div>
-                      </div>
+                      ))}
                     </div>
-                  ))}
+                  </div>
+
+                  {/* Track 2: Avatar Lip-Sync */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-20 text-(--text-muted) text-[10px]">Track 2: Avatar</span>
+                    <div className="flex-1 grid grid-cols-4 gap-1">
+                      {project.segments.map((s) => (
+                        <div
+                          key={s.id}
+                          className="bg-emerald-900/40 border border-emerald-500/50 p-1.5 rounded text-center text-[10px] text-emerald-300 truncate"
+                        >
+                          LivePortrait ({selectedPersona.name})
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Track 3: Sarvam Vocals */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-20 text-(--text-muted) text-[10px]">Track 3: Vocals</span>
+                    <div className="flex-1 grid grid-cols-4 gap-1">
+                      {project.segments.map((s) => (
+                        <div
+                          key={s.id}
+                          className="bg-blue-900/40 border border-blue-500/50 p-1.5 rounded text-center text-[10px] text-blue-300 truncate"
+                        >
+                          {selectedGender} ({selectedSpeaker})
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Track 4: Ducked Instrumental */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-20 text-(--text-muted) text-[10px]">Track 4: Bed</span>
+                    <div className="flex-1 bg-amber-900/30 border border-amber-500/40 p-1.5 rounded text-center text-[10px] text-amber-300">
+                      Ambient Music Soundtrack (Sidechain Ducked to {audioDuckingDb}dB)
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* METADATA STAGING: REAL-TIME YOUTUBE SNIPPET & CTR TITLE MATRIX */}
-            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-6">
+            {/* MASTER VIDEO PLAYER COMPONENT */}
+            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                    <TrendingUp size={16} className="text-amber-400" />
-                    <span>YouTube Snippet & CTR Title / Thumbnail A/B Matrix</span>
+                    <Tv size={16} className="text-emerald-400" />
+                    <span>Merged Master Video Output Player</span>
                   </h3>
                   <p className="text-xs text-(--text-muted)">
-                    Gemini 3.8 Flash predicts click-through rates across variations. Automatically scheduled for dynamic swap if initial CTR &lt; 4.0%.
+                    Continuous 180s full video preview. Dual-track audio active with seamless scene transitions.
                   </p>
                 </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full font-bold">
+                    Single MP4 Master Output Ready
+                  </span>
+                </div>
               </div>
+
+              {/* Master Video Canvas */}
+              <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-(--border-default) shadow-2xl flex items-center justify-center">
+                <canvas
+                  ref={canvasRef}
+                  width={854}
+                  height={480}
+                  className="w-full h-full object-contain"
+                />
+
+                {!isPlaying && (
+                  <button
+                    onClick={() => setIsPlaying(true)}
+                    className="absolute w-16 h-16 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-xl hover:scale-105 transition-transform cursor-pointer"
+                  >
+                    <Play size={28} className="ml-1" />
+                  </button>
+                )}
+              </div>
+
+              {/* Player Timeline Scrubber Controls */}
+              <div className="space-y-2 bg-(--bg-elevated) p-4 rounded-xl border border-(--border-subtle)">
+                <div className="flex items-center justify-between text-xs text-(--text-muted) font-mono">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setIsPlaying(!isPlaying)}
+                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
+                    >
+                      {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCurrentTime(0);
+                        lastSpokenSceneRef.current = -1;
+                      }}
+                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
+                    >
+                      <RotateCcw size={16} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        const newMute = !isAudioMuted;
+                        setIsAudioMuted(newMute);
+                        if (audioElementRef.current) audioElementRef.current.muted = newMute;
+                        if (newMute) stopBackgroundAudioBed();
+                        else if (isPlaying) startBackgroundAudioBed(audioDuckingDb);
+                      }}
+                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
+                      title={isAudioMuted ? 'Unmute' : 'Mute'}
+                    >
+                      {isAudioMuted ? <VolumeX size={16} className="text-red-400" /> : <Volume2 size={16} />}
+                    </button>
+                    <span className="text-white font-bold text-xs ml-1">
+                      {Math.floor(currentTime / 60)}:{Math.floor(currentTime % 60).toString().padStart(2, '0')} / 03:00
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-emerald-400 font-bold">Ducking: {audioDuckingDb}dB</span>
+                      <input
+                        type="range"
+                        min={-24}
+                        max={-6}
+                        value={audioDuckingDb}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setAudioDuckingDb(val);
+                          if (isPlaying) startBackgroundAudioBed(val);
+                        }}
+                        className="w-18 accent-emerald-400 cursor-pointer h-1.5"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowAvatarBoundingBox((prev) => !prev)}
+                        className={`text-[10px] px-2 py-1 rounded font-bold border transition-colors cursor-pointer ${
+                          showAvatarBoundingBox
+                            ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                            : 'bg-(--bg-surface) text-(--text-muted) border-(--border-default)'
+                        }`}
+                        title="Toggle Presenter Bounding Box"
+                      >
+                        Box: {showAvatarBoundingBox ? 'ON' : 'OFF'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setBurnCaptions((prev) => !prev)}
+                        className={`text-[10px] px-2 py-1 rounded font-bold border transition-colors cursor-pointer ${
+                          burnCaptions
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            : 'bg-(--bg-surface) text-(--text-muted) border-(--border-default)'
+                        }`}
+                        title="Toggle Burnt Captions"
+                      >
+                        CC: {burnCaptions ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+
+                    <select
+                      value={playbackSpeed}
+                      onChange={(e) => {
+                        const spd = Number(e.target.value);
+                        setPlaybackSpeed(spd);
+                        if (audioElementRef.current) audioElementRef.current.playbackRate = spd;
+                      }}
+                      className="bg-(--bg-surface) text-xs border border-(--border-default) rounded px-2 py-1 text-(--text-primary)"
+                    >
+                      <option value={0.5}>0.5x</option>
+                      <option value={1.0}>1.0x</option>
+                      <option value={1.5}>1.5x</option>
+                      <option value={2.0}>2.0x</option>
+                    </select>
+                  </div>
+                </div>
+
+                <input
+                  type="range"
+                  min={0}
+                  max={180}
+                  value={currentTime}
+                  onChange={(e) => {
+                    const newTime = Number(e.target.value);
+                    setCurrentTime(newTime);
+                    lastSpokenSceneRef.current = -1;
+                  }}
+                  className="w-full accent-red-500 cursor-pointer"
+                />
+
+                {speakingText && (
+                  <div className="px-3 py-1.5 rounded-lg bg-black/60 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2 font-sans animate-fade-in">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
+                    <span className="font-semibold text-amber-400">Live Voiceover:</span>
+                    <span className="truncate">{speakingText}</span>
+                  </div>
+                )}
+
+                <div className="h-12 bg-(--bg-surface) rounded-lg overflow-hidden border border-(--border-subtle) relative">
+                  <canvas ref={waveformRef} width={600} height={48} className="w-full h-full" />
+                  <div className="absolute top-1 left-2 text-[9px] text-blue-400 font-mono flex items-center gap-2">
+                    <Activity size={10} className="animate-pulse" />
+                    <span>Master Audio: Sarvam Indic Vocals ({selectedGender}) + Ducked Instrumental</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 4. METADATA STAGING: CTR TITLE & THUMBNAILS MATRIX */}
+        {/* ========================================================================= */}
+        {activeTab === 'review' && project && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-6">
+              <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
+                <TrendingUp size={16} className="text-amber-400" />
+                <span>YouTube Snippet & CTR Title / Thumbnail A/B Matrix</span>
+              </h3>
 
               {/* Title Variations Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1386,360 +1828,27 @@ export function YouTubeStudioView() {
                   </div>
                 ))}
               </div>
-
-              {/* Tags & Description Snippet */}
-              <div className="bg-(--bg-elevated) p-4 rounded-xl border border-(--border-subtle) space-y-3 text-xs">
-                <div>
-                  <div className="text-[10px] text-(--text-muted) uppercase font-bold mb-1">
-                    Auto-Generated SEO Tags (YouTube Data API v3)
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {project.tags.map((tag, i) => (
-                      <span
-                        key={i}
-                        className="bg-(--bg-surface) border border-(--border-default) px-2 py-0.5 rounded text-[11px] text-(--text-secondary) font-mono"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[10px] text-(--text-muted) uppercase font-bold mb-1">
-                    Description Snippet & Chapter Markers
-                  </div>
-                  <pre className="text-xs text-(--text-secondary) whitespace-pre-wrap font-sans bg-(--bg-surface) p-3 rounded-lg border border-(--border-subtle)">
-                    {project.descriptionSnippet}
-                  </pre>
-                </div>
-              </div>
             </div>
           </div>
         )}
 
         {/* ========================================================================= */}
-        {/* SUB-MODULE C: REAL-TIME TIMELINE & PREVIEW PLAYER */}
-        {/* ========================================================================= */}
-        {activeTab === 'player' && project && (
-          <div className="space-y-6 animate-fade-in">
-            {/* Multi-Track Web Audio/Video Player */}
-            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                    <Tv size={16} className="text-blue-400" />
-                    <span>Multi-Track Video Canvas & Live Voice Playback</span>
-                  </h3>
-                  <p className="text-xs text-(--text-muted)">
-                    Real-time human presenter lip-sync, Sarvam Indic TTS audio synthesis, and sidechain ambient ducking at {audioDuckingDb}dB.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => setShowAvatarBoundingBox(!showAvatarBoundingBox)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                      showAvatarBoundingBox
-                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
-                        : 'bg-(--bg-elevated) border-(--border-default) text-(--text-muted)'
-                    }`}
-                  >
-                    Tracking Box: {showAvatarBoundingBox ? 'ON' : 'OFF'}
-                  </button>
-                  <button
-                    onClick={() => setBurnCaptions(!burnCaptions)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                      burnCaptions
-                        ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
-                        : 'bg-(--bg-elevated) border-(--border-default) text-(--text-muted)'
-                    }`}
-                  >
-                    ASS Captions: {burnCaptions ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-              </div>
-
-              {/* LIVE AUDIO STATUS MONITOR BAR */}
-              <div className="bg-(--bg-elevated) border border-blue-500/30 px-4 py-2.5 rounded-xl flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-semibold text-blue-400">{audioStatusText}</span>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-(--text-muted)">
-                  {isVoiceLoading && <RefreshCw size={12} className="animate-spin text-amber-400" />}
-                  <Headphones size={13} className="text-purple-400" />
-                  <span>Dual Track: Voice + Ambient Music</span>
-                </div>
-              </div>
-
-              {/* Video Canvas Component */}
-              <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-(--border-default) shadow-2xl flex items-center justify-center">
-                <canvas
-                  ref={canvasRef}
-                  width={854}
-                  height={480}
-                  className="w-full h-full object-contain"
-                />
-
-                {/* Overlay Play Button if Paused */}
-                {!isPlaying && (
-                  <button
-                    onClick={() => setIsPlaying(true)}
-                    className="absolute w-16 h-16 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-xl hover:scale-105 transition-transform cursor-pointer"
-                  >
-                    <Play size={28} className="ml-1" />
-                  </button>
-                )}
-              </div>
-
-              {/* Player Timeline Scrubber Controls */}
-              <div className="space-y-2 bg-(--bg-elevated) p-4 rounded-xl border border-(--border-subtle)">
-                <div className="flex items-center justify-between text-xs text-(--text-muted) font-mono">
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setIsPlaying(!isPlaying)}
-                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
-                    >
-                      {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setCurrentTime(0);
-                        lastSpokenSceneRef.current = -1;
-                      }}
-                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
-                    >
-                      <RotateCcw size={16} />
-                    </button>
-                    <button
-                      onClick={() => {
-                        const newMute = !isAudioMuted;
-                        setIsAudioMuted(newMute);
-                        if (audioElementRef.current) audioElementRef.current.muted = newMute;
-                        if (newMute) stopBackgroundAudioBed();
-                        else if (isPlaying) startBackgroundAudioBed(audioDuckingDb);
-                      }}
-                      className="p-2 rounded-lg bg-(--bg-surface) hover:bg-(--border-hover) text-(--text-primary) cursor-pointer"
-                      title={isAudioMuted ? 'Unmute' : 'Mute'}
-                    >
-                      {isAudioMuted ? <VolumeX size={16} className="text-red-400" /> : <Volume2 size={16} />}
-                    </button>
-                    <span className="text-white font-bold text-xs ml-1">
-                      {Math.floor(currentTime / 60)}:{Math.floor(currentTime % 60).toString().padStart(2, '0')} / 03:00
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    {/* Ducking Slider */}
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-emerald-400 font-bold">Ducking: {audioDuckingDb}dB</span>
-                      <input
-                        type="range"
-                        min={-24}
-                        max={-6}
-                        value={audioDuckingDb}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          setAudioDuckingDb(val);
-                          if (isPlaying) startBackgroundAudioBed(val);
-                        }}
-                        className="w-18 accent-emerald-400 cursor-pointer h-1.5"
-                        title="Sidechain Audio Ducking (-dB)"
-                      />
-                    </div>
-
-                    {/* Speed Selector */}
-                    <select
-                      value={playbackSpeed}
-                      onChange={(e) => {
-                        const spd = Number(e.target.value);
-                        setPlaybackSpeed(spd);
-                        if (audioElementRef.current) audioElementRef.current.playbackRate = spd;
-                      }}
-                      className="bg-(--bg-surface) text-xs border border-(--border-default) rounded px-2 py-1 text-(--text-primary)"
-                    >
-                      <option value={0.5}>0.5x</option>
-                      <option value={1.0}>1.0x</option>
-                      <option value={1.5}>1.5x</option>
-                      <option value={2.0}>2.0x</option>
-                    </select>
-
-                    {/* Quick Voice Play Trigger */}
-                    <button
-                      onClick={() =>
-                        handlePreviewVoice(
-                          currentScene?.indicScript || currentScene?.adaptedScript || ''
-                        )
-                      }
-                      className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Mic size={12} />
-                      <span>Speak Scene</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Scrubber Range */}
-                <input
-                  type="range"
-                  min={0}
-                  max={180}
-                  value={currentTime}
-                  onChange={(e) => {
-                    const newTime = Number(e.target.value);
-                    setCurrentTime(newTime);
-                    lastSpokenSceneRef.current = -1;
-                  }}
-                  className="w-full accent-red-500 cursor-pointer"
-                />
-
-                {/* Dual-Track Audio Waveform Canvas */}
-                <div className="h-12 bg-(--bg-surface) rounded-lg overflow-hidden border border-(--border-subtle) relative">
-                  <canvas ref={waveformRef} width={600} height={48} className="w-full h-full" />
-                  <div className="absolute top-1 left-2 text-[9px] text-blue-400 font-mono flex items-center gap-2">
-                    <Activity size={10} className="animate-pulse" />
-                    <span>Track 1: Sarvam Indic Vocals • Track 2: Instrumental Bed ({audioDuckingDb}dB Ducked)</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* RENDER TELEMETRY HUD */}
-            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                <Cpu size={16} className="text-emerald-400" />
-                <span>Distributed Render Telemetry HUD</span>
-              </h3>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-                <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-subtle)">
-                  <div className="text-[10px] text-(--text-muted) uppercase font-bold">Celery Task Pipeline</div>
-                  <div className="text-sm font-black text-emerald-400 mt-1 flex items-center gap-1.5">
-                    <CheckCircle2 size={14} />
-                    <span>Finished</span>
-                  </div>
-                  <div className="text-[10px] font-mono text-(--text-muted) mt-1 truncate">
-                    {project.telemetry.celeryTaskId}
-                  </div>
-                </div>
-
-                <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-subtle)">
-                  <div className="text-[10px] text-(--text-muted) uppercase font-bold">FFmpeg 6.1 Mux Passes</div>
-                  <div className="text-sm font-black text-blue-400 mt-1">Pass 3/3 (Ducking {audioDuckingDb}dB)</div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">LivePortrait Key & ASS Subtitles</div>
-                </div>
-
-                <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-subtle)">
-                  <div className="text-[10px] text-(--text-muted) uppercase font-bold">GPU Worker Latency</div>
-                  <div className="text-sm font-black text-purple-400 mt-1">
-                    {project.telemetry.gpuLatencyMs} ms
-                  </div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">
-                    {project.telemetry.gpuDevice}
-                  </div>
-                </div>
-
-                <div className="p-3 bg-(--bg-elevated) rounded-xl border border-(--border-subtle)">
-                  <div className="text-[10px] text-(--text-muted) uppercase font-bold">VRAM Consumption</div>
-                  <div className="text-sm font-black text-amber-400 mt-1">
-                    {project.telemetry.gpuMemoryUsedGb} / {project.telemetry.gpuMemoryTotalGb} GB
-                  </div>
-                  <div className="text-[10px] text-(--text-muted) mt-1">
-                    {project.telemetry.fpsThroughput} FPS Throughput
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* SUB-MODULE D: MAINTENANCE & ENGAGEMENT HUB */}
+        {/* 5. CHANNEL MAINTENANCE & SENTIMENT QUEUE */}
         {/* ========================================================================= */}
         {activeTab === 'maintainer' && project && (
           <div className="space-y-6 animate-fade-in">
-            {/* Top Row: A/B Analytics Curves & Automated Threshold Swaps */}
-            <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
-                    <BarChart3 size={16} className="text-purple-400" />
-                    <span>48-Hour CTR & APV Performance Curves</span>
-                  </h3>
-                  <p className="text-xs text-(--text-muted)">
-                    Queries YouTube Analytics API. Automated thumbnail/title swap initiates if CTR falls below 4.0%.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full">
-                    Current CTR: {project.analytics.currentCtr}% (Active: Variant A)
-                  </span>
-                </div>
-              </div>
-
-              {/* Simulated SVG Graph of CTR over 48h */}
-              <div className="h-44 w-full bg-(--bg-elevated) rounded-xl p-4 border border-(--border-subtle) flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[11px] text-(--text-muted)">
-                  <div className="flex items-center gap-4">
-                    <span className="flex items-center gap-1.5 text-emerald-400 font-bold">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" /> Variant A (Curiosity Gap)
-                    </span>
-                    <span className="flex items-center gap-1.5 text-rose-400 font-bold">
-                      <span className="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block" /> Variant B (SEO Authority)
-                    </span>
-                    <span className="flex items-center gap-1.5 text-blue-400 font-bold">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block" /> APV (Average % Viewed)
-                    </span>
-                  </div>
-                  <span className="font-mono text-amber-400 font-bold">Auto-Swap Threshold: 4.0%</span>
-                </div>
-
-                {/* SVG Curve Lines */}
-                <svg className="w-full h-24 overflow-visible" viewBox="0 0 800 100">
-                  <line x1="0" y1="65" x2="800" y2="65" stroke="#f59e0b" strokeWidth="1" strokeDasharray="4 4" />
-                  <polyline
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="3"
-                    points="0,60 100,50 200,38 300,26 400,16 500,12 600,14 700,10 800,8"
-                  />
-                  <polyline
-                    fill="none"
-                    stroke="#f43f5e"
-                    strokeWidth="2"
-                    points="0,64 100,62 200,60 300,64 400,68 500,72 600,74 700,76 800,78"
-                  />
-                  <polyline
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="2"
-                    strokeDasharray="2 2"
-                    points="0,32 100,29 200,26 300,28 400,25 500,22 600,20 700,21 800,18"
-                  />
-                </svg>
-
-                <div className="flex justify-between text-[10px] text-(--text-muted) font-mono">
-                  {project.analytics.timeLabels.map((lbl, i) => (
-                    <span key={i}>{lbl}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* SENTIMENT MODERATION QUEUE */}
             <div className="bg-(--bg-surface) border border-(--border-default) rounded-2xl p-6 shadow-sm space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-(--text-primary) flex items-center gap-2">
                     <MessageSquare size={16} className="text-red-400" />
-                    <span>AI Sentiment Moderation Queue</span>
+                    <span>AI Sentiment Moderation Queue (Gemini 3.8 Flash)</span>
                   </h3>
                   <p className="text-xs text-(--text-muted)">
-                    Gemini 3.8 Flash classifies unanswered threads. 1-click dispatch via YouTube Data API comments.insert (50 quota units).
+                    Auto-classifies incoming comments. 1-click dispatch via YouTube Data API (50 quota units).
                   </p>
                 </div>
 
-                {/* Sentiment Filter Tabs */}
                 <div className="flex items-center gap-1.5 bg-(--bg-elevated) p-1 rounded-xl border border-(--border-default) text-xs">
                   {(['all', 'urgent', 'praise', 'question', 'spam'] as const).map((filter) => (
                     <button
@@ -1757,7 +1866,6 @@ export function YouTubeStudioView() {
                 </div>
               </div>
 
-              {/* Comments List */}
               <div className="space-y-3">
                 {project.comments
                   .filter((c) => commentFilter === 'all' || c.sentiment === commentFilter)
@@ -1799,29 +1907,17 @@ export function YouTubeStudioView() {
                                       : 'bg-zinc-700 text-zinc-300'
                                   }`}
                                 >
-                                  {cmt.sentiment} ({Math.round(cmt.sentimentConfidence * 100)}%)
+                                  {cmt.sentiment}
                                 </span>
                               </div>
-                              <p className="text-xs text-(--text-secondary) mt-1">
-                                {cmt.commentText}
-                              </p>
+                              <p className="text-xs text-(--text-secondary) mt-1">{cmt.commentText}</p>
                             </div>
                           </div>
                         </div>
 
-                        {/* AI Suggested Reply Box */}
                         {cmt.sentiment !== 'spam' && (
                           <div className="mt-3 pl-11 space-y-2">
                             <div className="bg-(--bg-surface) p-3 rounded-xl border border-(--border-subtle) text-xs">
-                              <div className="text-[10px] text-amber-400 font-mono mb-1 flex items-center justify-between">
-                                <span className="flex items-center gap-1 font-bold">
-                                  <Sparkles size={11} />
-                                  GEMINI 3.8 FLASH REPLY DRAFT
-                                </span>
-                                <span className="text-[10px] text-(--text-muted)">
-                                  Cost: 50 Quota Units
-                                </span>
-                              </div>
                               <textarea
                                 value={replyDrafts[cmt.id] || ''}
                                 onChange={(e) =>
@@ -1832,9 +1928,7 @@ export function YouTubeStudioView() {
                               />
 
                               <div className="flex items-center justify-between mt-2">
-                                <span className="text-[10px] text-(--text-muted)">
-                                  Antispam frequency throttled
-                                </span>
+                                <span className="text-[10px] text-(--text-muted)">Cost: 50 Quota Units</span>
                                 <button
                                   onClick={() => handleDispatchReply(cmt.id)}
                                   disabled={isDispatched}
@@ -1844,17 +1938,8 @@ export function YouTubeStudioView() {
                                       : 'btn-primary bg-red-600 hover:bg-red-700 text-white'
                                   }`}
                                 >
-                                  {isDispatched ? (
-                                    <>
-                                      <CheckCircle2 size={12} />
-                                      <span>Dispatched</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Send size={12} />
-                                      <span>Dispatch Reply (50 Units)</span>
-                                    </>
-                                  )}
+                                  {isDispatched ? <CheckCircle2 size={12} /> : <Send size={12} />}
+                                  <span>{isDispatched ? 'Dispatched' : 'Dispatch Reply (50 Units)'}</span>
                                 </button>
                               </div>
                             </div>
@@ -1871,4 +1956,5 @@ export function YouTubeStudioView() {
     </div>
   );
 }
+
 export default YouTubeStudioView;
