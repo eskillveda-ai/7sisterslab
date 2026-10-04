@@ -27,6 +27,7 @@ import {
   LogOut,
   Rocket,
   Compass,
+  Video,
 } from 'lucide-react';
 import { translate } from '../../utils/translations';
 import { cn } from '../../lib/cn';
@@ -74,6 +75,13 @@ const studioSubItems = [
     label: 'Interior Designer AI Agent',
     desc: 'SpatialCraft & VastuCraft AI: 2.5D canvas, Vastu compliance & Gemini multimodal dream home design',
     icon: <Compass size={16} className="text-amber-500" />,
+    isNew: true,
+  },
+  {
+    path: '/youtube-studio',
+    label: 'AI YouTube Studio Agent',
+    desc: 'Gemini 3.8-Flash & Sarvam Indic: Video deconstruction, LivePortrait avatar compositing & YouTube v3',
+    icon: <Video size={16} className="text-red-500" />,
     isNew: true,
   },
   {
@@ -147,6 +155,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     '/interior-designer',
     '/spatial-craft',
     '/vastucraft',
+    '/youtube-studio',
+    '/youtube-agent',
     '/builder'
   ].some((p) => location.pathname.startsWith(p));
   const isResearchActive = ['/research', '/languages', '/developers'].some((p) => location.pathname.startsWith(p));

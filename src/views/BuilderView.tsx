@@ -18,6 +18,7 @@ import {
   Sparkles,
   Rocket,
   Compass,
+  Video,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
 
@@ -103,8 +104,8 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab: propSetA
         description="Turn sovereign domain knowledge and local datasets into deployable multi-lingual AI agents. Zero programming required."
       />
 
-      {/* Switch to Web Builder AI Agent Platform Banner */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Switch to Studio Agents Banner */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-gradient-to-r from-(--secondary-muted) via-amber-500/10 to-(--secondary-muted) border border-(--secondary)/25 p-4 rounded-2xl flex flex-col justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 text-left">
             <div className="w-10 h-10 rounded-xl bg-(--primary) text-(--accent) flex items-center justify-center shrink-0 shadow-md">
@@ -151,6 +152,31 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab: propSetA
           >
             <Sparkles size={13} className="text-amber-400" />
             <span>Launch Interior Designer</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <div className="bg-gradient-to-r from-red-500/10 via-rose-500/10 to-amber-500/10 border border-red-500/30 p-4 rounded-2xl flex flex-col justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-3 text-left">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+              <Video size={20} />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-(--text-primary) flex items-center gap-2">
+                <span>AI YouTube Studio Agent</span>
+                <span className="text-[9px] bg-red-500 text-white px-1.5 py-0.2 rounded-full font-black uppercase">Studio v2.4</span>
+              </div>
+              <p className="text-[11px] text-(--text-secondary) mt-0.5">
+                Video deconstruction, LivePortrait avatar compositing, Gemini 3.8 Flash & Sarvam Indic TTS.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => navigate('/youtube-studio')}
+            className="btn-primary text-xs whitespace-nowrap flex items-center justify-center gap-1.5 py-2 px-4 shadow-2xs cursor-pointer self-start bg-red-600 hover:bg-red-700 text-white"
+          >
+            <Sparkles size={13} className="text-amber-300" />
+            <span>Launch YouTube Studio</span>
             <ArrowRight size={14} />
           </button>
         </div>
