@@ -129,7 +129,16 @@ export function AgentCard({
           )}
         </div>
 
-        {agent.id === 'mr-booking-agent' ? (
+        {agent.id === 'social-agent' ? (
+          <Link
+            to="/social-agent"
+            className="w-full py-2 px-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <Sparkles size={13} />
+            <span>Launch Social Studio</span>
+            <ArrowUpRight size={14} />
+          </Link>
+        ) : agent.id === 'mr-booking-agent' ? (
           <div className="flex flex-col sm:flex-row items-center gap-2">
             <Link
               to="/anam-cara"

@@ -1,4 +1,4 @@
-export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers' | 'chat' | 'web-app-agent' | 'interior-designer' | 'youtube-studio';
+export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers' | 'chat' | 'web-app-agent' | 'interior-designer' | 'youtube-studio' | 'social-agent';
 
 export type LanguageCode = 'en' | 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
 

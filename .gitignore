@@ -27,6 +27,8 @@ dist-ssr
 .env
 .vercel
 test_gemini.js
+client_secret*.json
+*.credentials.json
 
 # Python cache
 __pycache__/

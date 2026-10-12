@@ -28,6 +28,7 @@ import {
   Rocket,
   Compass,
   Video,
+  Share2,
 } from 'lucide-react';
 import { translate } from '../../utils/translations';
 import { cn } from '../../lib/cn';
@@ -82,6 +83,13 @@ const studioSubItems = [
     label: 'AI YouTube Studio Agent',
     desc: 'Gemini 3.8-Flash & Sarvam Indic: Video deconstruction, LivePortrait avatar compositing & YouTube v3',
     icon: <Video size={16} className="text-red-500" />,
+    isNew: true,
+  },
+  {
+    path: '/social-agent',
+    label: 'Social AI Agent Studio',
+    desc: 'Gemini 2.5 Flash: Multi-agent Reels & Shorts studio, 9:16 editor & multi-platform publishing',
+    icon: <Share2 size={16} className="text-purple-500" />,
     isNew: true,
   },
   {

@@ -16,6 +16,16 @@ export interface LLMModelSpec {
 
 export const AVAILABLE_MODELS: LLMModelSpec[] = [
   {
+    id: 'gemini-2.5-flash',
+    name: 'Gemini 2.5 Flash',
+    provider: 'gemini',
+    providerName: 'Google Gemini',
+    isFree: true,
+    requiresSubscription: false,
+    description: 'Ultra-fast sub-second multimodal inference for autonomous social reels, shorts & multi-agent studio orchestration.',
+    badge: 'Social Studio'
+  },
+  {
     id: 'gemini-3.6-flash',
     name: 'Gemini 3.6 Flash',
     provider: 'gemini',

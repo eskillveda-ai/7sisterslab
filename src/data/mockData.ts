@@ -272,6 +272,32 @@ export const FEATURED_AGENTS: Agent[] = [
     lastUpdated: '2026-09-11'
   },
   {
+    id: 'social-agent',
+    name: 'Social AI Agent Studio',
+    tagline: 'Autonomous Reels & Shorts generator with multi-agent pipeline powered by Gemini 2.5 Flash.',
+    description: 'Transform concepts into viral short-form videos. Multi-agent workflow handles Trend Ideation, Scene Scripting, Storyboard Directing, Indic Voice Narration, Kinetic Captions, and YouTube & Social publishing.',
+    category: 'Business',
+    state: 'Global',
+    languages: ['en', 'as', 'mni', 'lus', 'kha', 'brx', 'grt', 'nag', 'trp'],
+    creator: '7 Sisters AI Lab',
+    isVerified: true,
+    isOpenSource: true,
+    rating: 4.97,
+    usageCount: 68100,
+    iconName: 'Share2',
+    samplePrompts: [
+      'Create a 30-second reel on 5 Study Tips for Class 10 Students',
+      'Generate an educational vertical short for Python in 60 Seconds',
+      'Turn my startup idea into a high-retention Instagram Reel',
+      'Draft a YouTube Short about Northeast India tourism'
+    ],
+    systemPrompt: 'You are the Social AI Agent Studio, orchestrating 7 autonomous workflow agents with Google Gemini 2.5 Flash for high-retention vertical reels, shorts, and social media content.',
+    citationsEnabled: true,
+    dataPolicy: 'OAuth least-privilege token encryption. Explicit approval before social publishing.',
+    modelFamily: 'Gemini-2.5-Flash-MultiAgent',
+    lastUpdated: '2026-10-12'
+  },
+  {
     id: 'naga-bot',
     name: 'Naga Knowledge & Heritage Bot',
     tagline: 'Answers about Nagaland’s history, tribe traditions, and Nagamese conversations.',

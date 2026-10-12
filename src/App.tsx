@@ -44,6 +44,9 @@ const SpatialCraftView = lazy(() =>
 const YouTubeStudioView = lazy(() =>
   import('./views/YouTubeStudioView').then((m) => ({ default: m.YouTubeStudioView }))
 );
+const SocialAgentStudioView = lazy(() =>
+  import('./views/SocialAgentStudioView').then((m) => ({ default: m.SocialAgentStudioView }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -55,7 +58,9 @@ function ScrollToTop() {
       !pathname.startsWith('/spatial-craft') &&
       !pathname.startsWith('/vastucraft') &&
       !pathname.startsWith('/youtube-studio') &&
-      !pathname.startsWith('/youtube-agent')
+      !pathname.startsWith('/youtube-agent') &&
+      !pathname.startsWith('/social-agent') &&
+      !pathname.startsWith('/social-studio')
     ) {
       window.scrollTo(0, 0);
     }
@@ -105,6 +110,9 @@ export function App() {
                 <Route path="/vastucraft" element={<SpatialCraftView />} />
                 <Route path="/youtube-studio" element={<YouTubeStudioView />} />
                 <Route path="/youtube-agent" element={<YouTubeStudioView />} />
+                <Route path="/social-agent" element={<SocialAgentStudioView />} />
+                <Route path="/social-studio" element={<SocialAgentStudioView />} />
+                <Route path="/social-ai-studio" element={<SocialAgentStudioView />} />
                 <Route path="/languages" element={<LanguagesView />} />
                 <Route path="/research" element={<ResearchView />} />
                 <Route path="/developers" element={<DevelopersView />} />
