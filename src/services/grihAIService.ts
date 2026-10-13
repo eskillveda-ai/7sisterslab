@@ -401,8 +401,8 @@ class GrihAIService {
       const genAI = new GoogleGenerativeAI(apiKey);
       // Models prioritized: gemini-3.6-flash, gemini-3-flash-preview (verified active free quota), gemini-2.5-flash, gemma-4-31b-it
       const candidateModels = [
+        this.defaultModelId,
         'gemini-3-flash-preview',
-        'gemini-3.6-flash',
         'gemini-2.5-flash',
         'gemma-4-31b-it'
       ];
@@ -668,7 +668,6 @@ Respond strictly in valid JSON format with NO markdown wrapping or backticks. Fo
 
     // Dynamic synthesis based on client inputs
     const size = brief.property.size || 1200;
-    const loc = brief.property.location || 'Bangalore';
     const bhk = brief.bhk || '3 BHK';
 
     return [
@@ -919,7 +918,7 @@ Respond strictly in valid JSON:
   public get3DRoomRenders(
     roomName: string,
     style: string,
-    bhk: string,
+    _bhk?: string,
     activePlan3DUrl?: string
   ): { mainRender: string; gallery: string[]; description: string } {
     const styleDescriptions: Record<string, string> = {

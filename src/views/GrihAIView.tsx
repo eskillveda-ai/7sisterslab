@@ -377,7 +377,7 @@ export const GrihAIView: React.FC = () => {
           vastuAnalysis: vastuData || { score: 8, rating: 'Good', checklist: [], suggestions: [], remedies: [] },
           active3DRoom,
           active3DStyle,
-          activeViewMode: viewMode,
+          activeViewMode: currentStep === 7 ? '3d' : '2d',
           selectedMaterials,
           selectedDesignerId: selectedExpertId,
           costEstimate: costData || { totalINR: 5800000, breakdown: [] },
