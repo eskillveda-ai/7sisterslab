@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpatialCraft AI — Spatial Architecture & Design Ops</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fbf8f5',
+              100: '#f5efe9',
+              200: '#eddccf',
+              400: '#c59b6f',
+              500: '#b28352',
+              600: '#94663b',
+              accent: '#d97706',
+              gold: '#e0a96d'
+            },
+            space: {
+              900: '#0c0e12',
+              850: '#11141a',
+              800: '#161a22',
+              750: '#1c222c',
+              700: '#232a36',
+              600: '#323c4d'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(18, 20, 26, 0.6); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
+    /* Frosted glass */
+    .glass-panel {
+      background: rgba(17, 20, 26, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    
+    .glass-card {
+      background: rgba(22, 26, 34, 0.65);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Floorplan grid pattern */
+    .blueprint-grid {
+      background-size: 28px 28px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    }
+
+    .blueprint-grid-coarse {
+      background-size: 140px 140px;
+      background-image: 
+        linear-gradient(to right, rgba(217, 119, 6, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(217, 119, 6, 0.08) 1px, transparent 1px);
+    }
+
+    /* Hotspot radar pulse */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      50% { transform: scale(1.4); opacity: 0.2; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+    .radar-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: #e0a96d;
+      animation: pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+      z-index: -1;
+    }
+    
+    /* Subtle glow */
+    .gold-glow {
+      box-shadow: 0 0 25px -4px rgba(224, 169, 109, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-space-900 text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+  <header class="sticky top-0 z-40 glass-panel border-b border-white/10 px-5 py-3.5">
+    <div class="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Brand & Project Switcher -->
+      <div class="flex items-center gap-6">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 via-brand-accent to-brand-gold flex items-center justify-center shadow-lg shadow-brand-500/20">
+            <i class="fa-solid fa-cube text-space-900 text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-bold text-lg tracking-tight text-white">SpatialCraft</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-mono tracking-widest font-semibold bg-brand-500/20 text-brand-gold border border-brand-500/30 uppercase">Enterprise</span>
+            </div>
+            <p class="text-xs text-slate-400">Autonomous Spatial Planning & Render Engine</p>
+          </div>
+        </div>
+
+        <div class="h-6 w-px bg-white/10 hidden md:block"></div>
+
+        <!-- Project Switcher Selector -->
+        <div class="relative group hidden sm:block">
+          <button class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-space-800 border border-white/10 hover:border-brand-500/40 text-sm transition">
+            <i class="fa-solid fa-house-chimney text-brand-gold text-xs"></i>
+            <span class="font-medium text-slate-200">The Hudson Penthouse — Main Living Suite</span>
+            <i class="fa-solid fa-chevron-down text-slate-400 text-[10px]"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Ribbon -->
+      <div class="flex items-center gap-6 text-xs">
+        <div class="hidden lg:flex items-center gap-5 px-4 py-1.5 rounded-xl bg-space-800/80 border border-white/5 font-mono">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Room:</span>
+            <span class="text-slate-200 font-semibold" id="top-room-size">24.5' × 18.2' (445.9 sq ft)</span>
+          </div>
+          <div class="w-px h-3 bg-white/15"></div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Spec Total:</span>
+            <span class="text-emerald-400 font-semibold text-sm" id="top-budget-total">$14,280.00</span>
+          </div>
+          <div class="w-px h-3 bg-white/15"></div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">PO Status:</span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              Auto-Synced (3 Vendors)
+            </span>
+          </div>
+        </div>
+
+        <!-- Nav Tabs -->
+        <nav class="flex items-center p-1 rounded-xl bg-space-800 border border-white/10" id="main-nav-tabs">
+          <button onclick="switchTab('studio')" id="tab-btn-studio" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-brand-500 shadow transition flex items-center gap-2">
+            <i class="fa-solid fa-compass-drafting text-[11px]"></i>
+            <span>Studio & AI Render</span>
+          </button>
+          <button onclick="switchTab('catalog')" id="tab-btn-catalog" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-2">
+            <i class="fa-solid fa-tags text-[11px]"></i>
+            <span>Shoppable Specs</span>
+            <span class="px-1.5 py-0.2 bg-white/10 rounded-full text-[10px]" id="catalog-count-badge">5 Items</span>
+          </button>
+          <button onclick="switchTab('admin')" id="tab-btn-admin" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-2">
+            <i class="fa-solid fa-bolt-lightning text-amber-400 text-[11px]"></i>
+            <span>Automated Admin</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20"></span>
+          </button>
+        </nav>
+
+        <button onclick="openPOModal()" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-brand-500 to-brand-accent hover:opacity-95 text-white font-medium text-xs shadow-md shadow-brand-accent/20 flex items-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+          <span class="hidden sm:inline">Generate PO</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1720px] w-full mx-auto p-4 sm:p-5 flex flex-col gap-5 overflow-hidden">
+
+    <!-- ========================================================================= -->
+    <!-- TAB 1: STUDIO (SPACE & LAYOUT PLANNER + GENERATIVE AI STAGING) -->
+    <!-- ========================================================================= -->
+    <div id="view-studio" class="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-5 min-h-[750px]">
+      
+      <!-- LEFT COLUMN: Space & Layout Planning Studio (Interactive 2.5D Canvas) -->
+      <section class="xl:col-span-6 flex flex-col glass-panel rounded-2xl border border-white/10 overflow-hidden relative shadow-2xl">
+        <!-- Canvas Header Bar -->
+        <div class="px-4 py-3 bg-space-850/90 border-b border-white/10 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-lg bg-brand-500/20 text-brand-gold flex items-center justify-center text-xs">
+              <i class="fa-solid fa-ruler-combined"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-white tracking-wide flex items-center gap-2">
+                Spatial Layout Engine
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">Live Collision Grid</span>
+              </h2>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Units toggle -->
+            <div class="flex items-center bg-space-800 rounded-lg p-0.5 border border-white/10 text-[11px] font-mono">
+              <button onclick="toggleUnit('imperial')" id="unit-imp-btn" class="px-2 py-0.5 rounded bg-brand-500 text-white font-medium">Imperial (ft)</button>
+              <button onclick="toggleUnit('metric')" id="unit-met-btn" class="px-2 py-0.5 rounded text-slate-400 hover:text-white">Metric (m)</button>
+            </div>
+
+            <!-- Clearance Guide Toggle -->
+            <button onclick="toggleClearanceGuides()" id="clearance-btn" class="px-2.5 py-1 rounded-lg bg-space-800 hover:bg-space-750 text-slate-300 border border-white/10 text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-person-walking text-brand-gold text-[11px]"></i>
+              <span>36" Clearance</span>
+            </button>
+
+            <!-- Reset / Snap -->
+            <button onclick="resetCanvasLayout()" class="p-1.5 rounded-lg bg-space-800 hover:bg-space-750 text-slate-400 hover:text-white border border-white/10 text-xs" title="Reset Layout">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Furniture Palette Bar -->
+        <div class="px-4 py-2 bg-space-800/60 border-b border-white/5 flex items-center gap-2 overflow-x-auto text-xs">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 whitespace-nowrap">Add Asset:</span>
+          <button onclick="addFurnitureAsset('sofa')" class="px-2.5 py-1 rounded-md bg-space-700/60 hover:bg-brand-500/20 hover:text-brand-gold hover:border-brand-500/40 border border-white/10 flex items-center gap-1.5 transition whitespace-nowrap">
+            <i class="fa-solid fa-couch text-[11px]"></i> 3-Seat Sofa
+          </button>
+          <button onclick="addFurnitureAsset('coffee')" class="px-2.5 py-1 rounded-md bg-space-700/60 hover:bg-brand-500/20 hover:text-brand-gold hover:border-brand-500/40 border border-white/10 flex items-center gap-1.5 transition whitespace-nowrap">
+            <i class="fa-solid fa-table text-[11px]"></i> Walnut Table
+          </button>
+          <button onclick="addFurnitureAsset('chair')" class="px-2.5 py-1 rounded-md bg-space-700/60 hover:bg-brand-500/20 hover:text-brand-gold hover:border-brand-500/40 border border-white/10 flex items-center gap-1.5 transition whitespace-nowrap">
+            <i class="fa-solid fa-chair text-[11px]"></i> Lounge Chair
+          </button>
+          <button onclick="addFurnitureAsset('plant')" class="px-2.5 py-1 rounded-md bg-space-700/60 hover:bg-brand-500/20 hover:text-brand-gold hover:border-brand-500/40 border border-white/10 flex items-center gap-1.5 transition whitespace-nowrap">
+            <i class="fa-solid fa-seedling text-[11px]"></i> Fiddle Leaf
+          </button>
+          <button onclick="addFurnitureAsset('rug')" class="px-2.5 py-1 rounded-md bg-space-700/60 hover:bg-brand-500/20 hover:text-brand-gold hover:border-brand-500/40 border border-white/10 flex items-center gap-1.5 transition whitespace-nowrap">
+            <i class="fa-solid fa-border-all text-[11px]"></i> 9'x12' Rug
+          </button>
+        </div>
+
+        <!-- Interactive 2D/2.5D Blueprint Canvas Area -->
+        <div class="relative flex-1 bg-space-850 blueprint-grid blueprint-grid-coarse overflow-hidden select-none" id="canvas-container">
+          
+          <!-- Dimension Rulers (Overlay Indicators) -->
+          <div class="absolute top-2 left-4 px-2 py-0.5 rounded bg-space-900/80 border border-white/10 font-mono text-[10px] text-slate-300">
+            North Wall: <span id="ruler-width">24.5 ft (7.46 m)</span> — Natural Glazing
+          </div>
+          <div class="absolute bottom-2 left-4 px-2 py-0.5 rounded bg-space-900/80 border border-white/10 font-mono text-[10px] text-slate-300">
+            West Clearance: <span id="ruler-height">18.2 ft (5.54 m)</span> — Acoustic Entryway
+          </div>
+
+          <!-- Dynamic Collision Warning Toast (Floating) -->
+          <div id="collision-alert" class="absolute top-3 right-4 px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2 transition-all opacity-0 pointer-events-none translate-y-[-10px] z-20">
+            <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
+            <span id="collision-msg">Circulation corridor violation (&lt;36" walking path)</span>
+          </div>
+
+          <!-- The SVG / HTML Plan Stage -->
+          <div id="plan-stage" class="w-full h-full relative cursor-crosshair">
+            <!-- Architectural fixed walls / boundaries -->
+            <div class="absolute inset-4 rounded-xl border-4 border-dashed border-slate-700/60 pointer-events-none flex flex-col justify-between">
+              <!-- Balcony window indicator -->
+              <div class="w-1/2 mx-auto h-2 bg-sky-400/40 rounded-b-md flex items-center justify-center">
+                <span class="text-[9px] uppercase tracking-wider font-mono text-sky-200">Floor-to-Ceiling Glass Façade</span>
+              </div>
+              <!-- Entry door swing arc -->
+              <div class="w-24 h-1 border-t-2 border-r-2 border-amber-400/40 rounded-tr-full mb-1 ml-4"></div>
+            </div>
+
+            <!-- Dynamic Draggable Furniture Items will be managed by JS -->
+          </div>
+
+          <!-- Canvas Active Selection Controls Floating Widget -->
+          <div id="selection-widget" class="absolute bottom-4 right-4 glass-card px-3.5 py-2.5 rounded-xl border border-white/15 flex items-center gap-3 text-xs opacity-0 transition pointer-events-none z-30">
+            <div class="flex flex-col">
+              <span class="font-medium text-white" id="selected-item-title">Item Selected</span>
+              <span class="text-[10px] font-mono text-slate-400" id="selected-item-dims">84"W x 38"D x 32"H</span>
+            </div>
+            <div class="h-6 w-px bg-white/15"></div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="rotateSelectedItem(15)" class="p-1.5 rounded bg-space-700 hover:bg-space-600 text-slate-200" title="Rotate Clockwise (+15°)">
+                <i class="fa-solid fa-rotate-right"></i>
+              </button>
+              <button onclick="scaleSelectedItem(1.05)" class="p-1.5 rounded bg-space-700 hover:bg-space-600 text-slate-200" title="Scale Up">
+                <i class="fa-solid fa-magnifying-glass-plus"></i>
+              </button>
+              <button onclick="scaleSelectedItem(0.95)" class="p-1.5 rounded bg-space-700 hover:bg-space-600 text-slate-200" title="Scale Down">
+                <i class="fa-solid fa-magnifying-glass-minus"></i>
+              </button>
+              <button onclick="deleteSelectedItem()" class="p-1.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30" title="Delete">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Canvas Footer Status -->
+        <div class="px-4 py-2 bg-space-850 border-t border-white/10 text-[11px] text-slate-400 flex items-center justify-between font-mono">
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Spatial constraints: ADA compliant corridor > 36"
+          </span>
+          <span id="canvas-asset-count">6 Objects placed</span>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Generative Visual Rendering Engine (Diffusion AI Staging) -->
+      <section class="xl:col-span-6 flex flex-col glass-panel rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+        <!-- Render Engine Header Bar -->
+        <div class="px-4 py-3 bg-space-850/90 border-b border-white/10 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-white tracking-wide flex items-center gap-2">
+                Multi-ControlNet Staging Engine
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">FLUX.1 Depth-Guided</span>
+              </h2>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Preset Style Selector -->
+            <select id="render-style-select" onchange="changeRenderStyle(this.value)" class="bg-space-800 text-xs text-slate-200 border border-white/10 rounded-lg px-2.5 py-1 focus:outline-none focus:border-brand-500">
+              <option value="japandi">Japandi Warm Natural</option>
+              <option value="midcentury" selected>Mid-Century Modern</option>
+              <option value="minimalist">Warm Organic Minimalist</option>
+              <option value="industrial">Manhattan Industrial Loft</option>
+            </select>
+
+            <button onclick="triggerAIRender()" id="render-action-btn" class="px-3.5 py-1 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-brand-500/25 transition active:scale-95">
+              <i class="fa-solid fa-bolt text-[11px]"></i>
+              <span>Re-Render Scene</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Render Viewer Body: Interactive Split Comparison Slider with Shoppable Hotspots -->
+        <div class="relative flex-1 bg-black min-h-[420px] flex items-center justify-center overflow-hidden select-none group" id="split-compare-container">
+          
+          <!-- Image Layer A: Photorealistic Generated Staging (Full width background) -->
+          <div class="absolute inset-0 w-full h-full overflow-hidden">
+            <img id="rendered-img" src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80" 
+                 alt="Photorealistic AI Render" class="w-full h-full object-cover select-none">
+            
+            <!-- Shoppable Interactive Hotspots (On the Rendered Side) -->
+            <div id="hotspots-layer" class="absolute inset-0 pointer-events-auto">
+              
+              <!-- Hotspot 1: Modern Velvet Sectional -->
+              <div class="absolute top-[60%] left-[34%] transform -translate-x-1/2 -translate-y-1/2 group/pin cursor-pointer" onclick="openHotspotDrawer('sofa')">
+                <div class="relative flex items-center justify-center">
+                  <div class="w-5 h-5 rounded-full bg-brand-gold text-space-900 flex items-center justify-center text-[10px] font-bold shadow-lg radar-pulse">
+                    <i class="fa-solid fa-tag text-[9px]"></i>
+                  </div>
+                  <div class="absolute bottom-6 left-1/2 -translate-x-1/2 hidden group-hover/pin:flex flex-col bg-space-900/95 border border-white/20 px-2.5 py-1.5 rounded-lg shadow-xl whitespace-nowrap text-left z-30">
+                    <span class="text-[11px] font-semibold text-white">Castlery Adams Chaise Sofa</span>
+                    <span class="text-[10px] font-mono text-emerald-400">$2,490.00 • In Stock</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hotspot 2: Solid Walnut Coffee Table -->
+              <div class="absolute top-[72%] left-[58%] transform -translate-x-1/2 -translate-y-1/2 group/pin cursor-pointer" onclick="openHotspotDrawer('coffee')">
+                <div class="relative flex items-center justify-center">
+                  <div class="w-5 h-5 rounded-full bg-brand-gold text-space-900 flex items-center justify-center text-[10px] font-bold shadow-lg radar-pulse">
+                    <i class="fa-solid fa-tag text-[9px]"></i>
+                  </div>
+                  <div class="absolute bottom-6 left-1/2 -translate-x-1/2 hidden group-hover/pin:flex flex-col bg-space-900/95 border border-white/20 px-2.5 py-1.5 rounded-lg shadow-xl whitespace-nowrap text-left z-30">
+                    <span class="text-[11px] font-semibold text-white">CB2 Spoke Round Walnut Table</span>
+                    <span class="text-[10px] font-mono text-emerald-400">$899.00 • 2 Left</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hotspot 3: Sculptural Lounge Chair -->
+              <div class="absolute top-[58%] left-[78%] transform -translate-x-1/2 -translate-y-1/2 group/pin cursor-pointer" onclick="openHotspotDrawer('chair')">
+                <div class="relative flex items-center justify-center">
+                  <div class="w-5 h-5 rounded-full bg-brand-gold text-space-900 flex items-center justify-center text-[10px] font-bold shadow-lg radar-pulse">
+                    <i class="fa-solid fa-tag text-[9px]"></i>
+                  </div>
+                  <div class="absolute bottom-6 left-1/2 -translate-x-1/2 hidden group-hover/pin:flex flex-col bg-space-900/95 border border-white/20 px-2.5 py-1.5 rounded-lg shadow-xl whitespace-nowrap text-left z-30">
+                    <span class="text-[11px] font-semibold text-white">West Elm Harlow Accent Chair</span>
+                    <span class="text-[10px] font-mono text-emerald-400">$649.00 • In Stock</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hotspot 4: Architectural Floor Lamp -->
+              <div class="absolute top-[42%] left-[82%] transform -translate-x-1/2 -translate-y-1/2 group/pin cursor-pointer" onclick="openHotspotDrawer('lamp')">
+                <div class="relative flex items-center justify-center">
+                  <div class="w-5 h-5 rounded-full bg-brand-gold text-space-900 flex items-center justify-center text-[10px] font-bold shadow-lg radar-pulse">
+                    <i class="fa-solid fa-tag text-[9px]"></i>
+                  </div>
+                  <div class="absolute bottom-6 left-1/2 -translate-x-1/2 hidden group-hover/pin:flex flex-col bg-space-900/95 border border-white/20 px-2.5 py-1.5 rounded-lg shadow-xl whitespace-nowrap text-left z-30">
+                    <span class="text-[11px] font-semibold text-white">Artemide Tolomeo Mega Lamp</span>
+                    <span class="text-[10px] font-mono text-emerald-400">$1,150.00 • In Stock</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Image Layer B: Raw Wireframe/Sketch (Clipped by slider width) -->
+          <div id="split-overlay-layer" class="absolute inset-y-0 left-0 w-1/2 overflow-hidden border-r-2 border-brand-gold shadow-[0_0_20px_rgba(224,169,109,0.5)]">
+            <div class="relative w-full h-full bg-space-900">
+              <!-- Architectural Wireframe Illustration / Depth Mockup -->
+              <img src="https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1600&q=80" 
+                   alt="Raw Sketch and Depth Map" class="w-full h-full object-cover filter grayscale contrast-150 brightness-75 select-none" id="wireframe-img">
+              
+              <!-- Blueprint Overlay Grid Lines -->
+              <div class="absolute inset-0 bg-blue-950/40 mix-blend-color-dodge pointer-events-none blueprint-grid"></div>
+
+              <!-- Wireframe Label Badge -->
+              <div class="absolute top-4 left-4 px-2 py-1 rounded bg-space-900/90 border border-white/20 text-[10px] font-mono uppercase tracking-wider text-amber-300">
+                <i class="fa-solid fa-draw-polygon mr-1"></i> ControlNet Depth & Sketch
+              </div>
+            </div>
+          </div>
+
+          <!-- Render Label Badge (Right Side) -->
+          <div class="absolute top-4 right-4 px-2 py-1 rounded bg-space-900/90 border border-white/20 text-[10px] font-mono uppercase tracking-wider text-emerald-400 pointer-events-none z-10">
+            <i class="fa-solid fa-wand-sparkles mr-1"></i> 4K Photoreal Staging
+          </div>
+
+          <!-- Slider Handle Divider -->
+          <div id="slider-handle" class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-8 flex items-center justify-center cursor-ew-resize z-20 pointer-events-auto">
+            <div class="w-8 h-8 rounded-full bg-brand-gold text-space-900 flex items-center justify-center shadow-2xl border-2 border-white text-xs">
+              <i class="fa-solid fa-arrows-left-right text-[11px]"></i>
+            </div>
+          </div>
+
+          <!-- AI Generation Loading Simulation Overlay -->
+          <div id="render-loading-screen" class="absolute inset-0 bg-space-900/90 backdrop-blur-md flex flex-col items-center justify-center z-40 transition opacity-0 pointer-events-none">
+            <div class="relative w-20 h-20 mb-4">
+              <div class="absolute inset-0 rounded-full border-4 border-white/10"></div>
+              <div class="absolute inset-0 rounded-full border-4 border-brand-gold border-t-transparent animate-spin"></div>
+              <div class="absolute inset-0 flex items-center justify-center text-brand-gold text-xl">
+                <i class="fa-solid fa-cube"></i>
+              </div>
+            </div>
+            <h4 class="text-sm font-semibold text-white tracking-wide" id="render-status-title">Conditioning Depth Latents...</h4>
+            <p class="text-xs text-slate-400 mt-1 font-mono" id="render-status-sub">ControlNet v1.1 Tile / Surface Normal pass: 42%</p>
+            <div class="w-64 h-1.5 bg-space-700 rounded-full overflow-hidden mt-4">
+              <div id="render-progress-bar" class="h-full bg-gradient-to-r from-brand-500 to-brand-gold w-0 transition-all duration-300"></div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Render Controls & Prompt Parameters Footer -->
+        <div class="px-4 py-3 bg-space-850 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 text-slate-400">
+              <i class="fa-solid fa-sliders text-brand-gold"></i>
+              <span>Prompt Seed:</span>
+              <span class="font-mono text-slate-200">#49810-lux</span>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-slate-400">
+              <span>Lighting:</span>
+              <span class="text-slate-200">Golden Hour Rim Light (3400K)</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Resolution selector -->
+            <div class="flex items-center bg-space-800 rounded-lg p-0.5 border border-white/10 text-[11px] font-mono">
+              <button class="px-2 py-0.5 rounded text-slate-400 hover:text-white">1080p</button>
+              <button class="px-2 py-0.5 rounded bg-brand-500 text-white font-medium">4K Ultra</button>
+              <button class="px-2 py-0.5 rounded text-slate-400 hover:text-white">8K Print</button>
+            </div>
+
+            <!-- Upload new base wireframe/photo -->
+            <label class="px-2.5 py-1 rounded-lg bg-space-800 hover:bg-space-700 text-slate-200 border border-white/10 text-xs flex items-center gap-1.5 cursor-pointer transition">
+              <i class="fa-solid fa-cloud-arrow-up text-brand-gold text-[11px]"></i>
+              <span>Upload Sketch</span>
+              <input type="file" id="sketch-upload-input" accept="image/*" class="hidden" onchange="handleSketchUpload(event)">
+            </label>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 2: SHOPPABLE INTEGRATION & SPEC SHEET (PILLAR 4) -->
+    <!-- ========================================================================= -->
+    <div id="view-catalog" class="hidden flex-1 flex flex-col gap-5">
+      <!-- Top Catalog Status & Filter Bar -->
+      <div class="glass-panel p-4 rounded-2xl border border-white/10 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white tracking-tight flex items-center gap-2">
+            <i class="fa-solid fa-bag-shopping text-brand-gold"></i>
+            Live Shoppable Catalog & Multi-Merchant Spec Sheet
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Real-time inventory sync across West Elm, CB2, Castlery, and IKEA trade portals.</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-space-800 border border-white/10 text-xs">
+            <span class="text-slate-400">Total Items:</span>
+            <span class="font-mono font-semibold text-white" id="spec-item-count">5 Active</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-space-800 border border-white/10 text-xs">
+            <span class="text-slate-400">Estimated Trade Total:</span>
+            <span class="font-mono font-semibold text-emerald-400 text-sm" id="spec-grand-total">$14,280.00</span>
+          </div>
+          <button onclick="openPOModal()" class="px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-file-invoice"></i> Compile into Purchase Order
+          </button>
+        </div>
+      </div>
+
+      <!-- Live SKU Grid with Trade Discounts & Inpainting Swapping -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="catalog-grid">
+        <!-- Injected via JavaScript renderCatalogItems() -->
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 3: AUTONOMOUS ADMIN DASHBOARD (PILLAR 1) -->
+    <!-- ========================================================================= -->
+    <div id="view-admin" class="hidden flex-1 flex flex-col gap-5">
+      
+      <!-- Top Row: Admin Metrics & AI Agent Status -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <div class="glass-card p-4 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Autonomous Agent</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Active
+            </span>
+          </div>
+          <div class="mt-2 text-2xl font-bold font-display text-white">LangGraph Ops</div>
+          <p class="text-xs text-slate-400 mt-1">Autonomous scheduling, invoicing & procurement triggers</p>
+        </div>
+
+        <div class="glass-card p-4 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Client Consultations</span>
+            <i class="fa-solid fa-calendar-check text-brand-gold"></i>
+          </div>
+          <div class="mt-2 text-2xl font-bold font-display text-white">8 Booked</div>
+          <p class="text-xs text-emerald-400 mt-1">100% self-scheduled via Cal.com sync</p>
+        </div>
+
+        <div class="glass-card p-4 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Purchase Orders</span>
+            <i class="fa-solid fa-receipt text-blue-400"></i>
+          </div>
+          <div class="mt-2 text-2xl font-bold font-display text-white">14 Executed</div>
+          <p class="text-xs text-slate-400 mt-1">$68,400 fulfilled without human overhead</p>
+        </div>
+
+        <div class="glass-card p-4 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Automated Follow-ups</span>
+            <i class="fa-solid fa-paper-plane text-purple-400"></i>
+          </div>
+          <div class="mt-2 text-2xl font-bold font-display text-white">94% Open Rate</div>
+          <p class="text-xs text-slate-400 mt-1">Smart stage-based SMS / email drip triggers</p>
+        </div>
+
+      </div>
+
+      <!-- Split Layout: Autonomous Client Pipeline & Recent Automated Purchase Orders -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+        
+        <!-- Left: Client Pipeline & Follow-Up Automations -->
+        <div class="lg:col-span-7 glass-panel p-5 rounded-2xl border border-white/10 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-semibold text-white text-sm">Autonomous Client Pipeline & Scheduling Engine</h3>
+              <p class="text-xs text-slate-400">AI orchestrates intake quizzes, booking confirmations, and stage reminders.</p>
+            </div>
+            <button onclick="triggerSimulatedFollowup()" class="px-3 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-brand-gold border border-brand-500/30 text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-play text-[10px]"></i> Run Follow-up Pulse
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-[11px] font-mono uppercase tracking-wider text-slate-400 border-b border-white/10">
+                <tr>
+                  <th class="py-2.5">Client & Space</th>
+                  <th class="py-2.5">Stage</th>
+                  <th class="py-2.5">Cal.com Slot</th>
+                  <th class="py-2.5">AI Follow-up Status</th>
+                  <th class="py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5" id="admin-clients-table">
+                <!-- Injected via admin table renderer -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right: Vendor Dispatch & PO Execution Log -->
+        <div class="lg:col-span-5 glass-panel p-5 rounded-2xl border border-white/10 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-semibold text-white text-sm">Automated PO Dispatch Log</h3>
+              <p class="text-xs text-slate-400">Direct trade inventory orders and invoice tracking.</p>
+            </div>
+            <button onclick="openPOModal()" class="px-2.5 py-1 rounded bg-brand-500 hover:bg-brand-600 text-white text-xs transition">
+              Preview Current PO
+            </button>
+          </div>
+
+          <div class="space-y-3" id="admin-po-list">
+            <!-- Injected via PO list renderer -->
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PURCHASE ORDER GENERATOR & EXPORT PREVIEW (PILLAR 1) -->
+  <!-- ========================================================================= -->
+  <div id="po-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="glass-panel w-full max-w-4xl max-h-[90vh] rounded-2xl border border-white/20 flex flex-col overflow-hidden shadow-2xl scale-95 transition-all duration-300" id="po-modal-card">
+      
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-space-850 border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-brand-500/20 text-brand-gold flex items-center justify-center text-sm">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+          </div>
+          <div>
+            <h3 class="font-semibold text-white text-base">Purchase Order Generator (PO-2026-0894)</h3>
+            <p class="text-xs text-slate-400">Autonomous compilation for Hudson Penthouse Living Suite</p>
+          </div>
+        </div>
+        <button onclick="closePOModal()" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <!-- Printable PO Sheet Container -->
+      <div class="p-6 overflow-y-auto flex-1 bg-white text-slate-900 font-sans" id="printable-po-area">
+        <!-- PO Header Info -->
+        <div class="flex justify-between items-start border-b border-slate-200 pb-5">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-bold text-xl tracking-tight text-slate-900">SpatialCraft AI</span>
+              <span class="text-[10px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold border border-slate-300">AUTOMATED PROCUREMENT</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Autonomous Trade Purchasing & Fulfillment Engine</p>
+            <p class="text-xs text-slate-500">Tax ID: 84-2938491 • vendor-sync@spatialcraft.ai</p>
+          </div>
+          <div class="text-right">
+            <h2 class="text-2xl font-bold font-mono text-slate-900">PURCHASE ORDER</h2>
+            <div class="text-xs font-mono text-slate-600 mt-1">
+              <div>PO Number: <span class="font-semibold text-slate-900">PO-2026-0894</span></div>
+              <div>Issue Date: <span class="text-slate-900">Sept 24, 2026</span></div>
+              <div>Payment Terms: <span class="text-slate-900">Net 30 Trade Account</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vendor & Ship-To Grid -->
+        <div class="grid grid-cols-2 gap-8 my-5 text-xs">
+          <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <span class="font-bold text-slate-700 uppercase tracking-wider text-[10px] font-mono">Consolidated Vendors:</span>
+            <p class="font-semibold text-slate-900 mt-1">Multi-Merchant Trade Pool</p>
+            <p class="text-slate-600">Castlery USA, West Elm Trade, CB2 Commercial, Artemide Architectural</p>
+            <p class="text-slate-500 mt-1">API Dispatch Channel: Connected (Instant Electronic PO)</p>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <span class="font-bold text-slate-700 uppercase tracking-wider text-[10px] font-mono">Shipment Destination:</span>
+            <p class="font-semibold text-slate-900 mt-1">The Hudson Residences — Unit 44B</p>
+            <p class="text-slate-600">520 W 28th St, New York, NY 10001</p>
+            <p class="text-slate-500 mt-1">Attn: White Glove Receiving & Installation Team</p>
+          </div>
+        </div>
+
+        <!-- Line Item Table -->
+        <table class="w-full text-left text-xs mb-5">
+          <thead class="border-b-2 border-slate-300 font-mono text-[10px] uppercase text-slate-600">
+            <tr>
+              <th class="py-2">Item Description & SKU</th>
+              <th class="py-2">Merchant</th>
+              <th class="py-2 text-center">Qty</th>
+              <th class="py-2 text-right">Trade Price</th>
+              <th class="py-2 text-right">Extended Total</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200" id="po-modal-items-table">
+            <!-- Dynamic Items Injected Here -->
+          </tbody>
+        </table>
+
+        <!-- Totals summary -->
+        <div class="flex justify-end text-xs">
+          <div class="w-64 space-y-1.5 text-right font-mono">
+            <div class="flex justify-between text-slate-600">
+              <span>Subtotal:</span>
+              <span id="po-subtotal">$14,280.00</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Trade Discount (15%):</span>
+              <span class="text-emerald-600" id="po-discount">-$2,142.00</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>White Glove Logistics:</span>
+              <span>$480.00</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Estimated Sales Tax:</span>
+              <span>$1,080.00</span>
+            </div>
+            <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-300 font-mono">
+              <span>Total Payable:</span>
+              <span id="po-final-total">$13,698.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex justify-between items-center">
+          <div>
+            <p class="font-medium text-slate-700">Autonomous Signature & Verification Token:</p>
+            <p class="font-mono text-[10px] text-slate-400">SHA256: 8f9b932c0199e82c81d830b0293da28481</p>
+          </div>
+          <span class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-semibold font-mono text-[10px]">
+            Ready for Transmission
+          </span>
+        </div>
+      </div>
+
+      <!-- Modal Footer Action Buttons -->
+      <div class="px-6 py-4 bg-space-850 border-t border-white/10 flex items-center justify-between">
+        <span class="text-xs text-slate-400">Linked to QuickBooks & Stripe Invoicing</span>
+        <div class="flex items-center gap-3">
+          <button onclick="printPO()" class="px-3.5 py-1.5 rounded-lg bg-space-750 hover:bg-space-700 text-slate-200 border border-white/10 text-xs flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-print"></i> Print / Save PDF
+          </button>
+          <button onclick="dispatchPOToVendors()" id="po-dispatch-btn" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition active:scale-95">
+            <i class="fa-solid fa-paper-plane"></i>
+            <span>Transmit PO Electronically</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- DRAWER: INTERACTIVE SKU SWAPPER & PRODUCT DETAIL (PILLAR 4) -->
+  <!-- ========================================================================= -->
+  <div id="hotspot-drawer" class="fixed inset-y-0 right-0 z-50 w-full sm:w-[420px] glass-panel border-l border-white/15 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="px-5 py-4 bg-space-850 border-b border-white/10 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-brand-gold/20 text-brand-gold flex items-center justify-center text-xs">
+          <i class="fa-solid fa-sliders"></i>
+        </div>
+        <h3 class="font-semibold text-white text-sm" id="drawer-title">Product & Alternatives</h3>
+      </div>
+      <button onclick="closeHotspotDrawer()" class="p-1.5 rounded text-slate-400 hover:text-white hover:bg-white/10">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+    </div>
+
+    <!-- Active Item Preview -->
+    <div class="p-5 overflow-y-auto flex-1 space-y-5" id="drawer-body">
+      <!-- Active Card -->
+      <div class="glass-card p-4 rounded-xl border border-brand-gold/30 gold-glow">
+        <div class="flex justify-between items-start">
+          <span class="px-2 py-0.5 rounded bg-brand-500/20 text-brand-gold font-mono text-[10px] font-semibold uppercase">Currently Staged</span>
+          <span class="text-xs text-emerald-400 font-mono font-bold" id="drawer-current-price">$2,490.00</span>
+        </div>
+        <h4 class="font-semibold text-white text-base mt-2" id="drawer-current-name">Castlery Adams Chaise Sofa</h4>
+        <p class="text-xs text-slate-400 mt-1" id="drawer-current-desc">Full grain saddle leather, feather-fill cushioning, brushed brass cone legs.</p>
+        <div class="mt-3 flex items-center gap-4 text-xs font-mono text-slate-300">
+          <span>Dim: 88"W x 38"D x 31"H</span>
+          <span>•</span>
+          <span class="text-emerald-400">Stock: 4 in warehouse</span>
+        </div>
+      </div>
+
+      <!-- Suggested Real-World Alternates / Swaps -->
+      <div>
+        <h5 class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+          <span>Retail Catalog Swaps</span>
+          <span class="text-[10px] text-brand-gold">Instant Inpaint Re-render</span>
+        </h5>
+        
+        <div class="space-y-3" id="drawer-alternatives-container">
+          <!-- Dynamic alternative swap cards -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer Action Bottom -->
+    <div class="p-4 bg-space-850 border-t border-white/10 flex gap-2">
+      <button onclick="closeHotspotDrawer()" class="w-full py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition">
+        Confirm Selection
+      </button>
+    </div>
+  </div>
+
+  <!-- Notification Toast Center -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT: APPLICATION STATE, SPATIAL CANVAS, RENDER SLIDER & LOGIC -->
+  <!-- ========================================================================= -->
+  <script>
+    // Central Data Model
+    const appState = {
+      activeTab: 'studio',
+      unitSystem: 'imperial', // imperial or metric
+      clearanceGuidesVisible: true,
+      selectedFurnitureId: null,
+      sliderPos: 50, // 0 to 100%
+      currentStyle: 'midcentury',
+      
+      // Furniture objects currently placed on the 2D layout stage
+      canvasItems: [
+        { id: 'item-sofa', type: 'sofa', name: 'Castlery Adams Chaise Sofa', x: 260, y: 150, width: 140, height: 60, rotation: 0, scale: 1, color: '#94663b', icon: 'fa-couch' },
+        { id: 'item-coffee', type: 'coffee', name: 'CB2 Round Walnut Table', x: 290, y: 240, width: 70, height: 70, rotation: 0, scale: 1, color: '#b28352', icon: 'fa-table' },
+        { id: 'item-chair', type: 'chair', name: 'West Elm Harlow Accent Chair', x: 410, y: 220, width: 55, height: 55, rotation: -30, scale: 1, color: '#e0a96d', icon: 'fa-chair' },
+        { id: 'item-rug', type: 'rug', name: 'Artisan Wool 9x12 Rug', x: 220, y: 120, width: 260, height: 210, rotation: 0, scale: 1, color: '#2a3444', icon: 'fa-border-all', isRug: true },
+        { id: 'item-plant', type: 'plant', name: 'Fiddle Leaf Fig Tree', x: 440, y: 70, width: 40, height: 40, rotation: 0, scale: 1, color: '#10b981', icon: 'fa-seedling' },
+        { id: 'item-lamp', type: 'lamp', name: 'Artemide Tolomeo Lamp', x: 190, y: 90, width: 35, height: 35, rotation: 45, scale: 1, color: '#f59e0b', icon: 'fa-lightbulb' }
+      ],
+
+      // Active Shoppable Products
+      catalogProducts: [
+        {
+          id: 'sofa',
+          sku: 'CAS-ADM-2490',
+          name: 'Castlery Adams Chaise Sofa',
+          vendor: 'Castlery USA',
+          category: 'Living Seating',
+          price: 2490.00,
+          tradeDiscount: 15,
+          stock: 'In Stock (4 units)',
+          dims: '88"W x 38"D x 31"H',
+          image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80',
+          description: 'Top-grain cognac Italian leather with solid brass legs.',
+          alternatives: [
+            { name: 'West Elm Harmony Sectional', vendor: 'West Elm', price: 2999.00, stock: 'In Stock', img: 'https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=400&q=80' },
+            { name: 'CB2 Strata Bouclé Sofa', vendor: 'CB2', price: 2199.00, stock: '3 Weeks Lead', img: 'https://images.unsplash.com/photo-1540574163026-643ea20ade25?auto=format&fit=crop&w=400&q=80' }
+          ]
+        },
+        {
+          id: 'coffee',
+          sku: 'CB2-SPK-899',
+          name: 'CB2 Spoke Round Walnut Table',
+          vendor: 'CB2 Commercial',
+          category: 'Tables',
+          price: 899.00,
+          tradeDiscount: 20,
+          stock: 'Low Stock (2 units)',
+          dims: '42"Dia x 16"H',
+          image: 'https://images.unsplash.com/photo-1533090481720-856c6e3c1fdc?auto=format&fit=crop&w=600&q=80',
+          description: 'Sustainably sourced FSC solid American walnut with bevel edge.',
+          alternatives: [
+            { name: 'Castlery Seb Coffee Table', vendor: 'Castlery', price: 549.00, stock: 'In Stock', img: 'https://images.unsplash.com/photo-1532372320572-cda25653a26d?auto=format&fit=crop&w=400&q=80' }
+          ]
+        },
+        {
+          id: 'chair',
+          sku: 'WE-HRL-649',
+          name: 'West Elm Harlow Accent Chair',
+          vendor: 'West Elm Trade',
+          category: 'Chairs',
+          price: 649.00,
+          tradeDiscount: 15,
+          stock: 'In Stock (12 units)',
+          dims: '31"W x 33"D x 30"H',
+          image: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=600&q=80',
+          description: 'Distressed olive velvet upholstery with blackened steel frame.',
+          alternatives: [
+            { name: 'IKEA Stockholm Lounge Rattan', vendor: 'IKEA Trade', price: 279.00, stock: 'In Stock', img: 'https://images.unsplash.com/photo-1580481077195-cbfb49e04dc5?auto=format&fit=crop&w=400&q=80' }
+          ]
+        },
+        {
+          id: 'lamp',
+          sku: 'ART-TLM-1150',
+          name: 'Artemide Tolomeo Mega Lamp',
+          vendor: 'Artemide Architectural',
+          category: 'Lighting',
+          price: 1150.00,
+          tradeDiscount: 10,
+          stock: 'In Stock (6 units)',
+          dims: '18"Shade x 86"Max Height',
+          image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=600&q=80',
+          description: 'Cantilevered architectural satin finish parchment paper shade.',
+          alternatives: [
+            { name: 'Flos IC Light F2 Brass', vendor: 'Flos Lighting', price: 1420.00, stock: 'In Stock', img: 'https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?auto=format&fit=crop&w=400&q=80' }
+          ]
+        },
+        {
+          id: 'rug',
+          sku: 'RUG-ART-912',
+          name: 'Artisan Wool 9x12 Rug',
+          vendor: 'Nordic Weaves Co',
+          category: 'Textiles',
+          price: 1850.00,
+          tradeDiscount: 25,
+          stock: 'Custom Order (2 wks)',
+          dims: '108"W x 144"L',
+          image: 'https://images.unsplash.com/photo-1600121848594-d8644e57abab?auto=format&fit=crop&w=600&q=80',
+          description: 'Hand-knotted New Zealand wool with organic subtle line striations.',
+          alternatives: []
+        }
+      ],
+
+      // Admin Clients & Automated Flows
+      adminClients: [
+        { id: 1, name: 'Evelyn Vance', project: 'Hudson Penthouse 44B', stage: 'Render Approved', date: 'Tomorrow, 2:30 PM', slotStatus: 'Cal.com Confirmed', followUp: 'PO Sent • Awaiting Sign', followUpColor: 'text-amber-400' },
+        { id: 2, name: 'Marcus Chen', project: 'SoHo Cast Iron Loft', stage: 'Space Planning', date: 'Sept 26, 11:00 AM', slotStatus: 'Auto-Invited', followUp: 'LiDAR Mesh Ingested', followUpColor: 'text-emerald-400' },
+        { id: 3, name: 'Sarah & David Miller', project: 'Brooklyn Heights Brownstone', stage: 'Intake Questionnaire', date: 'Sept 28, 4:00 PM', slotStatus: 'Form Completed', followUp: '3 Style Moodboards Generated', followUpColor: 'text-purple-400' },
+        { id: 4, name: 'Harrison Sterling', project: 'Tribeca Penthouse Suite', stage: 'PO Dispatched', date: 'Completed', slotStatus: 'Archived', followUp: 'Full Invoice Paid ($34.8k)', followUpColor: 'text-slate-400' }
+      ]
+    };
+
+    let isDragging = false;
+    let dragTarget = null;
+    let dragOffset = { x: 0, y: 0 };
+
+    function renderCanvasItems() {
+      const stage = document.getElementById('plan-stage');
+      // Keep static architectural walls, remove prior dynamic furniture
+      const existingItems = stage.querySelectorAll('.furniture-element');
+      existingItems.forEach(el => el.remove());
+
+      appState.canvasItems.forEach(item => {
+        const el = document.createElement('div');
+        el.id = item.id;
+        el.className = `furniture-element absolute flex items-center justify-center rounded-lg transition-shadow cursor-grab active:cursor-grabbing select-none ${
+          item.isRug ? 'z-0 border-2 border-dashed border-slate-500/40 bg-slate-800/40' : 'z-10 shadow-lg border border-white/20'
+        } ${appState.selectedFurnitureId === item.id ? 'ring-2 ring-brand-gold ring-offset-2 ring-offset-space-900 shadow-brand-500/30' : ''}`;
+
+        el.style.left = `${item.x}px`;
+        el.style.top = `${item.y}px`;
+        el.style.width = `${item.width * item.scale}px`;
+        el.style.height = `${item.height * item.scale}px`;
+        el.style.backgroundColor = item.color;
+        el.style.transform = `rotate(${item.rotation}deg)`;
+
+        // Inner item content
+        el.innerHTML = `
+          <div class="flex flex-col items-center justify-center text-center p-1 pointer-events-none">
+            <i class="fa-solid ${item.icon} text-white/80 text-xs"></i>
+            <span class="text-[9px] font-mono font-medium text-white/90 truncate max-w-[90%]">${item.name}</span>
+          </div>
+          <!-- 36 inch Clearance Boundary Ring (Visible if clearance guides turned on) -->
+          <div class="clearance-ring absolute inset-[-20px] rounded-2xl border border-amber-400/30 bg-amber-400/5 pointer-events-none ${appState.clearanceGuidesVisible && !item.isRug ? 'block' : 'hidden'}"></div>
+        `;
+
+        // Event listeners for dragging & selecting
+        el.addEventListener('mousedown', (e) => startDrag(e, item));
+        el.addEventListener('touchstart', (e) => startDragTouch(e, item), { passive: false });
+
+        stage.appendChild(el);
+      });
+
+      document.getElementById('canvas-asset-count').innerText = `${appState.canvasItems.length} Objects placed`;
+    }
+
+    function startDrag(e, item) {
+      e.stopPropagation();
+      isDragging = true;
+      dragTarget = item;
+      selectFurnitureItem(item.id);
+
+      const stageRect = document.getElementById('plan-stage').getBoundingClientRect();
+      dragOffset.x = e.clientX - stageRect.left - item.x;
+      dragOffset.y = e.clientY - stageRect.top - item.y;
+
+      window.addEventListener('mousemove', onDragMove);
+      window.addEventListener('mouseup', endDrag);
+    }
+
+    function startDragTouch(e, item) {
+      e.stopPropagation();
+      if (e.touches.length === 1) {
+        isDragging = true;
+        dragTarget = item;
+        selectFurnitureItem(item.id);
+
+        const stageRect = document.getElementById('plan-stage').getBoundingClientRect();
+        dragOffset.x = e.touches[0].clientX - stageRect.left - item.x;
+        dragOffset.y = e.touches[0].clientY - stageRect.top - item.y;
+
+        window.addEventListener('touchmove', onDragMoveTouch, { passive: false });
+        window.addEventListener('touchend', endDragTouch);
+      }
+    }
+
+    function onDragMove(e) {
+      if (!isDragging || !dragTarget) return;
+      const stageRect = document.getElementById('plan-stage').getBoundingClientRect();
+      let newX = e.clientX - stageRect.left - dragOffset.x;
+      let newY = e.clientY - stageRect.top - dragOffset.y;
+
+      // Stage boundaries
+      newX = Math.max(10, Math.min(stageRect.width - (dragTarget.width * dragTarget.scale) - 10, newX));
+      newY = Math.max(10, Math.min(stageRect.height - (dragTarget.height * dragTarget.scale) - 10, newY));
+
+      dragTarget.x = newX;
+      dragTarget.y = newY;
+
+      const el = document.getElementById(dragTarget.id);
+      if (el) {
+        el.style.left = `${newX}px`;
+        el.style.top = `${newY}px`;
+      }
+
+      checkCollisions(dragTarget);
+    }
+
+    function onDragMoveTouch(e) {
+      if (!isDragging || !dragTarget || e.touches.length === 0) return;
+      e.preventDefault();
+      const stageRect = document.getElementById('plan-stage').getBoundingClientRect();
+      let newX = e.touches[0].clientX - stageRect.left - dragOffset.x;
+      let newY = e.touches[0].clientY - stageRect.top - dragOffset.y;
+
+      newX = Math.max(10, Math.min(stageRect.width - (dragTarget.width * dragTarget.scale) - 10, newX));
+      newY = Math.max(10, Math.min(stageRect.height - (dragTarget.height * dragTarget.scale) - 10, newY));
+
+      dragTarget.x = newX;
+      dragTarget.y = newY;
+
+      const el = document.getElementById(dragTarget.id);
+      if (el) {
+        el.style.left = `${newX}px`;
+        el.style.top = `${newY}px`;
+      }
+
+      checkCollisions(dragTarget);
+    }
+
+    function endDrag() {
+      isDragging = false;
+      dragTarget = null;
+      window.removeEventListener('mousemove', onDragMove);
+      window.removeEventListener('mouseup', endDrag);
+    }
+
+    function endDragTouch() {
+      isDragging = false;
+      dragTarget = null;
+      window.removeEventListener('touchmove', onDragMoveTouch);
+      window.removeEventListener('touchend', endDragTouch);
+    }
+
+    // Dynamic Collision & Spatial Clearance Warning
+    function checkCollisions(activeItem) {
+      if (activeItem.isRug) return; // Rugs allow furniture on top
+
+      let collisionDetected = false;
+      const alertBox = document.getElementById('collision-alert');
+
+      for (let item of appState.canvasItems) {
+        if (item.id === activeItem.id || item.isRug) continue;
+
+        // Bounding box overlap with 20px buffer (representing ~36" walking path)
+        const buffer = 15;
+        const rect1 = {
+          left: activeItem.x - buffer,
+          right: activeItem.x + (activeItem.width * activeItem.scale) + buffer,
+          top: activeItem.y - buffer,
+          bottom: activeItem.y + (activeItem.height * activeItem.scale) + buffer
+        };
+        const rect2 = {
+          left: item.x,
+          right: item.x + (item.width * item.scale),
+          top: item.y,
+          bottom: item.y + (item.height * item.scale)
+        };
+
+        const overlaps = !(rect1.right < rect2.left || 
+                           rect1.left > rect2.right || 
+                           rect1.bottom < rect2.top || 
+                           rect1.top > rect2.bottom);
+
+        if (overlaps) {
+          collisionDetected = true;
+          document.getElementById('collision-msg').innerText = `Clearance tight with ${item.name} (<36" path)`;
+          break;
+        }
+      }
+
+      if (collisionDetected) {
+        alertBox.classList.remove('opacity-0', 'translate-y-[-10px]');
+        alertBox.classList.add('opacity-100', 'translate-y-0');
+      } else {
+        alertBox.classList.remove('opacity-100', 'translate-y-0');
+        alertBox.classList.add('opacity-0', 'translate-y-[-10px]');
+      }
+    }
+
+    function selectFurnitureItem(id) {
+      appState.selectedFurnitureId = id;
+      const item = appState.canvasItems.find(i => i.id === id);
+      const widget = document.getElementById('selection-widget');
+
+      if (item) {
+        document.getElementById('selected-item-title').innerText = item.name;
+        document.getElementById('selected-item-dims').innerText = `Rotation: ${item.rotation}° • Scale: ${Math.round(item.scale * 100)}%`;
+        widget.classList.remove('opacity-0', 'pointer-events-none');
+        widget.classList.add('opacity-100', 'pointer-events-auto');
+      } else {
+        widget.classList.remove('opacity-100', 'pointer-events-auto');
+        widget.classList.add('opacity-0', 'pointer-events-none');
+      }
+
+      renderCanvasItems();
+    }
+
+    function rotateSelectedItem(deg) {
+      if (!appState.selectedFurnitureId) return;
+      const item = appState.canvasItems.find(i => i.id === appState.selectedFurnitureId);
+      if (item) {
+        item.rotation = (item.rotation + deg) % 360;
+        selectFurnitureItem(item.id);
+        showToast('Geometry Updated', `Rotated ${item.name} to ${item.rotation}°`);
+      }
+    }
+
+    function scaleSelectedItem(factor) {
+      if (!appState.selectedFurnitureId) return;
+      const item = appState.canvasItems.find(i => i.id === appState.selectedFurnitureId);
+      if (item) {
+        item.scale = Math.max(0.6, Math.min(1.8, item.scale * factor));
+        selectFurnitureItem(item.id);
+      }
+    }
+
+    function deleteSelectedItem() {
+      if (!appState.selectedFurnitureId) return;
+      const index = appState.canvasItems.findIndex(i => i.id === appState.selectedFurnitureId);
+      if (index > -1) {
+        const deleted = appState.canvasItems.splice(index, 1)[0];
+        appState.selectedFurnitureId = null;
+        selectFurnitureItem(null);
+        showToast('Asset Removed', `${deleted.name} removed from floor plan.`);
+      }
+    }
+
+    function addFurnitureAsset(type) {
+      const presets = {
+        sofa: { name: 'New 3-Seat Sectional', width: 130, height: 60, color: '#94663b', icon: 'fa-couch' },
+        coffee: { name: 'Low Oak Coffee Table', width: 70, height: 60, color: '#b28352', icon: 'fa-table' },
+        chair: { name: 'Bouclé Lounge Armchair', width: 50, height: 50, color: '#c59b6f', icon: 'fa-chair' },
+        plant: { name: 'Indoor Olive Tree', width: 35, height: 35, color: '#059669', icon: 'fa-seedling' },
+        rug: { name: 'Geometric Wool Area Rug', width: 240, height: 180, color: '#1e293b', icon: 'fa-border-all', isRug: true }
+      };
+
+      const preset = presets[type];
+      if (!preset) return;
+
+      const newItem = {
+        id: 'item-' + Date.now(),
+        type: type,
+        name: preset.name,
+        x: 180 + Math.random() * 80,
+        y: 140 + Math.random() * 60,
+        width: preset.width,
+        height: preset.height,
+        rotation: 0,
+        scale: 1,
+        color: preset.color,
+        icon: preset.icon,
+        isRug: preset.isRug || false
+      };
+
+      appState.canvasItems.push(newItem);
+      selectFurnitureItem(newItem.id);
+      showToast('Asset Added', `Placed ${newItem.name} onto spatial grid.`);
+    }
+
+    function toggleClearanceGuides() {
+      appState.clearanceGuidesVisible = !appState.clearanceGuidesVisible;
+      const btn = document.getElementById('clearance-btn');
+      if (appState.clearanceGuidesVisible) {
+        btn.classList.add('bg-brand-500/20', 'text-brand-gold', 'border-brand-500/30');
+      } else {
+        btn.classList.remove('bg-brand-500/20', 'text-brand-gold', 'border-brand-500/30');
+      }
+      renderCanvasItems();
+    }
+
+    function toggleUnit(unit) {
+      appState.unitSystem = unit;
+      const impBtn = document.getElementById('unit-imp-btn');
+      const metBtn = document.getElementById('unit-met-btn');
+      const rulerW = document.getElementById('ruler-width');
+      const rulerH = document.getElementById('ruler-height');
+      const topRoomSize = document.getElementById('top-room-size');
+
+      if (unit === 'imperial') {
+        impBtn.className = "px-2 py-0.5 rounded bg-brand-500 text-white font-medium";
+        metBtn.className = "px-2 py-0.5 rounded text-slate-400 hover:text-white";
+        rulerW.innerText = "24.5 ft (7.46 m)";
+        rulerH.innerText = "18.2 ft (5.54 m)";
+        topRoomSize.innerText = "24.5' × 18.2' (445.9 sq ft)";
+      } else {
+        metBtn.className = "px-2 py-0.5 rounded bg-brand-500 text-white font-medium";
+        impBtn.className = "px-2 py-0.5 rounded text-slate-400 hover:text-white";
+        rulerW.innerText = "7.46 m (24.5 ft)";
+        rulerH.innerText = "5.54 m (18.2 ft)";
+        topRoomSize.innerText = "7.46m × 5.54m (41.3 sq m)";
+      }
+    }
+
+    function resetCanvasLayout() {
+      appState.canvasItems = [
+        { id: 'item-sofa', type: 'sofa', name: 'Castlery Adams Chaise Sofa', x: 260, y: 150, width: 140, height: 60, rotation: 0, scale: 1, color: '#94663b', icon: 'fa-couch' },
+        { id: 'item-coffee', type: 'coffee', name: 'CB2 Round Walnut Table', x: 290, y: 240, width: 70, height: 70, rotation: 0, scale: 1, color: '#b28352', icon: 'fa-table' },
+        { id: 'item-chair', type: 'chair', name: 'West Elm Harlow Accent Chair', x: 410, y: 220, width: 55, height: 55, rotation: -30, scale: 1, color: '#e0a96d', icon: 'fa-chair' },
+        { id: 'item-rug', type: 'rug', name: 'Artisan Wool 9x12 Rug', x: 220, y: 120, width: 260, height: 210, rotation: 0, scale: 1, color: '#2a3444', icon: 'fa-border-all', isRug: true },
+        { id: 'item-plant', type: 'plant', name: 'Fiddle Leaf Fig Tree', x: 440, y: 70, width: 40, height: 40, rotation: 0, scale: 1, color: '#10b981', icon: 'fa-seedling' },
+        { id: 'item-lamp', type: 'lamp', name: 'Artemide Tolomeo Lamp', x: 190, y: 90, width: 35, height: 35, rotation: 45, scale: 1, color: '#f59e0b', icon: 'fa-lightbulb' }
+      ];
+      selectFurnitureItem(null);
+      renderCanvasItems();
+      showToast('Layout Reset', 'Restored default Hudson Penthouse arrangement.');
+    }
+
+    const splitContainer = document.getElementById('split-compare-container');
+    const splitOverlay = document.getElementById('split-overlay-layer');
+    const sliderHandle = document.getElementById('slider-handle');
+    let isSliding = false;
+
+    function updateSliderPosition(clientX) {
+      const rect = splitContainer.getBoundingClientRect();
+      let pos = ((clientX - rect.left) / rect.width) * 100;
+      pos = Math.max(2, Math.min(98, pos));
+      appState.sliderPos = pos;
+      splitOverlay.style.width = `${pos}%`;
+      sliderHandle.style.left = `${pos}%`;
+    }
+
+    sliderHandle.addEventListener('mousedown', () => { isSliding = true; });
+    window.addEventListener('mouseup', () => { isSliding = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!isSliding) return;
+      updateSliderPosition(e.clientX);
+    });
+
+    // Touch support for slider
+    sliderHandle.addEventListener('touchstart', () => { isSliding = true; }, { passive: true });
+    window.addEventListener('touchend', () => { isSliding = false; });
+    window.addEventListener('touchmove', (e) => {
+      if (!isSliding || e.touches.length === 0) return;
+      updateSliderPosition(e.touches[0].clientX);
+    }, { passive: true });
+
+    // AI Render Trigger Simulation
+    function triggerAIRender() {
+      const screen = document.getElementById('render-loading-screen');
+      const title = document.getElementById('render-status-title');
+      const sub = document.getElementById('render-status-sub');
+      const bar = document.getElementById('render-progress-bar');
+      const btn = document.getElementById('render-action-btn');
+
+      screen.classList.remove('opacity-0', 'pointer-events-none');
+      screen.classList.add('opacity-100');
+      btn.disabled = true;
+
+      const steps = [
+        { pct: 25, title: 'Extracting Surface Normals & Depth Maps', sub: 'Depth-Anything-V2: Generating 4K geometric mesh...' },
+        { pct: 55, title: 'Running ControlNet Canny & Spatial Anchors', sub: 'Preserving window placement & 36" circulation boundaries...' },
+        { pct: 85, title: 'Synthesizing Materials & Raytraced Photorealism', sub: `Applying ${appState.currentStyle.toUpperCase()} textures & 3400K natural sunlight...` },
+        { pct: 100, title: 'Upscaling & Inpainting Shoppable Hotspots', sub: 'Syncing live retail geometry with Wayfair & CB2...' }
+      ];
+
+      let stepIndex = 0;
+      const interval = setInterval(() => {
+        if (stepIndex < steps.length) {
+          const s = steps[stepIndex];
+          title.innerText = s.title;
+          sub.innerText = s.sub;
+          bar.style.width = `${s.pct}%`;
+          stepIndex++;
+        } else {
+          clearInterval(interval);
+          setTimeout(() => {
+            screen.classList.remove('opacity-100');
+            screen.classList.add('opacity-0', 'pointer-events-none');
+            btn.disabled = false;
+            showToast('AI Render Complete', 'Staged in 4K resolution using ControlNet depth guidance.');
+          }, 400);
+        }
+      }, 500);
+    }
+
+    function changeRenderStyle(style) {
+      appState.currentStyle = style;
+      const imagesByStyle = {
+        japandi: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1600&q=80',
+        midcentury: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80',
+        minimalist: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1600&q=80',
+        industrial: 'https://images.unsplash.com/photo-1556912172-45b7abe8b7e1?auto=format&fit=crop&w=1600&q=80'
+      };
+
+      if (imagesByStyle[style]) {
+        document.getElementById('rendered-img').src = imagesByStyle[style];
+        triggerAIRender();
+      }
+    }
+
+    function handleSketchUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('wireframe-img').src = e.target.result;
+        showToast('Base Sketch Ingested', 'ControlNet conditioning latents updated from custom file.');
+        triggerAIRender();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderCatalogItems() {
+      const grid = document.getElementById('catalog-grid');
+      grid.innerHTML = '';
+
+      appState.catalogProducts.forEach(prod => {
+        const tradePrice = prod.price * (1 - prod.tradeDiscount / 100);
+        const card = document.createElement('div');
+        card.className = "glass-card rounded-xl border border-white/10 overflow-hidden flex flex-col hover:border-brand-500/50 transition group";
+
+        card.innerHTML = `
+          <div class="h-44 w-full relative overflow-hidden bg-space-850">
+            <img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-space-900/90 text-[10px] font-mono font-medium text-slate-200 border border-white/10">
+              ${prod.vendor}
+            </span>
+            <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-emerald-500/20 text-[10px] font-mono text-emerald-300 border border-emerald-500/30">
+              -${prod.tradeDiscount}% Trade
+            </span>
+          </div>
+
+          <div class="p-4 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="font-semibold text-white text-sm tracking-tight leading-snug">${prod.name}</h4>
+              </div>
+              <p class="text-xs text-slate-400 mt-1 line-clamp-2">${prod.description}</p>
+              
+              <div class="mt-3 flex items-center justify-between text-xs font-mono">
+                <div>
+                  <span class="text-slate-400 line-through text-[11px]">$${prod.price.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                  <span class="text-emerald-400 font-bold ml-1">$${tradePrice.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                </div>
+                <span class="text-[11px] text-slate-300 font-sans">${prod.stock}</span>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-white/10 flex items-center gap-2">
+              <button onclick="openHotspotDrawer('${prod.id}')" class="flex-1 py-1.5 rounded-lg bg-space-700 hover:bg-space-600 text-xs font-medium text-white transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Swap SKU
+              </button>
+              <button onclick="showToast('Added to Draft PO', '${prod.name} added with trade discount.')" class="p-1.5 rounded-lg bg-brand-500/20 hover:bg-brand-500/30 text-brand-gold border border-brand-500/30 text-xs" title="Auto-Sync PO">
+                <i class="fa-solid fa-cart-plus"></i>
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      updateTotalsRibbon();
+    }
+
+    function updateTotalsRibbon() {
+      const count = appState.catalogProducts.length;
+      const totalRaw = appState.catalogProducts.reduce((sum, item) => sum + (item.price * (1 - item.tradeDiscount/100)), 0);
+
+      document.getElementById('top-budget-total').innerText = `$${totalRaw.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+      document.getElementById('spec-grand-total').innerText = `$${totalRaw.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+      document.getElementById('spec-item-count').innerText = `${count} Active`;
+      document.getElementById('catalog-count-badge').innerText = `${count} Items`;
+    }
+
+    function openHotspotDrawer(itemId) {
+      const prod = appState.catalogProducts.find(p => p.id === itemId);
+      if (!prod) return;
+
+      const drawer = document.getElementById('hotspot-drawer');
+      document.getElementById('drawer-title').innerText = `${prod.category} — Catalog Match`;
+      document.getElementById('drawer-current-name').innerText = prod.name;
+      document.getElementById('drawer-current-desc').innerText = prod.description;
+      document.getElementById('drawer-current-price').innerText = `$${(prod.price * (1 - prod.tradeDiscount / 100)).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+      const altContainer = document.getElementById('drawer-alternatives-container');
+      altContainer.innerHTML = '';
+
+      if (prod.alternatives && prod.alternatives.length > 0) {
+        prod.alternatives.forEach(alt => {
+          const card = document.createElement('div');
+          card.className = "glass-card p-3 rounded-xl border border-white/10 hover:border-brand-500/40 flex items-center justify-between gap-3 transition";
+          card.innerHTML = `
+            <div class="flex items-center gap-3">
+              <img src="${alt.img}" alt="${alt.name}" class="w-12 h-12 rounded-lg object-cover bg-space-800">
+              <div>
+                <h6 class="text-xs font-semibold text-white">${alt.name}</h6>
+                <div class="flex items-center gap-2 text-[11px] font-mono text-slate-400 mt-0.5">
+                  <span class="text-emerald-400">$${alt.price.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                  <span>•</span>
+                  <span>${alt.vendor}</span>
+                </div>
+              </div>
+            </div>
+            <button onclick="executeSKUSwap('${prod.id}', '${alt.name}', ${alt.price}, '${alt.vendor}')" class="px-2.5 py-1 rounded bg-brand-500 hover:bg-brand-600 text-white text-[11px] font-medium transition whitespace-nowrap">
+              Swap Now
+            </button>
+          `;
+          altContainer.appendChild(card);
+        });
+      } else {
+        altContainer.innerHTML = `<p class="text-xs text-slate-500 italic">No alternative SKUs registered under this specific architectural classification.</p>`;
+      }
+
+      drawer.classList.remove('translate-x-full');
+    }
+
+    function closeHotspotDrawer() {
+      document.getElementById('hotspot-drawer').classList.add('translate-x-full');
+    }
+
+    function executeSKUSwap(originalId, newName, newPrice, newVendor) {
+      const prod = appState.catalogProducts.find(p => p.id === originalId);
+      if (prod) {
+        prod.name = newName;
+        prod.price = newPrice;
+        prod.vendor = newVendor;
+        renderCatalogItems();
+        closeHotspotDrawer();
+        triggerAIRender();
+        showToast('SKU Replaced & Inpainted', `Swapped scene asset to ${newName}. Cost recalculated.`);
+      }
+    }
+
+    function renderAdminDashboard() {
+      // Render Clients Table
+      const tableBody = document.getElementById('admin-clients-table');
+      tableBody.innerHTML = '';
+
+      appState.adminClients.forEach(c => {
+        const row = document.createElement('tr');
+        row.className = "hover:bg-white/[0.02] transition";
+        row.innerHTML = `
+          <td class="py-3">
+            <div class="font-medium text-white">${c.name}</div>
+            <div class="text-[11px] text-slate-400">${c.project}</div>
+          </td>
+          <td class="py-3">
+            <span class="px-2 py-0.5 rounded bg-space-800 border border-white/10 text-[10px] font-mono text-slate-300">
+              ${c.stage}
+            </span>
+          </td>
+          <td class="py-3 text-slate-300 font-mono text-[11px]">
+            ${c.date}
+          </td>
+          <td class="py-3">
+            <span class="font-mono text-[11px] ${c.followUpColor}">
+              ${c.followUp}
+            </span>
+          </td>
+          <td class="py-3 text-right">
+            <button onclick="triggerSimulatedFollowup('${c.name}')" class="px-2 py-1 rounded bg-space-800 hover:bg-space-700 text-slate-300 text-[11px] border border-white/10">
+              Ping Agent
+            </button>
+          </td>
+        `;
+        tableBody.appendChild(row);
+      });
+
+      // Render PO Execution List
+      const poList = document.getElementById('admin-po-list');
+      poList.innerHTML = '';
+
+      const executedPOs = [
+        { po: 'PO-2026-0894', project: 'Hudson Penthouse', total: '$13,698.00', status: 'Auto-Compiled', date: 'Just now' },
+        { po: 'PO-2026-0891', project: 'SoHo Cast Iron Loft', total: '$21,450.00', status: 'Dispatched to CB2', date: 'Yesterday' },
+        { po: 'PO-2026-0888', project: 'West Village Studio', total: '$8,220.00', status: 'Delivered & Verified', date: 'Sept 20' }
+      ];
+
+      executedPOs.forEach(po => {
+        const card = document.createElement('div');
+        card.className = "glass-card p-3 rounded-xl border border-white/10 flex items-center justify-between";
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-semibold text-white text-xs">${po.po}</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-mono">${po.status}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${po.project} • ${po.date}</div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono font-bold text-white text-xs">${po.total}</div>
+            <button onclick="openPOModal()" class="text-[10px] text-brand-gold hover:underline">View PO</button>
+          </div>
+        `;
+        poList.appendChild(card);
+      });
+    }
+
+    function triggerSimulatedFollowup(clientName) {
+      const name = clientName || 'Evelyn Vance';
+      showToast('Agent Dispatch Pulse', `LangGraph automated SMS & calendar briefing sent to ${name}.`);
+    }
+
+    function openPOModal() {
+      const modal = document.getElementById('po-modal');
+      const table = document.getElementById('po-modal-items-table');
+      table.innerHTML = '';
+
+      let rawSubtotal = 0;
+      let totalDiscount = 0;
+
+      appState.catalogProducts.forEach(item => {
+        const itemDiscount = item.price * (item.tradeDiscount / 100);
+        const itemFinal = item.price - itemDiscount;
+        rawSubtotal += item.price;
+        totalDiscount += itemDiscount;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2.5">
+            <div class="font-semibold text-slate-900">${item.name}</div>
+            <div class="font-mono text-[10px] text-slate-500">SKU: ${item.sku} • Dims: ${item.dims}</div>
+          </td>
+          <td class="py-2.5 text-slate-700">${item.vendor}</td>
+          <td class="py-2.5 text-center font-mono text-slate-900 font-semibold">1</td>
+          <td class="py-2.5 text-right font-mono text-slate-700">$${item.price.toFixed(2)}</td>
+          <td class="py-2.5 text-right font-mono font-bold text-slate-900">$${itemFinal.toFixed(2)}</td>
+        `;
+        table.appendChild(tr);
+      });
+
+      const grandTotal = (rawSubtotal - totalDiscount) + 480 + 1080;
+
+      document.getElementById('po-subtotal').innerText = `$${rawSubtotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+      document.getElementById('po-discount').innerText = `-$${totalDiscount.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+      document.getElementById('po-final-total').innerText = `$${grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+      modal.classList.add('opacity-100', 'pointer-events-auto');
+    }
+
+    function closePOModal() {
+      const modal = document.getElementById('po-modal');
+      modal.classList.remove('opacity-100', 'pointer-events-auto');
+      modal.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    function printPO() {
+      window.print();
+    }
+
+    function dispatchPOToVendors() {
+      const btn = document.getElementById('po-dispatch-btn');
+      btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Transmitting...`;
+      btn.disabled = true;
+
+      setTimeout(() => {
+        btn.innerHTML = `<i class="fa-solid fa-circle-check"></i> Dispatched Successfully!`;
+        btn.classList.remove('bg-emerald-500');
+        btn.classList.add('bg-slate-700');
+        showToast('PO Dispatched Electronically', 'Vendor trade orders and Stripe invoices transmitted without human oversight.');
+        setTimeout(() => {
+          closePOModal();
+          btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Transmit PO Electronically`;
+          btn.classList.remove('bg-slate-700');
+          btn.classList.add('bg-emerald-500');
+          btn.disabled = false;
+        }, 1200);
+      }, 1000);
+    }
+
+    function switchTab(tabId) {
+      appState.activeTab = tabId;
+
+      document.getElementById('view-studio').classList.toggle('hidden', tabId !== 'studio');
+      document.getElementById('view-catalog').classList.toggle('hidden', tabId !== 'catalog');
+      document.getElementById('view-admin').classList.toggle('hidden', tabId !== 'admin');
+
+      const tabs = ['studio', 'catalog', 'admin'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabId) {
+          btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-brand-500 shadow transition flex items-center gap-2";
+        } else {
+          btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
+        }
+      });
+
+      if (tabId === 'catalog') renderCatalogItems();
+      if (tabId === 'admin') renderAdminDashboard();
+    }
+
+    function showToast(title, message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = "glass-panel px-4 py-3 rounded-xl border border-brand-gold/30 shadow-2xl flex items-start gap-3 w-80 text-xs pointer-events-auto transition-all duration-300 transform translate-y-5 opacity-0";
+      toast.innerHTML = `
+        <div class="w-5 h-5 rounded bg-brand-gold/20 text-brand-gold flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fa-solid fa-circle-info text-[10px]"></i>
+        </div>
+        <div class="flex-1">
+          <div class="font-semibold text-white">${title}</div>
+          <div class="text-slate-300 mt-0.5 text-[11px]">${message}</div>
+        </div>
+      `;
+
+      container.appendChild(toast);
+      // Trigger animation
+      setTimeout(() => {
+        toast.classList.remove('translate-y-5', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+      }, 20);
+
+      // Auto dismiss
+      setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-5');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCanvasItems();
+      renderCatalogItems();
+      renderAdminDashboard();
+      updateSliderPosition(window.innerWidth * 0.75); // initial slider split position
+    });
+  </script>
+</body>
+</html>

@@ -38,8 +38,8 @@ const AnamCaraLandingPage = lazy(() =>
 const WebAppAgentView = lazy(() =>
   import('./views/WebAppAgentView').then((m) => ({ default: m.WebAppAgentView }))
 );
-const SpatialCraftView = lazy(() =>
-  import('./views/SpatialCraftView').then((m) => ({ default: m.SpatialCraftView }))
+const GrihAIView = lazy(() =>
+  import('./views/GrihAIView').then((m) => ({ default: m.GrihAIView }))
 );
 const YouTubeStudioView = lazy(() =>
   import('./views/YouTubeStudioView').then((m) => ({ default: m.YouTubeStudioView }))
@@ -54,6 +54,7 @@ function ScrollToTop() {
     if (
       !pathname.startsWith('/chat') &&
       !pathname.startsWith('/web-app-agent') &&
+      !pathname.startsWith('/grihai') &&
       !pathname.startsWith('/interior-designer') &&
       !pathname.startsWith('/spatial-craft') &&
       !pathname.startsWith('/vastucraft') &&
@@ -105,9 +106,10 @@ export function App() {
                 <Route path="/builder" element={<BuilderView />} />
                 <Route path="/web-app-agent" element={<WebAppAgentView />} />
                 <Route path="/web-builder" element={<WebAppAgentView />} />
-                <Route path="/interior-designer" element={<SpatialCraftView />} />
-                <Route path="/spatial-craft" element={<SpatialCraftView />} />
-                <Route path="/vastucraft" element={<SpatialCraftView />} />
+                <Route path="/grihai" element={<GrihAIView />} />
+                <Route path="/interior-designer" element={<GrihAIView />} />
+                <Route path="/spatial-craft" element={<GrihAIView />} />
+                <Route path="/vastucraft" element={<GrihAIView />} />
                 <Route path="/youtube-studio" element={<YouTubeStudioView />} />
                 <Route path="/youtube-agent" element={<YouTubeStudioView />} />
                 <Route path="/social-agent" element={<SocialAgentStudioView />} />

@@ -25,10 +25,20 @@ import {
   Image,
   FileBadge,
   Layout,
+  Compass,
 } from 'lucide-react';
 import { translate } from '../utils/translations';
 
 const AI_STUDIOS = [
+  {
+    id: 'grihai',
+    title: 'GrihAI Home Design Studio',
+    desc: 'Gemini 3.6-Flash powered end-to-end home design: Floor plans, Vastu analysis, 2D/3D visualization & execution.',
+    tag: 'Home Architecture',
+    icon: <Compass size={18} className="text-amber-500" aria-hidden="true" />,
+    bgClass: 'bg-amber-500/10',
+    path: '/grihai',
+  },
   {
     id: 'chat',
     title: 'Multi-Turn Chat Studio',
@@ -304,11 +314,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={studio.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => handleNav('chat', '/chat')}
+                onClick={() => {
+                  if (studio.path) {
+                    navigate(studio.path);
+                  } else {
+                    handleNav('chat', '/chat');
+                  }
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    handleNav('chat', '/chat');
+                    if (studio.path) {
+                      navigate(studio.path);
+                    } else {
+                      handleNav('chat', '/chat');
+                    }
                   }
                 }}
                 className="group p-5 rounded-2xl bg-(--bg-elevated) hover:bg-(--bg-canvas) border border-(--border-subtle) hover:border-(--secondary)/40 transition-all duration-200 hover:shadow-md cursor-pointer flex flex-col justify-between"

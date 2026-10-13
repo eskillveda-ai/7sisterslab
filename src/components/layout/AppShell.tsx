@@ -72,9 +72,9 @@ const studioSubItems = [
     isNew: true,
   },
   {
-    path: '/interior-designer',
-    label: 'Interior Designer AI Agent',
-    desc: 'SpatialCraft & VastuCraft AI: 2.5D canvas, Vastu compliance & Gemini multimodal dream home design',
+    path: '/grihai',
+    label: 'GrihAI Home Design Agent',
+    desc: 'Gemini 3.6-Flash: Complete AI Home Design Journey — Floor plans, Vastu, 2D/3D visualization & execution',
     icon: <Compass size={16} className="text-amber-500" />,
     isNew: true,
   },
@@ -158,9 +158,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const currentLang = LANGUAGES[selectedLanguage] || LANGUAGES.en || LANGUAGES.as;
   const isStudioActive = [
+    '/grihai',
+    '/interior-designer',
     '/web-app-agent',
     '/web-builder',
-    '/interior-designer',
     '/spatial-craft',
     '/vastucraft',
     '/youtube-studio',

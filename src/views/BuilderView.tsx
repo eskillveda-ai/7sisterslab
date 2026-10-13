@@ -139,20 +139,20 @@ export const BuilderView: React.FC<BuilderViewProps> = ({ setActiveTab: propSetA
             </div>
             <div>
               <div className="text-xs font-extrabold text-(--text-primary) flex items-center gap-2">
-                <span>Interior Designer AI Agent</span>
-                <span className="text-[9px] bg-amber-400 text-amber-950 px-1.5 py-0.2 rounded-full font-black uppercase">SpatialCraft</span>
+                <span>GrihAI Interior Design Agent</span>
+                <span className="text-[9px] bg-amber-400 text-amber-950 px-1.5 py-0.2 rounded-full font-black uppercase">GrihAI</span>
               </div>
               <p className="text-[11px] text-(--text-secondary) mt-0.5">
-                Design dream homes with 2.5D spatial canvas, 36″ ADA clearance, Vastu compliance & Gemini Multimodal.
+                Complete AI Home Design Journey: Gemini 3.6-Flash floor plans, 2D/3D visualization, Vastu & execution.
               </p>
             </div>
           </div>
           <button
-            onClick={() => navigate('/interior-designer')}
+            onClick={() => navigate('/grihai')}
             className="btn-primary text-xs whitespace-nowrap flex items-center justify-center gap-1.5 py-2 px-4 shadow-2xs cursor-pointer self-start"
           >
             <Sparkles size={13} className="text-amber-400" />
-            <span>Launch Interior Designer</span>
+            <span>Launch GrihAI Studio</span>
             <ArrowRight size={14} />
           </button>
         </div>
