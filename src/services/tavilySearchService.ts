@@ -45,7 +45,7 @@ const NORTHEAST_TOPIC_KNOWLEDGE: Record<string, { title: string; facts: string[]
     keywords: ['loktak', 'manipur', 'phumdi', 'keibul lamjao', 'sangai', 'floating'],
     facts: [
       'The largest natural freshwater lake in Northeast India, world-renowned for its circular floating vegetative islands called "phumdis".',
-      'Houses Keibul Lamjao National Park -the ONLY floating national park in the world.',
+      'Houses Keibul Lamjao National Park — the ONLY floating national park in the world.',
       'Sole natural sanctuary of the endangered Sangai (brow-antlered dancing deer of Manipur).'
     ]
   },

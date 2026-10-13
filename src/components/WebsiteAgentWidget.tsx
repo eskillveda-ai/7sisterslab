@@ -28,7 +28,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
   const [messages, setMessages] = useState<Array<{ sender: 'user' | 'agent'; text: string }>>([
     {
       sender: 'agent',
-      text: 'Namaste! I am the Northeast AI Agent. Ask me anything about Northeast India -from living root bridges, Hornbill & Bihu festivals, tea heritage, and biodiversity to indigenous languages and regional culture!'
+      text: 'Namaste! I am the Northeast AI Agent. Ask me anything about Northeast India — from living root bridges, Hornbill & Bihu festivals, tea heritage, and biodiversity to indigenous languages and regional culture!'
     }
   ]);
   const [input, setInput] = useState('');
@@ -84,7 +84,7 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
                   <h4 className="font-extrabold text-sm text-white">Northeast AI Agent</h4>
                   <span className="w-2 h-2 rounded-full bg-(--success) animate-pulse" />
                 </div>
-                <p className="text-[10px] text-white/80">Knowledge on Northeast India</p>
+                <p className="text-[10px] text-white/80">Knowledge & Answers on Northeast India</p>
               </div>
             </div>
 
@@ -175,14 +175,14 @@ export const WebsiteAgentWidget: React.FC<WebsiteAgentWidgetProps> = ({
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="group flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-(--primary) hover:bg-(--primary-hover) text-white shadow-xl hover:shadow-2xl transition-all border border-white/20 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-(--border-focus)"
-        title="Ask Northeast AI Agent"
+        title="Ask Northeast AI Agent questions on Northeast India"
         aria-label="Toggle Northeast AI Assistant"
       >
         <div className="relative flex items-center justify-center">
           <Sparkles className="w-4 h-4 text-(--accent) animate-pulse" />
           <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-(--success) border border-white" />
         </div>
-        <span className="font-extrabold text-xs tracking-wide">Northeast AI</span>
+        <span className="font-extrabold text-xs tracking-wide">Northeast AI Agent</span>
         <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-semibold hidden sm:inline-block">
           Ask
         </span>

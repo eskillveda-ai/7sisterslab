@@ -231,6 +231,3 @@ class ApprovePullRequestRequest(BaseModel):
     target_branch: str = "develop"
     github_token: Optional[str] = None
 
-
-
-

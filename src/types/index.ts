@@ -1,5 +1,6 @@
 export type TabType = 'home' | 'explore' | 'playground' | 'builder' | 'languages' | 'research' | 'developers' | 'chat' | 'web-app-agent' | 'interior-designer' | 'grihai' | 'youtube-studio' | 'social-agent';
 
+
 export type LanguageCode = 'en' | 'as' | 'brx' | 'mni' | 'grt' | 'kha' | 'lus' | 'nag' | 'trp';
 
 export interface LanguageInfo {
@@ -366,4 +367,3 @@ export interface AgentLogEntry {
   mcp_tool_calls?: any[];
   created_at: string;
 }
-

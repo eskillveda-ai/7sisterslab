@@ -22,7 +22,6 @@ from app.services.chat_studio_service import chat_studio_service
 from app.services.web_app_agent import web_app_agent_service
 from app.services.db import db_service
 
-
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.VERSION,
@@ -62,7 +61,6 @@ def health_check():
         "timezone": settings.TIMEZONE,
         "mcp_tools": mcp_service.get_available_tools()
     }
-
 
 # 7SistersLabs AI Studio /chat Endpoints (ChatGPT, Gemini 3+ & DeepSeek Backend)
 @app.get("/chat")

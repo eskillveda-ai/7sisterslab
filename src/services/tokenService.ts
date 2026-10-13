@@ -30,7 +30,7 @@ class TokenService {
         // Check if 24 hours have passed since last reset
         const lastResetTime = new Date(parsed.lastReset || Date.now()).getTime();
         const now = Date.now();
-        if (now -  lastResetTime > 24 * 60 * 60 * 1000) {
+        if (now - lastResetTime > 24 * 60 * 60 * 1000) {
           return this.getDefaultQuota();
         }
         return parsed;
@@ -119,7 +119,7 @@ class TokenService {
   public consume(promptTokens: number, completionTokens: number): { success: boolean; exhausted: boolean } {
     const totalConsumed = promptTokens + completionTokens;
     const newUsed = this.quota.usedTokens + totalConsumed;
-    const remaining = Math.max(0, this.quota.totalLimit -  newUsed);
+    const remaining = Math.max(0, this.quota.totalLimit - newUsed);
     const isExhausted = remaining <= 0;
 
     const updated: TokenQuota = {

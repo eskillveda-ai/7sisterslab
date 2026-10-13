@@ -33,6 +33,7 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-muted: var(--accent-muted);
 
+
   /* Feedback */
   --color-success: var(--success);
   --color-success-light: var(--success-light);
@@ -62,3 +63,32 @@
   --font-body: var(--font-body);
   --font-mono: var(--font-mono);
 }
+
+/* ==========================================================================
+   Vercel Toolbar Suppression
+   Completely hide and disable Vercel Toolbar from Chat Interface and App
+   ========================================================================== */
+vercel-live-feedback,
+#__vercel-toolbar,
+[data-vercel-toolbar],
+iframe[src*="vercel.live"],
+iframe[title*="Vercel"],
+div[id^="__vercel"],
+div[class*="vercel-toolbar"],
+div[class*="vercel-live-feedback"],
+.vercel-toolbar {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  position: absolute !important;
+  left: -99999px !important;
+  bottom: -99999px !important;
+  z-index: -99999 !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(100%) !important;
+  transform: scale(0) !important;
+}
+

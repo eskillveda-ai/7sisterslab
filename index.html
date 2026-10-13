@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>7sisterslabs - AI Platform & Northeast Language R&D</title>
+    <title>7SistersLabs — Ideas for a Brighter Northeast | AI Platform & Language R&D</title>
+    <meta name="description" content="7SistersLabs: AI agents built for the languages and realities of Northeast India. Ideas for a brighter Northeast — People, Places, Possibilities." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -19,6 +20,51 @@
     </script>
     <!-- Google Identity Services (GIS) for Google OAuth 2.0 Sign-In -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      // Disable and remove Vercel Toolbar from Chat Interface and application
+      (function () {
+        try {
+          document.cookie = '_vercel_toolbar=0; path=/; max-age=0';
+          document.cookie = 'vercel_toolbar=0; path=/; max-age=0';
+          if (window.localStorage) {
+            window.localStorage.setItem('vercel-toolbar-disabled', 'true');
+          }
+        } catch (e) {}
+
+        function purgeVercelToolbar() {
+          const selectors = [
+            'vercel-live-feedback',
+            '#__vercel-toolbar',
+            '[data-vercel-toolbar]',
+            'iframe[src*="vercel.live"]',
+            'iframe[title*="Vercel"]',
+            'div[id^="__vercel"]',
+            'script[src*="vercel.live"]'
+          ];
+          selectors.forEach(function (sel) {
+            var items = document.querySelectorAll(sel);
+            for (var i = 0; i < items.length; i++) {
+              items[i].remove();
+            }
+          });
+        }
+
+        purgeVercelToolbar();
+
+        if (typeof MutationObserver !== 'undefined') {
+          var observer = new MutationObserver(function () {
+            purgeVercelToolbar();
+          });
+          observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true
+          });
+        }
+
+        window.addEventListener('DOMContentLoaded', purgeVercelToolbar);
+        window.addEventListener('load', purgeVercelToolbar);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
